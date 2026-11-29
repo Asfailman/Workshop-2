@@ -31,6 +31,7 @@ import com.example.aiguidance_bot.data.Sender
 import com.example.aiguidance_bot.ui.ChatAdapter
 import com.example.aiguidance_bot.ui.ChatViewModel
 import com.example.aiguidance_bot.utils.CampusSpeechCorrector
+import com.example.aiguidance_bot.utils.StepPreviewHelper
 import com.example.aiguidance_bot.utils.WavRecorder
 import java.io.File
 import java.util.Locale
@@ -253,13 +254,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toggleSpeechInput() {
-        if (isListeningSpeech) {
-            stopLiveSpeechRecognition()
-        } else if (wavRecorder.isCurrentlyRecording()) {
-            toggleAudioRecording()
-        } else {
-            startLiveSpeechRecognition()
-        }
+        // Route tap-to-speak directly through Whisper Turbo (/chat/voice) -> /query 2-API pipeline
+        toggleAudioRecording()
     }
 
     private fun updateMicUi(isListening: Boolean) {
@@ -306,7 +302,25 @@ class MainActivity : AppCompatActivity() {
                     textToSpeech.stop()
                 }
                 voiceRecordingFile = File(cacheDir, "robot_voice_${System.currentTimeMillis()}.wav")
-                val started = wavRecorder.startRecording(voiceRecordingFile!!)
+                val started = wavRecorder.startRecording(
+                    outputFile = voiceRecordingFile!!,
+                    onAmplitude = { rms ->
+                        runOnUiThread {
+                            if (::btnVoiceInput.isInitialized && isRecordingAudio) {
+                                val boost = (rms.coerceIn(0, 4000) / 4000f) * 0.25f
+                                btnVoiceInput.scaleX = 1.15f + boost
+                                btnVoiceInput.scaleY = 1.15f + boost
+                            }
+                        }
+                    },
+                    onSilenceDetected = {
+                        runOnUiThread {
+                            if (wavRecorder.isCurrentlyRecording()) {
+                                toggleAudioRecording()
+                            }
+                        }
+                    }
+                )
                 if (!started) {
                     Toast.makeText(this, "Could not access microphone", Toast.LENGTH_SHORT).show()
                     return
@@ -315,21 +329,21 @@ class MainActivity : AppCompatActivity() {
                 isRecordingAudio = true
                 if (::btnVoiceInput.isInitialized) {
                     btnVoiceInput.setColorFilter(Color.RED)
-                    btnVoiceInput.animate().scaleX(1.25f).scaleY(1.25f).setDuration(200).start()
+                    btnVoiceInput.animate().scaleX(1.2f).scaleY(1.2f).setDuration(200).start()
                 }
                 if (::etMessageInput.isInitialized) {
-                    etMessageInput.hint = "🔴 Listening... Speak now (Tap to send)"
+                    etMessageInput.hint = "🎙️ Listening... Speak now (auto-sends on pause)"
                 }
                 Toast.makeText(this, "🎙️ Listening... Speak your question!", Toast.LENGTH_SHORT).show()
 
-                // Auto-stop after 30s max if user forgets to tap again
+                // Auto-stop after 20s max if user forgets to tap again
                 autoStopRunnable?.let { recordingHandler.removeCallbacks(it) }
                 autoStopRunnable = Runnable {
                     if (wavRecorder.isCurrentlyRecording()) {
                         toggleAudioRecording()
                     }
                 }
-                recordingHandler.postDelayed(autoStopRunnable!!, 30000L)
+                recordingHandler.postDelayed(autoStopRunnable!!, 20000L)
             } catch (e: Exception) {
                 isRecordingAudio = false
                 Toast.makeText(this, "Failed to start recorder: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -347,11 +361,10 @@ class MainActivity : AppCompatActivity() {
                 btnVoiceInput.animate().scaleX(1.0f).scaleY(1.0f).setDuration(200).start()
             }
             if (::etMessageInput.isInitialized) {
-                etMessageInput.hint = "⚡ Processing with AI Whisper..."
+                etMessageInput.hint = "⚡ Transcribing & answering..."
             }
 
             if (file != null && file.exists() && file.length() > 44) {
-                Toast.makeText(this, "⚡ Sending audio to AI Whisper...", Toast.LENGTH_SHORT).show()
                 chatViewModel.sendVoiceAudio(file)
             } else {
                 Toast.makeText(this, "No voice detected. Please speak closer to the mic.", Toast.LENGTH_SHORT).show()
@@ -359,6 +372,19 @@ class MainActivity : AppCompatActivity() {
                     etMessageInput.hint = "Type or speak a message..."
                 }
             }
+        }
+    }
+
+    private fun speakText(rawText: String, utteranceId: String = "step_${System.currentTimeMillis()}") {
+        if (!isTtsReady) return
+        val speechText = sanitizeForSpeech(rawText)
+        if (speechText.isNotBlank()) {
+            textToSpeech.speak(
+                speechText,
+                TextToSpeech.QUEUE_FLUSH,
+                null,
+                utteranceId
+            )
         }
     }
 
@@ -424,12 +450,15 @@ class MainActivity : AppCompatActivity() {
             stackFromEnd = true
         }
         recyclerView.layoutManager = layoutManager
+        chatAdapter = ChatAdapter(
+            onSpeakStep = { stepSpeech -> speakText(stepSpeech) }
+        )
+        recyclerView.adapter = chatAdapter
 
         var lastSpokenMessageId: String? = null
 
         chatViewModel.messages.observe(this) { messages ->
-            chatAdapter = ChatAdapter(messages)
-            recyclerView.adapter = chatAdapter
+            chatAdapter.submitMessages(messages)
 
             if (messages.isNotEmpty()) {
                 recyclerView.scrollToPosition(messages.size - 1)
@@ -442,16 +471,13 @@ class MainActivity : AppCompatActivity() {
                 ) {
                     lastSpokenMessageId = latestMessage.id
 
-                    if (isTtsReady) {
-                        val speechText = sanitizeForSpeech(latestMessage.text)
-                        if (speechText.isNotBlank()) {
-                            textToSpeech.speak(
-                                speechText,
-                                TextToSpeech.QUEUE_FLUSH,
-                                null,
-                                latestMessage.id
-                            )
-                        }
+                    val steps = latestMessage.routeSteps
+                    if (!steps.isNullOrEmpty()) {
+                        val summary = latestMessage.routeTitle ?: "Route ready"
+                        val firstStepSpeech = StepPreviewHelper.buildSpeechText(steps[0], steps.size)
+                        speakText("$summary. $firstStepSpeech", latestMessage.id)
+                    } else {
+                        speakText(latestMessage.text, latestMessage.id)
                     }
                 }
             }
@@ -469,12 +495,12 @@ class MainActivity : AppCompatActivity() {
         btnSend.setOnClickListener {
             closeAttachmentMenu()
             stopLiveSpeechRecognition()
-            if (wavRecorder.isCurrentlyRecording()) {
-                wavRecorder.stopRecording()
-                isRecordingAudio = false
-            }
             if (::textToSpeech.isInitialized && textToSpeech.isSpeaking) {
                 textToSpeech.stop()
+            }
+            if (wavRecorder.isCurrentlyRecording()) {
+                toggleAudioRecording()
+                return@setOnClickListener
             }
             val text = etMessageInput.text.toString().trim()
             if (text.isNotEmpty()) {

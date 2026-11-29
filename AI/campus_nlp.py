@@ -116,6 +116,7 @@ class CampusNLP:
         (r'\bai\s+lab\s+(?:tour|for|door)\b', 'ai lab 4'),
         (r'\bai\s+lab\s+(?:to|too)\b', 'ai lab 2'),
         (r'\bai\s+lab\s+(?:tree|free)\b', 'ai lab 3'),
+        (r'\bai\s+lab\s+(?:point|won|wan)\b', 'ai lab 1'),
         (r'\b(?:eye|ay)\s+lab\s*([1-4])\b', r'ai lab \1'),
         # Makmal phonetic slips
         (r'\b(?:mac\s*mall|mak\s*mal|muck\s*mall)\b', 'makmal'),
@@ -134,8 +135,8 @@ class CampusNLP:
         (r'\b(?:makmal\s*(?:program(?:ming)?|pengaturcaraan)|prog(?:ram(?:ming)?)?\s*lab(?:oratory)?)\s*([1-4])\b', r'programming lab \1'),
         (r'\b(?:makmal\s*(?:program(?:ming)?|pengaturcaraan)|prog(?:ram(?:ming)?)?\s*lab(?:oratory)?)\b(?!\s*[0-9])', 'programming lab 1'),
         # AI Lab
-        (r'\b(?:makmal\s*ai|ai\s*lab(?:oratory)?|ai)\s*([1-4])\b', r'ai lab \1'),
-        (r'\b(?:makmal\s*ai|ai\s*lab(?:oratory)?)\b(?!\s*[0-9])', 'ai lab 1'),
+        (r'\b(?:makmal\s*ai|ai\s*(?:lab(?:oratory)?|ab)|ai)\s*([1-4])\b', r'ai lab \1'),
+        (r'\b(?:makmal\s*ai|ai\s*(?:lab(?:oratory)?|ab))\b(?!\s*[0-9])', 'ai lab 1'),
         # Database Lab
         (r'\b(?:makmal\s*(?:pangkalan\s*data|database)|(?:data(?:base)?|db)\s*lab(?:oratory)?)\s*([1-3])\b', r'database lab \1'),
         (r'\b(?:makmal\s*(?:pangkalan\s*data|database)|(?:data(?:base)?|db)\s*lab(?:oratory)?)\b(?!\s*[0-9])', 'database lab 1'),
@@ -226,6 +227,7 @@ class CampusNLP:
 
     _cached_domain_vocabulary: Optional[Set[str]] = None
     _cached_vocab_skeletons: Optional[Dict[str, str]] = None
+    _cached_alias_patterns: Optional[Tuple[int, List[Tuple[re.Pattern, Dict[str, Any]]]]] = None
 
     @classmethod
     def phonetic_skeleton(cls, word: str) -> str:
@@ -285,12 +287,12 @@ class CampusNLP:
         return vocab, skeletons
 
     @classmethod
-    def align_to_domain_vocabulary(cls, text: str, threshold: float = 0.80) -> str:
+    def align_to_domain_vocabulary(cls, text: str, threshold: float = 0.88) -> str:
         """
         High-Accuracy NLP Hybrid Aligner:
         Combines 50% orthographic similarity (difflib) + 50% acoustic phonetic skeleton match.
-        Guarantees accurate projection of speech slips ('glass' -> 'class', 'lap' -> 'lab',
-        'lectur' -> 'lecture') into the campus domain vocabulary in <1ms without high memory overhead.
+        Guarantees accurate projection of speech slips ('glass' -> 'class',
+        'lectur' -> 'lecture') into the campus domain vocabulary in <1ms without mutating short common words.
         """
         if not text:
             return ""
@@ -301,8 +303,8 @@ class CampusNLP:
 
         for token in tokens:
             lower_token = token.lower()
-            # Fast pass: exact matches, protected stopwords, or tiny words
-            if lower_token in vocab or lower_token in cls.STOPWORDS or len(lower_token) <= 2:
+            # Fast pass: exact matches, protected stopwords, or short words (<=3 chars like 'sky', 'day', 'eye')
+            if lower_token in vocab or lower_token in cls.STOPWORDS or len(lower_token) <= 3:
                 corrected_tokens.append(token)
                 continue
 
@@ -459,34 +461,36 @@ class CampusNLP:
         if exact:
             return exact
 
-        # 2. Longest-alias-first match
-        # Collect all (alias, location) pairs across the entire database
+        # 2. Longest-alias-first match (cached compiled word-boundary patterns)
         all_locs = repository.get_all()
-        alias_pairs: List[Tuple[str, Dict[str, Any]]] = []
+        loc_count = len(all_locs)
+        if cls._cached_alias_patterns is None or cls._cached_alias_patterns[0] != loc_count:
+            alias_pairs: List[Tuple[str, Dict[str, Any]]] = []
+            for loc in all_locs:
+                alias_pairs.append((loc["name"].lower(), loc))
+                if "/" in loc["name"]:
+                    for part in loc["name"].split("/"):
+                        alias_pairs.append((part.strip().lower(), loc))
+                for a in loc.get("aliases", []):
+                    alias_pairs.append((a.strip().lower(), loc))
 
-        for loc in all_locs:
-            # Add full name
-            alias_pairs.append((loc["name"].lower(), loc))
-            # Split bilingual name if available
-            if "/" in loc["name"]:
-                for part in loc["name"].split("/"):
-                    alias_pairs.append((part.strip().lower(), loc))
-            # Add all aliases
-            for a in loc.get("aliases", []):
-                alias_pairs.append((a.strip().lower(), loc))
+            # Sort strictly by length of alias in descending order (longest match wins!)
+            alias_pairs.sort(key=lambda x: len(x[0]), reverse=True)
+            compiled_pairs = [
+                (re.compile(r'\b' + re.escape(alias_text) + r'\b'), loc)
+                for alias_text, loc in alias_pairs
+                if len(alias_text) >= 3
+            ]
+            cls._cached_alias_patterns = (loc_count, compiled_pairs)
 
-        # Sort strictly by length of alias in descending order (longest match wins!)
-        alias_pairs.sort(key=lambda x: len(x[0]), reverse=True)
+        compiled_patterns = cls._cached_alias_patterns[1]
 
         # Check in both preprocessed text and raw lower text
         search_candidates = [clean, raw_clean.lower()]
 
         for search_str in search_candidates:
-            for alias_text, loc in alias_pairs:
-                if len(alias_text) < 3:
-                    continue
-                # Word-boundary search
-                if re.search(r'\b' + re.escape(alias_text) + r'\b', search_str):
+            for pattern, loc in compiled_patterns:
+                if pattern.search(search_str):
                     return loc
 
         # 3. Direct Block gateway mapping if user mentions an entire block

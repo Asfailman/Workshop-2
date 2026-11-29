@@ -1,3 +1,4 @@
+import asyncio
 import importlib
 import os
 import re
@@ -764,10 +765,20 @@ class AssistantService:
         # -------------------------------------------------------------
         # 2. Library queries ("where lib", "library", "perpustakaan")
         # -------------------------------------------------------------
-        is_library_query = re.search(r'\b(lib|library|perpustakaan|reading room)\b', msg_lower)
+        # Ignore programming/software library questions like "python library", "what is a library"
+        is_tech_library = bool(re.search(
+            r'\b(python|java|js|javascript|react|c\+\+|cpp|standard|software|code|coding|api|npm|pip|import)\s+librar(?:y|ies)\b|'
+            r'\bwhat\s+is\s+(?:a\s+)?(?:python|java|js|software|code)?\s*librar(?:y|ies)\b',
+            msg_lower
+        ))
+        is_library_query = (not is_tech_library) and bool(re.search(r'\b(lib|library|perpustakaan|reading room)\b', msg_lower)) and (
+            len(msg_lower.split()) <= 3
+            or bool(re.search(r'\b(where|find|go|walk|direction|nearest|ftmk|utem|campus|open|hours|kat mana|di mana|cari|ada)\b', msg_lower))
+        )
         if is_library_query:
             session_mem["last_topic"] = "library"
             c_act_loc = self.repository.get("C-ACT") or self.repository.search_by_name("C-ACT")
+            session_mem["last_destination"] = c_act_loc
             session_mem["direction_destination"] = c_act_loc
             session_mem["awaiting_direction_confirmation"] = True
             return (
@@ -783,10 +794,15 @@ class AssistantService:
         # -------------------------------------------------------------
         # 3. Food / Cafe / Snack queries ("karipap", "nasi lemak", "pau", "cafe", etc.)
         # -------------------------------------------------------------
-        is_food_query = re.search(
-            r'\b(food|cafe|cafeteria|canteen|nasi lemak|karipap|pau|makan|hungry|lapar|breakfast|sarapan|snacks|snack|kuih|drinks)\b',
+        has_specific_campus_food = bool(re.search(
+            r'\b(cafe|cafeteria|canteen|nasi lemak|karipap|pau|makan|hungry|lapar|breakfast|sarapan|kuih)\b',
             msg_lower
+        ))
+        has_generic_food_with_place_intent = bool(re.search(r'\b(food|snacks|snack|drinks)\b', msg_lower)) and (
+            len(msg_lower.split()) <= 3
+            or bool(re.search(r'\b(where|buy|find|get|eat|sell|sold|ftmk|campus|lobby|nearest|kat mana|di mana|beli|ada|cari)\b', msg_lower))
         )
+        is_food_query = has_specific_campus_food or has_generic_food_with_place_intent
         if is_food_query:
             session_mem["last_topic"] = "food"
             main_ent = self.repository.get("MAIN_ENTRANCE")
@@ -1322,8 +1338,15 @@ class AssistantService:
         loc_a = self._find_location_in_text(cand_a)
         loc_b = self._find_location_in_text(cand_b)
 
-        # Case 1: Both locations DO NOT exist in FTMK
+        # Case 1: Both locations DO NOT exist in FTMK — only answer as FTMK error if query has campus context
         if not loc_a and not loc_b:
+            has_campus_context = bool(re.search(
+                r'\b(ftmk|utem|block|blok|lab|makmal|room|bilik|bk|dk|dewan|seminar|viva|c-act|cact|surau|toilet|cafe|campus)\b',
+                msg_clean,
+                re.I
+            ))
+            if not has_campus_context:
+                return None
             reply = (
                 f"❌ Neither **'{cand_a.title()}'** nor **'{cand_b.title()}'** were recognized as facilities in FTMK.\n\n"
                 f"FTMK consists of 5 academic blocks (Blocks A to E) across Levels 1 to 4. "
@@ -1516,8 +1539,13 @@ class AssistantService:
             self._find_location_in_text(cleaned_text)
             or self._find_location_in_text(processed_msg)
             or self._find_location_in_text(message)
-            or session_mem.get("last_destination")
         )
+        # Only fall back to session memory if user did not specify an unrelated entity (e.g. "what is near it/there?")
+        if not target_loc and (
+            not cleaned_text
+            or re.match(r'^(?:it|there|here|this|that|this\s+room|that\s+room|situ|sana|sini)[\?\!\.]*$', cleaned_text, re.I)
+        ):
+            target_loc = session_mem.get("last_destination")
 
         if not target_loc:
             return None
@@ -1842,15 +1870,23 @@ class AssistantService:
                 "destination_id": None,
             }
 
-        # Out-of-system general queries (jokes, mathematics, coding, science, general knowledge)
-        # MUST ALWAYS flow through to Ollama so the assistant communicates with full LLM super-intelligence!
-        is_general_ai_query = any(w in msg_lower for w in [
-            "joke", "lawak", "kelakar", "math", "matematik", "calculate", "solve", "kira",
-            "equation", "integral", "derivative", "code", "python", "programming", "software",
-            "algorithm", "function", "variable", "gravity", "physics", "science", "chemistry",
-            "biology", "history", "story", "poem", "puisi", "cerita", "weather", "cuaca", "who is",
-            "what is the meaning", "explain why", "how does", "translate"
-        ]) or bool(re.search(r'\d+\s*[\+\-\*\/\^=]\s*\d+', msg_lower))
+        # Out-of-system general queries (jokes, mathematics, coding, science, general knowledge, writing)
+        # MUST ALWAYS flow through to Ollama so the assistant communicates with full Gen AI intelligence!
+        has_campus_kw = bool(re.search(
+            r'\b(ftmk|utem|block\s+[a-e]|bilik|makmal|bk\s*\d|c-act|cact|surau|toilet|tandas|wifi|parking|dean|dekan)\b',
+            msg_lower
+        ))
+        is_general_ai_query = (not has_campus_kw) and (
+            any(w in msg_lower for w in [
+                "joke", "lawak", "kelakar", "math", "matematik", "calculate", "solve", "kira",
+                "equation", "integral", "derivative", "code", "python", "programming", "software",
+                "algorithm", "function", "variable", "gravity", "physics", "science", "chemistry",
+                "biology", "history", "story", "poem", "puisi", "cerita", "weather", "cuaca", "who is",
+                "what is the meaning", "explain", "how does", "translate", "write ", "email", "essay",
+                "capital of", "movie", "song", "favorite", "favourite", "study effectively", "how to learn"
+            ])
+            or bool(re.search(r'\d+\s*[\+\-\*\/\^=]\s*\d+', msg_lower))
+        )
         if is_general_ai_query:
             return None
 
@@ -1903,8 +1939,10 @@ class AssistantService:
                 "destination_id": None,
             }
 
-        # 6. Printing & Photostat
-        if any(p in msg_lower for p in ["print", "printing", "photostat", "fotostat", "cetak"]):
+        # 6. Printing & Photostat (campus-specific only)
+        if re.search(r'\b(where\s+(?:can\s+i|to)\s+print|printing\s+service|photostat|fotostat|cetak)\b', msg_lower) or (
+            re.search(r'\b(print|printing)\b', msg_lower) and has_campus_kw
+        ):
             return {
                 "reply": (
                     "🖨️ **Printing & Photostat Services:**\n\n"
@@ -1917,8 +1955,8 @@ class AssistantService:
                 "destination_id": "B_A_L1_C_ACT",
             }
 
-        # 7. Parking
-        if any(p in msg_lower for p in ["parking", "tempat letak kereta", "parkir", "park"]):
+        # 7. Parking (word-boundary only so "park" doesn't match unrelated words)
+        if re.search(r'\b(parking|tempat letak kereta|parkir|car park)\b', msg_lower):
             return {
                 "reply": (
                     "🚗 **Parking Areas for FTMK:**\n\n"
@@ -1946,8 +1984,13 @@ class AssistantService:
                 "destination_id": "MAIN_ENTRANCE",
             }
 
-        # 9. Study Areas / Group Discussion / Assignment Spaces
-        if any(p in msg_lower for p in ["study", "tempat belajar", "group work", "buat assignment", "quiet place", "discussion area", "lepak study", "revision", "tempat bincang"]):
+        # 9. Study Areas / Group Discussion / Assignment Spaces (must ask about a place/room, not study tips)
+        if re.search(
+            r'\b(?:where\s+(?:can\s+i|to)\s+study|study\s+(?:area|areas|room|rooms|spot|spots|place|places|space|spaces)|'
+            r'(?:place|room|spot|area)\s+to\s+study|tempat\s+(?:belajar|study|bincang)|group\s+(?:work|discussion)|'
+            r'buat\s+assignment|quiet\s+place|discussion\s+area|lepak\s+study)\b',
+            msg_lower
+        ):
             return {
                 "reply": (
                     "📚 **Best Study & Group Discussion Areas inside FTMK:**\n\n"
@@ -2102,29 +2145,7 @@ class AssistantService:
                 session_mem["last_topic"] = dest_match.get("category")
                 session_mem["awaiting_direction_confirmation"] = False
 
-                # Call LLM to get conversational response if available
                 conversational_intro = ""
-                try:
-                    nlp = self.get_or_create_session(session_id)
-                    res = nlp.process(message)
-                    llm_reply = res.get("reply", "")
-                    if llm_reply and len(llm_reply.strip()) > 15:
-                        clean_intro = re.sub(
-                            r'(?:🚶|Walking Directions|Nearest Walking Path|Here are your walking directions).*',
-                            '',
-                            llm_reply,
-                            flags=re.DOTALL | re.IGNORECASE
-                        ).strip()
-                        clean_intro = re.sub(
-                            r'(?:Would you like|Do you want|Shall I|Would you need).*?$',
-                            '',
-                            clean_intro,
-                            flags=re.IGNORECASE
-                        ).strip()
-                        if clean_intro:
-                            conversational_intro = clean_intro + "\n\n"
-                except Exception:
-                    pass
 
                 if orig_id == dest_id:
                     reply_text = f"📍 **{orig_name}** is already at your starting point! No walking needed."
@@ -2519,36 +2540,126 @@ class AssistantService:
                 "error": None,
             }
 
-        # Step 3: Try finding a referenced destination in user message
-        direct_loc_match = self._find_location_in_text(message)
+        # Step 3: Reuse direct location lookup if already computed, otherwise scan text
+        direct_loc_match = direct_loc_check if not origin_from_match else self._find_location_in_text(message)
+
+        msg_lower = message.lower()
+        # Use strict word boundaries for pronouns so "it" never matches inside "write", "capital", "security", etc.
+        has_pronoun = bool(re.search(r'\b(it|there|that place|situ|sana|tempat tu)\b', msg_lower))
+        has_campus_reference_intent = bool(re.search(
+            r'\b(where|location|directions?|walk|route|path|go|get|bring|take|guide|open|hours|far|long|block|level|floor|kat mana|di mana|jalan|buka|jauh)\b',
+            msg_lower
+        ))
+
+        # Guard against general topic questions ("tell me about cybersecurity", "what is artificial intelligence")
+        # accidentally matching a room alias like "Cybersecurity"
+        is_general_topic_question = bool(re.search(
+            r'^(?:what\s+is|what\s+are|explain|tell\s+me\s+about|define|how\s+does|how\s+to\s+learn|why\s+is|can\s+you\s+explain)\b',
+            msg_lower.strip()
+        )) and not bool(re.search(
+            r'\b(where|block|level|floor|room|lab|makmal|bilik|hall|dewan|office|center|centre|studio|theatre|theater|arena|c-act|cact|bk\s*\d|directions?|ftmk|utem)\b',
+            msg_lower
+        ))
+        if is_general_topic_question:
+            direct_loc_match = None
+
+        resolved_fast_loc = direct_loc_match
+        if not resolved_fast_loc and has_pronoun and has_campus_reference_intent and session_mem.get("last_destination"):
+            resolved_fast_loc = session_mem["last_destination"]
+
+        is_explicit_location_inquiry = any(re.search(p, msg_lower) for p in [
+            r'\bwhere\b', r'\bkat\s+man[ae]\b', r'\bdi\s+mana\b', r'\blocation\s+of\b',
+            r'\binfo\s+about\b', r'\bapa\s+ada\s+kat\b'
+        ]) and not self._is_navigation_command(message) and not any(kw in msg_lower for kw in [
+            "walking directions", "directions to", "how to get to", "how do i get to", "how can i get to",
+            "take me to", "bring me to", "lead me to", "route to", "jalan ke"
+        ])
+
+        is_guidance_fast = (
+            self._is_navigation_command(message)
+            or any(kw in msg_lower for kw in [
+                "walking directions", "directions to", "how to get to", "how do i get to", "how can i get to",
+                "take me to", "bring me to", "guide me to", "lead me to", "route to", "nearest path",
+                "shortest path", "fastest way", "jalan ke", "nak ke", "bawa saya ke"
+            ])
+        )
+        has_campus_rec_context = bool(re.search(
+            r'\b(room|rooms|lab|labs|place|places|spot|spots|study|eat|food|print|pray|meeting|group|quiet|'
+            r'ftmk|campus|block|toilet|pc|computer|ai|robotics|gaming|multimedia|network|cybersecurity|'
+            r'bilik|makmal|tempat|assignment|project|chill|relax|hardware|vr|software|database)\b',
+            msg_lower
+        ))
+        is_rec_fast = has_campus_rec_context and any(kw in msg_lower for kw in ["recommend", "cadang", "where can i", "suggest"])
+
+        # Fast-path deterministic campus queries without blocking on Ollama LLM
+        skip_llm = False
+        used_general_chat = False
+        if resolved_fast_loc and (is_guidance_fast or is_explicit_location_inquiry or len(message.split()) <= 5):
+            skip_llm = True
+            intent = "GUIDANCE_REQUEST" if is_guidance_fast else "LOCATION_QUERY"
+            entities = {
+                "destination": resolved_fast_loc["name"],
+                "category": resolved_fast_loc.get("category"),
+                "building": resolved_fast_loc.get("building"),
+            }
+            raw_dest = resolved_fast_loc["name"]
+            category = resolved_fast_loc.get("category")
+            building = resolved_fast_loc.get("building")
+            reply = None
+        elif is_rec_fast and self.recommendation_engine is not None:
+            skip_llm = True
+            intent = "DESTINATION_RECOMMENDATION"
+            entities = {
+                "destination": resolved_fast_loc["name"] if resolved_fast_loc else None,
+                "category": resolved_fast_loc.get("category") if resolved_fast_loc else None,
+                "building": resolved_fast_loc.get("building") if resolved_fast_loc else None,
+            }
+            raw_dest = entities["destination"]
+            category = entities["category"]
+            building = entities["building"]
+            reply = None
 
         # Step 4: Run Ollama NLP processing
-        try:
-            nlp = self.get_or_create_session(session_id)
-            result = nlp.process(message)
+        # - General questions (no campus room/nav intent) use natural plain-text Gen AI chat_general()
+        # - Ambiguous campus-like queries use structured JSON NLPModule.process()
+        if not skip_llm:
+            try:
+                nlp = await asyncio.to_thread(self.get_or_create_session, session_id)
+                if not direct_loc_match and not is_guidance_fast and not is_rec_fast and not has_campus_reference_intent:
+                    used_general_chat = True
+                    gen_reply = await asyncio.to_thread(nlp.chat_general, message)
+                    intent = "GENERAL_HELP"
+                    entities = {"destination": None, "category": None, "building": None}
+                    raw_dest = None
+                    category = None
+                    building = None
+                    reply = gen_reply or "I'm here to help!"
+                else:
+                    result = await asyncio.to_thread(nlp.process, message)
 
-            intent = result.get("intent", "GENERAL_HELP")
-            entities = result.get("entities") or {
-                "destination": None,
-                "category": None,
-                "building": None,
-            }
-            raw_dest = result.get("destination") or entities.get("destination")
-            category = entities.get("category")
-            building = entities.get("building")
-            reply = self._sanitize_reply_language(result.get("reply", "I'm here to help."))
+                    intent = result.get("intent", "GENERAL_HELP")
+                    entities = result.get("entities") or {
+                        "destination": None,
+                        "category": None,
+                        "building": None,
+                    }
+                    raw_dest = result.get("destination") or entities.get("destination")
+                    category = entities.get("category")
+                    building = entities.get("building")
+                    reply = self._sanitize_reply_language(result.get("reply", "I'm here to help."))
 
-        except Exception as exc:
-            intent = "GENERAL_HELP"
-            entities = {"destination": None, "category": None, "building": None}
-            raw_dest = None
-            category = None
-            building = None
-            reply = None
+            except Exception as exc:
+                print(f"[AssistantService] Ollama error: {exc}")
+                intent = "GENERAL_HELP"
+                entities = {"destination": None, "category": None, "building": None}
+                raw_dest = None
+                category = None
+                building = None
+                reply = None
 
         # Step 5: Resolve Location (priority: direct text match > raw NLP entity > session memory)
         loc_match = direct_loc_match
-        if not loc_match and raw_dest:
+        if not loc_match and raw_dest and not used_general_chat:
             loc_match = self.repository.get(raw_dest)
             if not loc_match:
                 loc_match = self.repository.search_by_name(raw_dest)
@@ -2557,10 +2668,8 @@ class AssistantService:
                 if matches:
                     loc_match = matches[0]
 
-        # Multi-turn reference resolution: if user says "it", "there", "how to go there"
-        msg_lower = message.lower()
-        has_pronoun = any(word in msg_lower for word in ["it", "there", "that place", "situ", "sana", "tempat tu"])
-        if not loc_match and has_pronoun and session_mem.get("last_destination"):
+        # Multi-turn reference resolution: only when query actually refers to a campus location/navigation
+        if not loc_match and has_pronoun and has_campus_reference_intent and not used_general_chat and session_mem.get("last_destination"):
             loc_match = session_mem["last_destination"]
 
         # Dynamic nearest toilet resolution: if toilet requested, pick closest to current_loc
@@ -2632,8 +2741,8 @@ class AssistantService:
             else:
                 reply = dir_res["reply"]
 
-        # Step 8: Handle DESTINATION_RECOMMENDATION
-        elif intent == "DESTINATION_RECOMMENDATION" or any(kw in msg_lower for kw in ["recommend", "cadang", "where can i", "suggest"]):
+        # Step 8: Handle DESTINATION_RECOMMENDATION (only for campus/facility recommendation requests)
+        elif intent == "DESTINATION_RECOMMENDATION" or (has_campus_rec_context and any(kw in msg_lower for kw in ["recommend", "cadang", "where can i", "suggest"])):
             if self.recommendation_engine:
                 rec_result = self.recommendation_engine.recommend(
                     query=message,
@@ -2756,16 +2865,20 @@ class AssistantService:
 
         session_mem["last_intent"] = intent
 
+        final_entities = {
+            "destination": destination_name if loc_match else raw_dest,
+            "category": category or (loc_match.get("category") if loc_match else None),
+            "building": building or (loc_match.get("building") if loc_match else None),
+        }
+        if skip_llm and reply:
+            self._record_nlp_turn(session_id, message, reply, final_entities)
+
         return {
             "reply": reply,
             "intent": intent,
             "destination_id": destination_id,
             "confidence": 1.0,
-            "entities": {
-                "destination": destination_name if loc_match else raw_dest,
-                "category": category or (loc_match.get("category") if loc_match else None),
-                "building": building or (loc_match.get("building") if loc_match else None),
-            },
+            "entities": final_entities,
             "handoff": handoff,
             "route_info": route_info,
             "recommendations": recommendations_list,

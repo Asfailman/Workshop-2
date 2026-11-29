@@ -5,10 +5,13 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.aiguidance_bot.data.AssistantQueryResponse
 import com.example.aiguidance_bot.data.ChatMessage
 import com.example.aiguidance_bot.data.ChatRepository
+import com.example.aiguidance_bot.data.DirectionStep
 import com.example.aiguidance_bot.data.FtmkLocationDatabase
 import com.example.aiguidance_bot.data.Sender
+import com.example.aiguidance_bot.utils.CampusSpeechCorrector
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -35,19 +38,61 @@ class ChatViewModel(
 
     private fun createAiMessage(
         userQuery: String,
-        reply: String
+        response: AssistantQueryResponse
     ): ChatMessage {
-
-        val room = FtmkLocationDatabase.findRoomByQuery(userQuery)
+        val reply = response.reply
+        val routeInfo = response.route_info
+        val room = FtmkLocationDatabase.findRoomByBackendId(response.destination_id)
+            ?: routeInfo?.destination?.let { FtmkLocationDatabase.findRoomByQuery(it) }
+            ?: response.entities?.destination?.let { FtmkLocationDatabase.findRoomByQuery(it) }
+            ?: FtmkLocationDatabase.findRoomByQuery(userQuery)
             ?: FtmkLocationDatabase.findRoomByQuery(reply)
+        val steps = routeInfo?.steps?.map { dto ->
+            DirectionStep(
+                stepNumber = dto.step_number,
+                nodeId = dto.node_id,
+                type = dto.type,
+                title = dto.title,
+                instruction = dto.instruction,
+                building = dto.building,
+                floor = dto.floor,
+                distanceMeters = dto.distance_meters,
+                landmark = dto.landmark,
+                image = dto.image
+            )
+        }?.takeIf { it.isNotEmpty() }
 
+        val routeTitle = if (routeInfo?.start != null && routeInfo.destination != null) {
+            "${routeInfo.start} → ${routeInfo.destination}"
+        } else {
+            null
+        }
+
+        val rawStart = routeInfo?.start?.trim()
+        val resolvedStartRoom = rawStart
+            ?.takeIf { !it.equals("Main Entrance", ignoreCase = true) && !it.equals("Main Entrance / Lobby", ignoreCase = true) }
+            ?.let { FtmkLocationDatabase.findRoomByQuery(it) }
+        val startRoomName = when {
+            resolvedStartRoom != null -> resolvedStartRoom.nameEnglish
+            !rawStart.isNullOrBlank() &&
+                !rawStart.equals("Main Entrance", ignoreCase = true) &&
+                !rawStart.equals("Main Entrance / Lobby", ignoreCase = true) -> rawStart
+            else -> null
+        }
+
+        val fallbackName = response.entities?.destination ?: routeInfo?.destination
         return ChatMessage(
             text = reply,
             sender = Sender.AI,
-            roomId = room?.id,
-            roomName = room?.nameMalay,
+            roomId = room?.id ?: response.destination_id,
+            startRoomName = startRoomName,
+            roomName = room?.nameMalay ?: fallbackName,
             roomLevel = room?.level,
-            roomBlock = room?.block
+            roomBlock = room?.block,
+            routeTitle = routeTitle,
+            totalDistanceMeters = routeInfo?.total_distance,
+            estimatedMinutes = routeInfo?.estimated_minutes,
+            routeSteps = steps
         )
     }
 
@@ -61,8 +106,8 @@ class ChatViewModel(
 
         viewModelScope.launch {
             try {
-                val aiReplyText = repository.getAiResponse(text)
-                val aiMsg = createAiMessage(text, aiReplyText)
+                val aiResponse = repository.getAiResponseDetailed(text)
+                val aiMsg = createAiMessage(text, aiResponse)
 
                 val updatedList = _messages.value ?: mutableListOf()
                 updatedList.add(aiMsg)
@@ -73,30 +118,51 @@ class ChatViewModel(
         }
     }
 
+    /**
+     * 2-API single-process voice pipeline:
+     * 1) POST /api/v1/assistant/chat/voice (transcribe_only=true) -> Whisper Turbo STT
+     * 2) POST /api/v1/assistant/query -> AI/Navigation guidance reply
+     */
     fun sendVoiceAudio(audioFile: File) {
         _isLoading.value = true
 
         viewModelScope.launch {
             try {
-                val response = repository.sendVoiceAudio(audioFile)
+                // Step 1 (API 1): Transcribe voice using Whisper Turbo via /chat/voice
+                val sttResponse = repository.sendVoiceAudio(audioFile, transcribeOnly = true)
+                val rawTranscribed = sttResponse.transcribed_text?.trim().orEmpty()
 
-                val userText = response.transcribed_text
-                    ?.takeIf { it.isNotBlank() }
-                    ?: "🎤 [Voice Query]"
+                if (rawTranscribed.isBlank()) {
+                    val errorReply = sttResponse.reply.ifBlank {
+                        "I couldn't hear or understand the audio clearly. Please try speaking again closer to the microphone!"
+                    }
+                    val updatedList = _messages.value ?: mutableListOf()
+                    updatedList.add(ChatMessage(text = "🎤 [Voice Query]", sender = Sender.USER))
+                    updatedList.add(ChatMessage(text = errorReply, sender = Sender.AI))
+                    _messages.value = updatedList
+                    return@launch
+                }
 
-                val userMsg = ChatMessage(
-                    text = userText,
-                    sender = Sender.USER
-                )
+                val userText = CampusSpeechCorrector.correctTranscript(rawTranscribed)
+                    .ifBlank { rawTranscribed }
 
-                val aiMsg = createAiMessage(userText, response.reply)
+                // Show user's spoken query bubble immediately before calling /query
+                val withUserList = _messages.value ?: mutableListOf()
+                withUserList.add(ChatMessage(text = userText, sender = Sender.USER))
+                _messages.value = withUserList
+
+                // Step 2 (API 2): Send transcribed text to /api/v1/assistant/query
+                val aiResponse = repository.getAiResponseDetailed(userText)
+                val aiMsg = createAiMessage(userText, aiResponse)
 
                 val updatedList = _messages.value ?: mutableListOf()
-                updatedList.add(userMsg)
                 updatedList.add(aiMsg)
                 _messages.value = updatedList
             } finally {
                 _isLoading.value = false
+                try {
+                    if (audioFile.exists()) audioFile.delete()
+                } catch (_: Exception) {}
             }
         }
     }

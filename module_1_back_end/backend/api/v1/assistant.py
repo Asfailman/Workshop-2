@@ -1,3 +1,4 @@
+import asyncio
 import os
 from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
@@ -32,13 +33,14 @@ async def assistant_query(payload: AssistantQueryRequest):
     "/chat/voice",
     response_model=AssistantQueryResponse,
     summary="Process speech audio input for assistant guidance",
-    description="Transcribes user audio recording via Whisper/STT engine and processes the resulting text for campus navigation."
+    description="Transcribes user audio recording via Whisper/STT engine and optionally processes the resulting text for campus navigation."
 )
 async def assistant_voice_query(
     file: UploadFile = File(..., description="Audio recording file (WAV, MP3, M4A, etc.)"),
     session_id: str = Form(default="default", description="Conversation session ID"),
     current_location_id: str = Form(default="", description="Optional starting/current location ID of user or robot"),
-    language: Optional[str] = Form(default="en", description="Spoken language hint (e.g. en, ms)")
+    language: Optional[str] = Form(default="auto", description="Spoken language hint (e.g. en, ms, auto)"),
+    transcribe_only: bool = Form(default=False, description="When true, returns transcription only so client can chain directly into /query")
 ):
     audio_bytes = await file.read()
     if not audio_bytes:
@@ -53,8 +55,9 @@ async def assistant_voice_query(
     except Exception as e:
         print(f"[assistant_voice_query] Failed to save debug audio: {e}")
 
-    # 1. Transcribe voice input using STT service
-    stt_res = stt_service.transcribe(
+    # 1. Transcribe voice input using Whisper STT service (non-blocking)
+    stt_res = await asyncio.to_thread(
+        stt_service.transcribe,
         audio_bytes=audio_bytes,
         filename=file.filename or "recording.wav",
         language=language
@@ -78,7 +81,25 @@ async def assistant_voice_query(
             stt_engine=stt_res.get("engine")
         )
 
-    # 2. Process query through AssistantService
+    # Support 2-API client workflow: API 1 (/chat/voice) returns transcription, API 2 (/query) runs assistant
+    if transcribe_only:
+        return AssistantQueryResponse(
+            reply="",
+            intent="STT_TRANSCRIPTION",
+            destination_id=None,
+            confidence=1.0,
+            entities=None,
+            handoff=None,
+            route_info=None,
+            recommendations=None,
+            session_id=session_id,
+            error=None,
+            transcribed_text=transcribed_text,
+            stt_duration_ms=stt_res.get("duration_ms"),
+            stt_engine=stt_res.get("engine")
+        )
+
+    # 2. Process query through AssistantService (legacy single-call mode)
     query_result = await assistant_service.handle_query(
         session_id=session_id,
         message=transcribed_text,

@@ -30,7 +30,11 @@ class WavRecorder {
     private val audioFormat = AudioFormat.ENCODING_PCM_16BIT
 
     @SuppressLint("MissingPermission")
-    fun startRecording(outputFile: File): Boolean {
+    fun startRecording(
+        outputFile: File,
+        onAmplitude: ((Int) -> Unit)? = null,
+        onSilenceDetected: (() -> Unit)? = null
+    ): Boolean {
         if (isRecording) return true
 
         val minBuf = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioFormat)
@@ -76,16 +80,26 @@ class WavRecorder {
         targetFile = outputFile
 
         recordingThread = Thread({
-            writePcmToWav(outputFile, bufferSize)
+            writePcmToWav(outputFile, bufferSize, onAmplitude, onSilenceDetected)
         }, "WavRecordingThread")
         recordingThread?.start()
 
         return true
     }
 
-    private fun writePcmToWav(file: File, bufferSize: Int) {
+    private fun writePcmToWav(
+        file: File,
+        bufferSize: Int,
+        onAmplitude: ((Int) -> Unit)? = null,
+        onSilenceDetected: (() -> Unit)? = null
+    ) {
         val buffer = ByteArray(bufferSize)
         var fos: FileOutputStream? = null
+        var hasDetectedSpeech = false
+        var silenceStartMs = 0L
+        var silenceNotified = false
+        val recordingStartMs = System.currentTimeMillis()
+
         try {
             fos = FileOutputStream(file)
             // 44-byte placeholder for WAV header
@@ -96,6 +110,33 @@ class WavRecorder {
                 val read = record.read(buffer, 0, buffer.size)
                 if (read > 0) {
                     fos.write(buffer, 0, read)
+
+                    // Compute peak / RMS amplitude for visual feedback & auto-stop silence detection
+                    var sumSq = 0.0
+                    val sampleCount = read / 2
+                    var i = 0
+                    while (i + 1 < read) {
+                        val sample = (buffer[i].toInt() and 0xff) or (buffer[i + 1].toInt() shl 8)
+                        sumSq += sample * sample
+                        i += 2
+                    }
+                    val rms = if (sampleCount > 0) kotlin.math.sqrt(sumSq / sampleCount).toInt() else 0
+                    onAmplitude?.invoke(rms)
+
+                    if (onSilenceDetected != null && !silenceNotified) {
+                        val now = System.currentTimeMillis()
+                        if (rms >= 450) {
+                            hasDetectedSpeech = true
+                            silenceStartMs = 0L
+                        } else if (hasDetectedSpeech && now - recordingStartMs > 600L) {
+                            if (silenceStartMs == 0L) {
+                                silenceStartMs = now
+                            } else if (now - silenceStartMs >= 850L) {
+                                silenceNotified = true
+                                onSilenceDetected.invoke()
+                            }
+                        }
+                    }
                 }
             }
             fos.flush()

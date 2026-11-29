@@ -6,11 +6,15 @@
     android:layout_height="match_parent"
     android:background="#0F172A">
 
-    <!-- WebView Container for HTML 3D Map -->
+    <!-- WebView Container for HTML 3D Map (Stacked cleanly above Robot Status HUD) -->
     <WebView
         android:id="@+id/webViewInteractiveMap"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/cardRobotStatus"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <!-- Simple Top Back Button Floating over Map -->
     <ImageButton
@@ -29,18 +33,23 @@
     <!-- Bottom Robot Status HUD -->
     <androidx.cardview.widget.CardView
         android:id="@+id/cardRobotStatus"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_margin="16dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="10dp"
         app:cardCornerRadius="16dp"
         app:cardElevation="8dp"
-        app:layout_constraintBottom_toBottomOf="parent">
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp"
+            android:padding="12dp"
             android:background="#1E293B">
 
             <TextView
@@ -49,13 +58,13 @@
                 android:text="Robot Navigation HUD"
                 android:textColor="#FFFFFF"
                 android:textStyle="bold"
-                android:textSize="16sp"/>
+                android:textSize="15sp"/>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:layout_marginTop="8dp">
+                android:layout_marginTop="4dp">
 
                 <TextView
                     android:id="@+id/tvDistance"

@@ -16,8 +16,10 @@ import java.util.concurrent.TimeUnit
 class ApiService {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(70, TimeUnit.SECONDS)
         .build()
 
     private val gson = Gson()
@@ -25,7 +27,9 @@ class ApiService {
     private val apiUrl =
         "https://dazzling-endurance-huddle.ngrok-free.dev/api/v1/assistant/query"
 
-    suspend fun sendMessage(prompt: String): String =
+    suspend fun sendMessage(prompt: String): String = sendMessageDetailed(prompt).reply
+
+    suspend fun sendMessageDetailed(prompt: String): AssistantQueryResponse =
         withContext(Dispatchers.IO) {
             try {
                 val requestData = AssistantQueryRequest(
@@ -55,28 +59,33 @@ class ApiService {
                         )
                     }
 
-                    val result = gson.fromJson(
+                    gson.fromJson(
                         responseBody,
                         AssistantQueryResponse::class.java
                     )
-
-                    result.reply
                 }
             } catch (e: Exception) {
-                "Unable to connect to the guidance backend: " +
-                        (e.message ?: "Unknown error")
+                AssistantQueryResponse(
+                    reply = "Unable to connect to the guidance backend: " +
+                            (e.message ?: "Unknown error"),
+                    error = e.message
+                )
             }
         }
 
-    suspend fun sendVoiceFile(audioFile: File): AssistantVoiceResponse =
+    suspend fun sendVoiceFile(
+        audioFile: File,
+        transcribeOnly: Boolean = true
+    ): AssistantVoiceResponse =
         withContext(Dispatchers.IO) {
             try {
                 val voiceUrl = apiUrl.replace("/assistant/query", "/assistant/chat/voice")
                 val requestBody = MultipartBody.Builder()
                     .setType(MultipartBody.FORM)
-                    .addFormDataPart("session_id", "android_robot_session")
+                    .addFormDataPart("session_id", "android_session")
                     .addFormDataPart("current_location_id", "MAIN_ENTRANCE")
                     .addFormDataPart("language", "auto")
+                    .addFormDataPart("transcribe_only", transcribeOnly.toString())
                     .addFormDataPart(
                         "file",
                         audioFile.name,
@@ -122,11 +131,43 @@ data class AssistantQueryRequest(
     val current_location_id: String
 )
 
+data class RouteStepDto(
+    val step_number: Int = 1,
+    val node_id: String = "",
+    val type: String = "WALK",
+    val title: String = "",
+    val instruction: String = "",
+    val building: String = "FTMK",
+    val floor: Int = 1,
+    val distance_meters: Int = 0,
+    val landmark: String = "",
+    val image: String = ""
+)
+
+data class RouteInfoDto(
+    val status: String? = null,
+    val start: String? = null,
+    val destination: String? = null,
+    val total_distance: Int? = null,
+    val estimated_minutes: Int? = null,
+    val path_ids: List<String>? = null,
+    val instructions: List<String>? = null,
+    val steps: List<RouteStepDto>? = null
+)
+
+data class EntitiesDto(
+    val destination: String? = null,
+    val category: String? = null,
+    val building: String? = null
+)
+
 data class AssistantQueryResponse(
     val reply: String,
     val intent: String? = null,
     val destination_id: String? = null,
     val confidence: Double? = null,
+    val entities: EntitiesDto? = null,
     val session_id: String? = null,
+    val route_info: RouteInfoDto? = null,
     val error: String? = null
 )

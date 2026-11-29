@@ -9,8 +9,15 @@ class ChatRepository(private val apiService: ApiService = ApiService()) {
         return apiService.sendMessage(prompt)
     }
 
-    suspend fun sendVoiceAudio(audioFile: File): AssistantVoiceResponse {
-        return apiService.sendVoiceFile(audioFile)
+    suspend fun getAiResponseDetailed(prompt: String): AssistantQueryResponse {
+        return apiService.sendMessageDetailed(prompt)
+    }
+
+    suspend fun sendVoiceAudio(
+        audioFile: File,
+        transcribeOnly: Boolean = true
+    ): AssistantVoiceResponse {
+        return apiService.sendVoiceFile(audioFile, transcribeOnly = transcribeOnly)
     }
 
     suspend fun searchDestinations(

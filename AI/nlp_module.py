@@ -204,6 +204,14 @@ OUTPUT RULES:
 6. Return valid JSON only. Do not add markdown fences or explanations outside the JSON."""
 
 # ---------------------------------------------------------------------------
+# Lightweight conversational prompt for general (non-navigation) Gen AI chat
+# ---------------------------------------------------------------------------
+GENERAL_CHAT_SYSTEM_PROMPT = """You are a friendly, smart, and helpful AI assistant for students and visitors at FTMK, Universiti Teknikal Malaysia Melaka (UTeM).
+Answer the user's question directly, naturally, and accurately—just like a modern conversational AI (such as Gemini or ChatGPT).
+You can answer any general topic (science, technology, programming, math, writing, emails, stories, advice, study tips, jokes, casual conversation).
+Keep responses clear, well-structured, and engaging. Reply in the same language the user used (defaulting to natural English)."""
+
+# ---------------------------------------------------------------------------
 # Allowed values
 # ---------------------------------------------------------------------------
 ALLOWED_INTENTS = {
@@ -232,22 +240,42 @@ class NLPModule:
         options: Ollama model options dict (temperature, etc.).
     """
 
+    _verified_models: set[tuple[str, str]] = set()
+
     def __init__(
         self,
         model: str = "llama3.2:3b",
         host: str = "http://localhost:11434",
         options: Optional[dict] = None,
+        timeout: float = 15.0,
+        keep_alive: str = "30m",
     ):
         self.model = model
-        self.options = options or {"temperature": 0.2}
+        self.host = host
+        self.keep_alive = keep_alive
+        default_options = {
+            "temperature": 0.2,
+            "num_predict": 350,
+            "num_ctx": 2048,
+        }
+        if options:
+            default_options.update(options)
+        self.options = default_options
 
-        # Initialise Ollama client
-        self.client = ollama.Client(host=host)
+        # Initialise Ollama client with bounded timeout so stalled requests never hang
+        try:
+            self.client = ollama.Client(host=host, timeout=timeout)
+        except TypeError:
+            self.client = ollama.Client(host=host)
 
         # Conversation history: list of {"role": ..., "content": ...}
         # Begins with the system prompt
         self._history: list[dict] = [
             {"role": "system", "content": SYSTEM_PROMPT}
+        ]
+        # Clean plain-text conversation history for open-ended Gen AI chat
+        self._general_history: list[dict] = [
+            {"role": "system", "content": GENERAL_CHAT_SYSTEM_PROMPT}
         ]
 
         # Internal context state (last known destination / category / building)
@@ -257,7 +285,7 @@ class NLPModule:
             "building": None,
         }
 
-        # Verify Ollama connection + model availability
+        # Verify Ollama connection + model availability (cached per host/model)
         self._verify_model()
 
     # ------------------------------------------------------------------
@@ -292,9 +320,9 @@ class NLPModule:
         })
         self._history.append({"role": "assistant", "content": clean_content})
 
-        # Cap history to avoid infinite growth (system prompt + last 12 turns)
-        if len(self._history) > 13:
-            self._history = [self._history[0]] + self._history[-12:]
+        # Cap history to keep prompt evaluation fast (system prompt + last 6 messages / 3 turns)
+        if len(self._history) > 7:
+            self._history = [self._history[0]] + self._history[-6:]
 
         # Update internal context
         self._update_context(result.get("entities", {}))
@@ -308,6 +336,33 @@ class NLPModule:
 
         return result
 
+    def chat_general(self, user_message: str) -> str:
+        """
+        Natural plain-text Gen AI conversation mode without strict JSON constraints
+        or the large campus-navigation prompt. Ideal for general questions, explanations,
+        writing help, coding, math, and casual conversation.
+        """
+        self._general_history.append({"role": "user", "content": user_message})
+        response = self.client.chat(
+            model=self.model,
+            messages=self._general_history,
+            options={
+                "temperature": 0.6,
+                "num_predict": 512,
+                "num_ctx": 2048,
+            },
+            keep_alive=self.keep_alive,
+        )
+        reply = response.message.content.strip()
+        self._general_history.append({"role": "assistant", "content": reply})
+
+        if len(self._general_history) > 9:
+            self._general_history = [self._general_history[0]] + self._general_history[-8:]
+
+        # Keep structured history aware of general context as well
+        self.record_turn(user_message, reply)
+        return reply
+
     def record_turn(self, user_message: str, assistant_reply: str, entities: Optional[dict] = None):
         """Record an externally handled conversation turn so LLM context remains synchronized."""
         import json
@@ -320,12 +375,15 @@ class NLPModule:
             "destination": dest_val,
         }
         self._history.append({"role": "assistant", "content": json.dumps(payload)})
+        if len(self._history) > 7:
+            self._history = [self._history[0]] + self._history[-6:]
         if entities:
             self._update_context(entities)
 
     def reset(self):
         """Clear conversation history and context (start a new session)."""
         self._history = [{"role": "system", "content": SYSTEM_PROMPT}]
+        self._general_history = [{"role": "system", "content": GENERAL_CHAT_SYSTEM_PROMPT}]
         self._context = {"destination": None, "category": None, "building": None}
 
     # ------------------------------------------------------------------
@@ -334,6 +392,10 @@ class NLPModule:
 
     def _verify_model(self):
         """Check that Ollama is reachable and the model is available."""
+        cache_key = (self.host, self.model)
+        if cache_key in NLPModule._verified_models:
+            return
+
         try:
             available = [m.model for m in self.client.list().models]
         except Exception as exc:
@@ -351,6 +413,7 @@ class NLPModule:
                 f"Run: ollama pull {self.model}\n"
                 f"Available models: {available}"
             )
+        NLPModule._verified_models.add(cache_key)
 
     def _call_ollama(self) -> str:
         """Send the current history to Ollama and return the assistant content."""
@@ -359,6 +422,7 @@ class NLPModule:
             messages=self._history,
             format="json",
             options=self.options,
+            keep_alive=self.keep_alive,
         )
         return response.message.content.strip()
 

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingBottom="8dp">
+
+    <!-- Left Flowchart Column: Step Number Circle + Connector Line -->
+    <LinearLayout
+        android:layout_width="32dp"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tvNodeCircle"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="@drawable/circle_primary"
+            android:gravity="center"
+            android:text="1"
+            android:textColor="@android:color/white"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <View
+            android:id="@+id/viewNodeLine"
+            android:layout_width="2dp"
+            android:layout_height="0dp"
+            android:layout_marginTop="4dp"
+            android:layout_weight="1"
+            android:background="#CBD5E1" />
+    </LinearLayout>
+
+    <!-- Right Step Content Card -->
+    <LinearLayout
+        android:id="@+id/layoutNodeCard"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_input_container"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvStepTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Block B Stairs"
+                android:textColor="#0F172A"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvStepDistance"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="15m"
+                android:textColor="#1987B8"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvStepInstruction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:text="Walk straight along the corridor."
+            android:textColor="#334155"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tvStepTapHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="📷 Tap step for photo &amp; voice"
+            android:textColor="#1987B8"
+            android:textSize="11sp" />
+
+        <!-- Expanded Details for Active Step (Preview Photo + Landmark + Read Step) -->
+        <LinearLayout
+            android:id="@+id/layoutActiveStepDetails"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/ivStepPreview"
+                android:layout_width="match_parent"
+                android:layout_height="120dp"
+                android:background="#F8FAFC"
+                android:contentDescription="Step landmark preview photo"
+                android:scaleType="centerCrop" />
+
+            <TextView
+                android:id="@+id/tvStepLandmark"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Landmark: Pass Lecture Room 6"
+                android:textColor="#475569"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/btnSpeakThisStep"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_input_container"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="5dp"
+                android:text="🔊 Read This Step"
+                android:textColor="#1987B8"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

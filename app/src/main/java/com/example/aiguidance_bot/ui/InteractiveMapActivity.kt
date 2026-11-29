@@ -72,10 +72,26 @@ class InteractiveMapActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                val targetStart = intent.getStringExtra("START_NAME")
                 val targetDestination = intent.getStringExtra("DESTINATION_NAME")
-                if (!targetDestination.isNullOrEmpty()) {
-                    val escapedDestination = JSONObject.quote(targetDestination)
-                    webView.evaluateJavascript("window.navigateToFacilityByName($escapedDestination);", null)
+                val script = when {
+                    !targetStart.isNullOrEmpty() && !targetDestination.isNullOrEmpty() -> {
+                        val escapedStart = JSONObject.quote(targetStart)
+                        val escapedDestination = JSONObject.quote(targetDestination)
+                        "window.navigateBetweenFacilities($escapedStart, $escapedDestination);"
+                    }
+                    !targetDestination.isNullOrEmpty() -> {
+                        val escapedDestination = JSONObject.quote(targetDestination)
+                        "window.navigateToFacilityByName($escapedDestination);"
+                    }
+                    else -> null
+                }
+                if (script != null) {
+                    webView.evaluateJavascript(script, null)
+                    // Re-invoke shortly after in case layout/onload settled asynchronously
+                    webView.postDelayed({
+                        webView.evaluateJavascript(script, null)
+                    }, 350)
                 }
             }
         }

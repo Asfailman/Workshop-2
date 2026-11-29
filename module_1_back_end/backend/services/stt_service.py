@@ -35,6 +35,11 @@ try:
 except ImportError:
     np = None
 
+try:
+    from faster_whisper import WhisperModel as FasterWhisperModel
+except Exception:
+    FasterWhisperModel = None
+
 # Import CampusNLP preprocessor & entity resolver
 try:
     from AI.campus_nlp import CampusNLP
@@ -45,14 +50,8 @@ except ImportError:
         CampusNLP = None
 
 
-# Bilingual English + Malay campus vocabulary prompt for Whisper language identification & bias
-CAMPUS_INITIAL_PROMPT = (
-    "UTeM, FTMK, Bilik Kuliah, BK 1, BK 2, BK 3, BK 4, BK 5, BK 6, BK 7, BK 8, BK 9, BK 10, "
-    "Dewan Kuliah, DK, Makmal AI 1, Makmal AI 2, Makmal AI 3, Makmal AI 4, Programming Lab 1, "
-    "Programming Lab 2, Makmal Pengaturcaraan, Makmal Multimedia, Software Engineering Lab, "
-    "Database Lab, C-ACT, Students Common Room, Bilik Seminar, Bilik Viva, Lobi Utama, Main Entrance, "
-    "di mana, tunjukkan jalan, tolong bawa saya, nak pergi ke, where is, how to get to, take me to."
-)
+# Neutral bilingual campus hint (kept concise & English-first so auto-detect isn't biased to Malay)
+CAMPUS_INITIAL_PROMPT = "UTeM, FTMK, AI Lab, Lecture Room, Bilik Kuliah, C-ACT."
 
 FILLER_REGEX = re.compile(
     r'\b(?:u+h+m*|u+m+|h+m+|e+r+m*|a+h+|e+h+|e+m+|a+a+)\b|'
@@ -89,6 +88,20 @@ NUMBER_WORD_REPLACEMENTS = [
     (re.compile(r'\b(?:nine|ninth|sembilan|kesembilan)\b', re.I), '9'),
     (re.compile(r'\b(?:ten|tenth|sepuluh|kesepuluh)\b', re.I), '10'),
 ]
+
+
+def collapse_stt_repetitions(text: str) -> str:
+    """
+    Guards against Whisper decoder repetition hallucinations
+    (e.g. 'hello hello hello...' or 'Hello. Hello. Hello.' -> 'Hello.').
+    """
+    if not text:
+        return ""
+    # Collapse 3+ consecutive identical words (with optional punctuation between them)
+    collapsed = re.sub(r'\b(\w+)[\.,!\?]*?(?:\s+\1[\.,!\?]*){2,}', r'\1', text, flags=re.IGNORECASE)
+    # Collapse 3+ consecutive identical 2-4 word phrases
+    collapsed = re.sub(r'\b((?:\w+\s+){1,3}\w+)[\.,!\?]*?(?:\s+\1[\.,!\?]*){2,}', r'\1', collapsed, flags=re.IGNORECASE)
+    return re.sub(r'\s+', ' ', collapsed).strip()
 
 
 def clean_vocal_fillers_and_numbers(text: str) -> str:
@@ -150,10 +163,25 @@ def _ensure_16k_mono_wav(input_wav_path: str, output_wav_path: str) -> Tuple[str
         else:
             audio = audio.astype(np.int16)
 
-        # Auto-Gain: if mic recording is quiet, boost volume so Whisper hears clearly
+        # Only trim excessive silence on longer clips (>= 3.5s) with generous 300ms padding
+        # so short words like 'hello' never lose their soft /h/ onset.
+        if duration_sec >= 3.5 and len(audio) > 8000:
+            peak_global = int(np.max(np.abs(audio)))
+            if peak_global > 300:
+                silence_thresh = max(100, int(peak_global * 0.02))
+                active_idx = np.where(np.abs(audio) >= silence_thresh)[0]
+                if len(active_idx) > 0:
+                    pad = int(0.30 * 16000)
+                    start_i = max(0, int(active_idx[0]) - pad)
+                    end_i = min(len(audio), int(active_idx[-1]) + pad)
+                    if end_i - start_i >= 4000:
+                        audio = audio[start_i:end_i]
+                        duration_sec = len(audio) / 16000.0
+
+        # Auto-Gain: only boost genuinely quiet recordings (peak < 3000) to avoid clipping normal speech
         max_val = int(np.max(np.abs(audio))) if len(audio) > 0 else 0
-        if 0 < max_val < 14000:
-            gain = min(4.0, 20000.0 / float(max_val))
+        if 0 < max_val < 3000:
+            gain = min(3.5, 12000.0 / float(max_val))
             audio = np.clip(audio * gain, -32768, 32767).astype(np.int16)
             print(f"[STTService] Applied Auto-Gain {gain:.2f}x (original peak: {max_val})")
 
@@ -185,8 +213,50 @@ class STTService:
 
         # Models in cache / memory
         self._models = {}  # { "base": Model, "turbo": Model }
+        self._fw_gpu_model = None
+        self._fw_gpu_ready = False
         self._gpu_available = self._detect_gpu()
         self._recognizer = sr.Recognizer() if sr else None
+
+    def _init_faster_whisper_gpu(self) -> bool:
+        """
+        Initializes and warms up faster-whisper (small, float16) on CUDA GPU (~0.18s latency).
+        Reuses Ollama's bundled cuda_v12 runtime DLLs on Windows if CUDA Toolkit isn't on PATH.
+        """
+        if self._fw_gpu_ready and self._fw_gpu_model is not None:
+            return True
+        if FasterWhisperModel is None or not self._gpu_available or np is None:
+            return False
+
+        try:
+            # Ensure CUDA 12 runtime DLLs (cublas64_12.dll, etc.) are discoverable on Windows
+            cuda_candidates = [
+                os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Ollama", "lib", "ollama", "cuda_v12"),
+                r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.4\bin",
+                r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.1\bin",
+            ]
+            for cdir in cuda_candidates:
+                if cdir and os.path.isdir(cdir):
+                    try:
+                        os.add_dll_directory(cdir)
+                    except Exception:
+                        pass
+                    if cdir not in os.environ.get("PATH", ""):
+                        os.environ["PATH"] = cdir + os.pathsep + os.environ.get("PATH", "")
+
+            print("[STTService] Initializing faster-whisper 'small' on CUDA GPU...")
+            fw = FasterWhisperModel("small", device="cuda", compute_type="float16", local_files_only=True)
+            # Run a 1s silent warm-up so CUDA PTX JIT finishes during server startup
+            list(fw.transcribe(np.zeros(16000, dtype=np.float32), beam_size=1)[0])
+            self._fw_gpu_model = fw
+            self._fw_gpu_ready = True
+            print("[STTService] faster-whisper CUDA GPU warmed up and ready (~0.18s STT)!")
+            return True
+        except Exception as e:
+            print(f"[STTService] faster-whisper CUDA GPU unavailable ({e}), using whisper.cpp fallback.")
+            self._fw_gpu_model = None
+            self._fw_gpu_ready = False
+            return False
 
     def _detect_gpu(self) -> bool:
         """Automatically detects if an active NVIDIA GPU (e.g. RTX 5060) is available."""
@@ -322,19 +392,74 @@ class STTService:
             # 1. 16kHz conversion + auto gain boost
             wav_to_transcribe, audio_duration = _ensure_16k_mono_wav(tmp_path, conv_path)
 
-            # 2. Heavy-load Auto Detection:
-            # If audio is long (>= 7.0s) or heavy mode is explicitly set, route to Turbo model
+            # 2. CPU fallback model selection (used only if faster-whisper GPU isn't ready):
+            # ggml-base.bin runs in ~0.1-0.3s on CPU; turbo is available via WHISPER_MODEL=turbo.
             env_mode = os.environ.get("WHISPER_MODEL", "").lower()
-            if "turbo" in env_mode or "large" in env_mode or audio_duration >= 7.0:
+            if "turbo" in env_mode or "large" in env_mode:
                 model_key = "turbo"
             else:
-                model_key = "base"  # Fast ~1s response for standard queries
+                model_key = "base"
 
             raw_text = ""
             engine_used = f"whisper-cpp-ggml-{model_key}"
 
-            # 3. Primary STT: Whisper.cpp
-            if prefer_local:
+            # 3A. Ultra-fast CUDA GPU path (faster-whisper small, ~0.16s) if warmed up
+            detected_lang = language or "auto"
+            if prefer_local and self._fw_gpu_ready and self._fw_gpu_model is not None and np is not None:
+                try:
+                    import wave
+                    with wave.open(wav_to_transcribe, "rb") as wf:
+                        audio_f32 = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+                    fw_lang = None
+                    if language and language.lower() not in ["auto", "", "detect", "none"]:
+                        fw_lang = language.split("-")[0].lower()
+
+                    def _run_fw(lang_code: Optional[str], prompt: Optional[str] = None):
+                        segs_iter, inf = self._fw_gpu_model.transcribe(
+                            audio_f32,
+                            beam_size=1,
+                            language=lang_code,
+                            task="transcribe",
+                            initial_prompt=prompt,
+                            condition_on_previous_text=False,
+                            repetition_penalty=1.15,
+                            no_repeat_ngram_size=3,
+                            no_speech_threshold=0.60,
+                        )
+                        segs = list(segs_iter)
+                        text_out = " ".join(s.text for s in segs).strip()
+                        avg_lp = (sum(s.avg_logprob for s in segs) / len(segs)) if segs else -99.0
+                        return text_out, inf, avg_lp
+
+                    # Run pure auto-detect without Malay-biased prompt when language="auto"
+                    raw_text, info, auto_lp = _run_fw(fw_lang, CAMPUS_INITIAL_PROMPT if fw_lang else None)
+                    detected_lang = info.language
+
+                    # Malaysian-accented English is often misclassified by small Whisper as 'ms'/'id'
+                    # with much worse log-probability. When auto-detect picks a non-'en' language
+                    # without overwhelming confidence, verify against 'en' (~0.15s) and pick the best!
+                    if fw_lang is None and info.language != "en":
+                        if info.language not in ("ms", "id") or info.language_probability < 0.92 or auto_lp < -0.75:
+                            en_text, en_info, en_lp = _run_fw("en", CAMPUS_INITIAL_PROMPT)
+                            if en_text and (
+                                info.language not in ("ms", "id")
+                                or en_lp >= auto_lp - 0.05
+                                or not raw_text
+                            ):
+                                raw_text = en_text
+                                detected_lang = "en"
+                                auto_lp = en_lp
+
+                    engine_used = "faster-whisper-cuda-small"
+                    print(
+                        f"[STTService] GPU Whisper output: '{raw_text}' "
+                        f"({audio_duration:.2f}s audio, lang={detected_lang}, lp={auto_lp:.2f})"
+                    )
+                except Exception as e:
+                    print(f"[STTService] GPU Whisper error ({e}), falling back to whisper.cpp...")
+
+            # 3B. Fallback STT: Whisper.cpp (base / turbo)
+            if prefer_local and not raw_text:
                 model = self._get_model(model_key)
                 if not model and model_key == "turbo":
                     model = self._get_model("base")
@@ -344,24 +469,27 @@ class STTService:
                 if model:
                     try:
                         params = {
-                            "single_segment": True,
-                            "no_timestamps": True,
                             "temperature": 0.0,
+                            "temperature_inc": 0.0,
                             "n_threads": self.n_threads,
-                            "suppress_blank": True,
+                            "max_tokens": 48,
+                            "greedy": {"best_of": 1},
                         }
+
+                        # Scale audio_ctx only on base model (large-v3-turbo q5_0 corrupts tokens if audio_ctx is shrunk)
+                        if model_key == "base" and 0.0 < audio_duration < 22.0:
+                            scaled_ctx = ((int((audio_duration + 0.8) * 50) + 63) // 64) * 64
+                            params["audio_ctx"] = max(128, min(1500, scaled_ctx))
 
                         if language and language.lower() not in ["auto", "", "detect", "none"]:
                             params["language"] = language.split("-")[0].lower()
                         else:
-                            params["language"] = ""  # whisper.cpp expects "" for automatic language detection
-
-                        if CAMPUS_INITIAL_PROMPT:
-                            params["initial_prompt"] = CAMPUS_INITIAL_PROMPT
+                            params["language"] = "en"  # Safe default on CPU base; use 'ms' when explicitly set
 
                         segments = model.transcribe(wav_to_transcribe, **params)
                         raw_text = " ".join(seg.text for seg in segments).strip()
-                        print(f"[STTService] Whisper raw output: '{raw_text}' ({audio_duration:.2f}s audio)")
+                        detected_lang = params["language"] or "auto"
+                        print(f"[STTService] Whisper raw output: '{raw_text}' ({audio_duration:.2f}s audio, lang={detected_lang})")
                     except Exception as e:
                         print(f"[STTService] Whisper.cpp error ({e}), trying fallback...")
 
@@ -377,15 +505,18 @@ class STTService:
                 except Exception:
                     pass
 
-            # 5. Clean fillers & convert spoken number words (one/satu -> 1)
+            # 5. Collapse any decoder repetition loops, clean fillers & convert number words
+            raw_text = collapse_stt_repetitions(raw_text)
             clean_text = clean_vocal_fillers_and_numbers(raw_text)
+            clean_text = collapse_stt_repetitions(clean_text)
+            if clean_text and not re.search(r'[a-zA-Z0-9]', clean_text):
+                clean_text = ""
 
             # 6. Apply campus entity & phonetic correction
             if CampusNLP and clean_text:
                 clean_text = CampusNLP.correct_speech_transcript(clean_text)
 
             elapsed = round((time.time() - start_time) * 1000, 2)
-            detected_lang = language or "auto"
 
             return {
                 "text": clean_text,

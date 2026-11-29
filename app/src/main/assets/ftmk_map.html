@@ -112,10 +112,28 @@
     main.flex-1 { flex: 1; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #020617; }
     #mapViewport { flex: 1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #f4f5f7; }
     #roomListContainer { flex: 1; overflow-y: auto; padding: 6px 8px; }
-    #facilityLegend { position: absolute; left: 12px; bottom: 12px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-radius: 12px; border: 1px solid #e2e8f0; background: rgba(255,255,255,0.95); padding: 8px 12px; font-size: 11px; font-weight: 600; color: #334155; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.15); }
-    .top-floating-bar { position: absolute; top: 12px; left: 12px; right: 68px; z-index: 15; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
-    .top-floating-card { pointer-events: auto; background: rgba(15,23,42,0.92); border: 1px solid #334155; border-radius: 12px; padding: 8px 14px; box-shadow: 0 10px 20px rgba(0,0,0,0.35); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-    .right-floating-controls { position: absolute; right: 12px; top: 12px; z-index: 15; display: flex; flex-direction: column; gap: 8px; }
+    #facilityLegend { position: absolute; left: 10px; bottom: 10px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #e2e8f0; background: rgba(255,255,255,0.95); padding: 6px 10px; font-size: 10px; font-weight: 600; color: #334155; box-shadow: 0 8px 14px -3px rgba(0,0,0,0.18); }
+    .top-floating-bar { position: absolute; top: 10px; left: 74px; right: 70px; z-index: 25; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+    .top-floating-card { pointer-events: auto; width: 100%; max-width: 540px; background: rgba(15,23,42,0.94); border: 1px solid #334155; border-radius: 12px; padding: 8px 12px; box-shadow: 0 10px 24px rgba(0,0,0,0.42); display: flex; flex-direction: column; gap: 6px; }
+    .top-card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; width: 100%; }
+    .route-planner-box { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding-top: 2px; }
+    .route-icons-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 16px; flex-shrink: 0; }
+    .dot-origin { width: 11px; height: 11px; border-radius: 9999px; border: 2.5px solid #e2e8f0; background: #0f172a; display: inline-block; }
+    .dot-connector { font-size: 11px; line-height: 10px; color: #94a3b8; font-weight: 800; }
+    .pin-dest { font-size: 12px; line-height: 13px; color: #ef4444; }
+    .route-inputs-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .route-input-wrap { display: flex; align-items: center; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0 6px 0 9px; height: 32px; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+    .route-input-wrap.is-active-start { border-color: #0284c7; box-shadow: 0 0 0 2px rgba(56,189,248,0.35); }
+    .route-input-wrap.is-active-dest { border-color: #dc2626; box-shadow: 0 0 0 2px rgba(239,68,68,0.28); }
+    .route-input-wrap input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: #0f172a; font-size: 11.5px; font-weight: 500; user-select: text !important; -webkit-user-select: text !important; }
+    .route-input-wrap input::placeholder { color: #64748b; }
+    .route-clear-btn { border: none; background: transparent; color: #64748b; font-size: 11px; font-weight: 700; cursor: pointer; padding: 2px 4px; }
+    .route-swap-btn { width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; font-size: 14px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .route-swap-btn:hover { background: #334155; color: #ffffff; }
+    .route-autocomplete { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; max-height: 200px; overflow-y: auto; background: #0f172a; border: 1px solid #475569; border-radius: 10px; box-shadow: 0 16px 32px rgba(0,0,0,0.6); z-index: 50; padding: 4px; }
+    .route-ac-item { width: 100%; text-align: left; border: none; background: transparent; color: #f8fafc; padding: 7px 9px; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; }
+    .route-ac-item:hover { background: #1e293b; }
+    .right-floating-controls { position: absolute; right: 12px; top: 12px; z-index: 25; display: flex; flex-direction: column; gap: 8px; }
     .control-stack-card { background: rgba(15,23,42,0.95); border: 1px solid #334155; border-radius: 12px; padding: 6px; box-shadow: 0 12px 24px rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 4px; }
     .control-stack-card button { width: 40px; height: 34px; border-radius: 8px; font-weight: 800; font-size: 11px; border: none; cursor: pointer; color: #f8fafc; background: #1e293b; }
     .control-stack-card button.bg-sky-600 { background: #0284c7; color: #ffffff; }
@@ -126,6 +144,7 @@
     .view-mode-btn.bg-sky-600 { background: #0284c7; color: #ffffff; }
     #roomListContainer > button { width: 100%; text-align: left; padding: 9px 12px; margin-bottom: 4px; border-radius: 10px; background: #1e293b; border: 1px solid #334155; color: #f8fafc; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
     #roomListContainer > button:hover { background: #334155; }
+    #bottomActionBar { position: relative; z-index: 20; flex-shrink: 0; background: #0f172a; border-top: 1px solid #1e293b; padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
     .hidden { display: none !important; }
     .absolute { position: absolute; }
     .relative { position: relative; }
@@ -136,14 +155,16 @@
     .pointer-events-auto { pointer-events: auto; }
   
     /* Clear facility key for the symbols printed on the official FTMK floor plans. */
-    #facilityLegend { max-width: calc(100% - 24px); }
+    #facilityLegend { max-width: calc(100% - 16px); }
     @media (max-width: 640px) {
-      #facilityLegend { left: 8px; bottom: 8px; gap: 5px; padding: 5px 8px; font-size: 9.5px; }
-      .top-floating-bar { top: 8px; left: 8px; right: 52px; }
-      .top-floating-card { padding: 6px 10px; gap: 6px; border-radius: 10px; }
+      #facilityLegend { left: 6px; bottom: 6px; gap: 5px; padding: 4px 8px; font-size: 9px; }
+      .top-floating-bar { top: 8px; left: 72px; right: 54px; }
+      .top-floating-card { padding: 7px 9px; gap: 5px; border-radius: 10px; }
+      .route-input-wrap { height: 30px; }
+      .route-input-wrap input { font-size: 11px; }
       .right-floating-controls { right: 8px; top: 8px; gap: 6px; }
       .control-stack-card { padding: 4px; border-radius: 10px; }
-      .control-stack-card button { width: 34px; height: 30px; font-size: 10px; }
+      .control-stack-card button { width: 34px; height: 28px; font-size: 10px; }
     }
     </style>
 </head>
@@ -196,21 +217,43 @@
 </aside>
 <!-- MAIN INTERACTIVE WAYFINDING MAP CANVAS -->
 <main class="flex-1 relative flex flex-col overflow-hidden bg-slate-950">
-<!-- Top Floating Info Bar: Active Floor + Robot Telemetry Metrics -->
-<div class="top-floating-bar absolute top-14 left-3 right-16 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-<div class="top-floating-card pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2 shadow-lg flex flex-wrap items-center gap-3">
-<div>
+<!-- Top Floating Info + Google-Maps-Style 2-Place Route Picker -->
+<div class="top-floating-bar absolute top-14 left-3 right-16 z-10 flex flex-col items-start gap-2 pointer-events-none">
+<div class="top-floating-card pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-2 shadow-lg flex flex-col gap-2">
+<div class="top-card-header">
+<div class="min-w-0 flex-1">
 <div class="flex items-center gap-1.5">
-<span class="px-2 py-0.5 rounded bg-sky-600 text-[11px] font-extrabold text-white" id="activeFloorBadge">ARAS 1</span>
-<span class="text-xs font-bold text-white" id="selectedRoomTitle">Choose a room to view its location</span>
+<span class="px-2 py-0.5 rounded bg-sky-600 text-[10px] font-extrabold text-white shrink-0" id="activeFloorBadge">ARAS 1</span>
+<span class="text-xs font-bold text-white truncate" id="selectedRoomTitle">Choose a room to view its location</span>
 </div>
-<p class="text-[11px] text-slate-300 mt-0.5" id="selectedRoomSubtitle">Tap any 3D room block • 2-finger pinch zoom &amp; twist rotate</p>
+<p class="text-[10px] text-slate-300 mt-0.5 truncate" id="selectedRoomSubtitle">Tap any 3D room block • 2-finger pinch zoom &amp; twist rotate</p>
 </div>
-<div class="view-mode-pill-group flex items-center gap-1 bg-slate-800/95 p-1 rounded-lg border border-slate-700">
+<div class="view-mode-pill-group flex items-center gap-1 bg-slate-800/95 p-1 rounded-lg border border-slate-700 shrink-0">
 <button class="view-mode-btn px-2 py-1 rounded text-[10px] font-extrabold bg-sky-600 text-white shadow transition" data-mode="HYBRID_3D" id="btnModeHybrid" title="Official Floor Plan + 3D Extruded GeoJSON Room Volumes">3D Map</button>
 <button class="hidden view-mode-btn px-2 py-1 rounded text-[10px] font-extrabold text-slate-300 hover:text-white transition" data-mode="GEOJSON_3D" id="btnModeGeoJson" title="Pure Standalone 3D Map Rendered 100% from ftmk_map.geojson">GeoJSON 3D</button>
 <button class="view-mode-btn px-2 py-1 rounded text-[10px] font-extrabold text-slate-300 hover:text-white transition" data-mode="STACK_4F" id="btnModeStack" title="Multi-Floor 3D Stacked Building View (Aras 1 to Aras 4)">4F Stack</button>
 <button class="view-mode-btn px-2 py-1 rounded text-[10px] font-extrabold text-slate-300 hover:text-white transition" data-mode="PLAN_2D" id="btnMode2D" title="Flat 2D Official Floor Plan">2D Plan</button>
+</div>
+</div>
+<!-- Google-Maps-style Starting Point + Destination + Swap Controls -->
+<div class="route-planner-box" id="routePlannerBox">
+<div class="route-icons-col" aria-hidden="true">
+<span class="dot-origin"></span>
+<span class="dot-connector">⋮</span>
+<span class="pin-dest">📍</span>
+</div>
+<div class="route-inputs-col">
+<div class="route-input-wrap" id="startFieldWrap">
+<input autocomplete="off" id="startPlaceInput" placeholder="Choose starting point, or click on the map" type="text" aria-label="Starting point"/>
+<button class="hidden route-clear-btn" id="btnClearStart" title="Reset to Lobby/Kiosk" type="button">✕</button>
+</div>
+<div class="route-input-wrap is-active-dest" id="destFieldWrap">
+<input autocomplete="off" id="destPlaceInput" placeholder="Choose destination..." type="text" aria-label="Destination"/>
+<button class="hidden route-clear-btn" id="btnClearDest" title="Clear destination" type="button">✕</button>
+</div>
+</div>
+<button class="route-swap-btn" id="btnSwapRoute" title="Swap starting point and destination" type="button">⇅</button>
+<div class="hidden route-autocomplete" id="routeAutocomplete"></div>
 </div>
 </div>
 </div>
@@ -283,7 +326,7 @@
 <span class="inline-flex items-center gap-1.5"><span aria-hidden="true">↕</span> Lift</span>
 </div></div>
 <!-- Bottom Wayfinding Step-by-Step & Robot Action Bar (IOI City Mall Style) -->
-<div class="bg-slate-900/95 border-t border-slate-800 px-4 py-2.5 z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+<div id="bottomActionBar" class="bg-slate-900/95 border-t border-slate-800 px-3 py-2 z-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
 <div class="flex-1 text-xs text-slate-300 truncate" id="routeStepsBar"><span class="font-semibold text-sky-400">Wayfinding:</span> Select a room to highlight its location and corridor route.</div>
 <div class="flex items-center gap-2 shrink-0">
 <button class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow transition" id="btnSimulateRobot" title="Animate Autonomous Service Robot Along Corridor Waypoints">
@@ -668,6 +711,8 @@
       selectedCategory: "ALL",
       searchQuery: "",
       startKey: "A1_LOBBY",
+      startRoom: null,
+      activeInputField: "dest", // "start" | "dest" (used by map clicks)
       routeMode: "LIFT",
       selectedRoom: FTMK_ROOMS.find(r => r.id === "A2_E2_2"), // Default highlight: AI Lab 1
       showGraphNodes: false,
@@ -780,13 +825,15 @@
       sorted.forEach(feat => {
         const p = feat.properties;
         const isSelected = state.selectedRoom && state.selectedRoom.id === p.id;
+        const isStartSelected = state.startRoom && state.startRoom.id === p.id && !isSelected;
+        const isHighlighted = isSelected || isStartSelected;
         const isWing = p.feature_type === "structural_wing";
         const isFac = p.feature_type === "facility_block";
 
         // In Hybrid 3D mode, skip facility_block prisms so official floorplan symbols remain crisp
         if (!isPureVector && !isStackMode && isFac) return;
 
-        const baseExtrude = isSelected
+        const baseExtrude = isHighlighted
           ? (isPureVector ? 2.4 : 1.55)
           : (isPureVector ? (isWing ? 1.05 : 1.35) : (isWing ? 0.55 : 0.72));
         const hPct = (isStackMode ? baseExtrude * 0.72 : baseExtrude) * tiltFactor;
@@ -799,19 +846,19 @@
         ]);
         const roofPts = basePts.map(pt => [+(pt[0] + ex).toFixed(2), +(pt[1] + ey).toFixed(2)]);
 
-        const wallFill = isSelected ? "#991b1b" : (p.wall_color || "#1e293b");
-        const roofFill = isSelected ? "#dc2626" : (p.color || p.roof_color || "#0284c7");
-        const dimFactor = (isStackMode && level !== state.activeFloor && !isSelected) ? 0.52 : 1.0;
-        const wallOpacity = (isSelected ? 1.0 : 0.96) * dimFactor;
-        const roofOpacity = (isSelected ? 1.0 : 1.0) * dimFactor;
+        const wallFill = isSelected ? "#991b1b" : (isStartSelected ? "#0369a1" : (p.wall_color || "#1e293b"));
+        const roofFill = isSelected ? "#dc2626" : (isStartSelected ? "#0284c7" : (p.color || p.roof_color || "#0284c7"));
+        const dimFactor = (isStackMode && level !== state.activeFloor && !isHighlighted) ? 0.52 : 1.0;
+        const wallOpacity = (isHighlighted ? 1.0 : 0.96) * dimFactor;
+        const roofOpacity = (isHighlighted ? 1.0 : 1.0) * dimFactor;
 
         // Draw opaque room base footprint on the floorplan slab to completely mask low-res JPEG text underneath
         const baseRing = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
         baseRing.setAttribute("points", basePts.map(pt => `${pt[0]},${pt[1]}`).join(" "));
         baseRing.setAttribute("fill", wallFill);
         baseRing.setAttribute("fill-opacity", wallOpacity.toFixed(2));
-        baseRing.setAttribute("stroke", isSelected ? "#fde047" : "rgba(255,255,255,0.65)");
-        baseRing.setAttribute("stroke-width", isSelected ? "0.35" : "0.14");
+        baseRing.setAttribute("stroke", isSelected ? "#fde047" : (isStartSelected ? "#38bdf8" : "rgba(255,255,255,0.65)"));
+        baseRing.setAttribute("stroke-width", isHighlighted ? "0.35" : "0.14");
         extrudeGroup.appendChild(baseRing);
 
         // Back-face cull & sort visible front-facing side walls
@@ -839,8 +886,8 @@
           wPoly.setAttribute("points", w.quad.map(pt => `${pt[0]},${pt[1]}`).join(" "));
           wPoly.setAttribute("fill", wallFill);
           wPoly.setAttribute("fill-opacity", wallOpacity.toFixed(2));
-          wPoly.setAttribute("stroke", isSelected ? "#fef2f2" : "rgba(15,23,42,0.45)");
-          wPoly.setAttribute("stroke-width", isSelected ? "0.22" : "0.11");
+          wPoly.setAttribute("stroke", isHighlighted ? "#fef2f2" : "rgba(15,23,42,0.45)");
+          wPoly.setAttribute("stroke-width", isHighlighted ? "0.22" : "0.11");
           extrudeGroup.appendChild(wPoly);
         });
 
@@ -849,9 +896,9 @@
         roofPoly.setAttribute("points", roofPts.map(pt => `${pt[0]},${pt[1]}`).join(" "));
         roofPoly.setAttribute("fill", roofFill);
         roofPoly.setAttribute("fill-opacity", roofOpacity.toFixed(2));
-        roofPoly.setAttribute("stroke", isSelected ? "#ffffff" : "rgba(255,255,255,0.85)");
-        roofPoly.setAttribute("stroke-width", isSelected ? "0.55" : "0.20");
-        roofPoly.setAttribute("class", isSelected ? "geo3d-roof geo3d-selected-roof" : "geo3d-roof");
+        roofPoly.setAttribute("stroke", isSelected ? "#ffffff" : (isStartSelected ? "#e0f2fe" : "rgba(255,255,255,0.85)"));
+        roofPoly.setAttribute("stroke-width", isHighlighted ? "0.55" : "0.20");
+        roofPoly.setAttribute("class", isHighlighted ? "geo3d-roof geo3d-selected-roof" : "geo3d-roof");
 
         const titleEl = document.createElementNS("http://www.w3.org/2000/svg", "title");
         titleEl.textContent = `${p.name} (${p.malay_name}) • Aras ${p.level} • ${p.block} (${p.base_height}m–${p.height}m)`;
@@ -861,7 +908,7 @@
           roofPoly.addEventListener("click", (e) => {
             e.stopPropagation();
             enable3DView();
-            selectRoom(p.id, true);
+            handleMapRoomClick(p.id, true);
           });
         }
         extrudeGroup.appendChild(roofPoly);
@@ -1025,18 +1072,8 @@
       });
     }
 
-    function calculateFullRoute(room) {
-      const startInfo = START_POINTS[state.startKey];
-      const sameFloor = (startInfo.floor === room.floor);
-      let floorEntryNode = sameFloor ? startInfo.node : (state.routeMode === "LIFT" ? "HUB_A_LIFT" : "HUB_A_CACT");
-
-      const nodeSequence = shortestCorridorPath(floorEntryNode, room.wp);
-      const pts = nodeSequence.map(k => ({ x: CORRIDOR_NODES[k].x, y: CORRIDOR_NODES[k].y, id: k, label: CORRIDOR_NODES[k].label }));
-      pts.push({ x: room.x, y: room.y, id: room.id, label: room.name });
-
-      // Calculate Euclidean distance in real-world meters
+    function computePathSegmentTelemetry(pts, waypointsTelemetry) {
       let distPct = 0;
-      const waypointsTelemetry = [];
       for (let i = 0; i < pts.length; i++) {
         let segMeters = 0;
         let angleDeg = 0;
@@ -1049,7 +1086,7 @@
           angleDeg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
         }
         waypointsTelemetry.push({
-          step: i + 1,
+          step: waypointsTelemetry.length + 1,
           node_id: pts[i].id,
           label: pts[i].label,
           x_pct: pts[i].x,
@@ -1058,17 +1095,81 @@
           heading_deg: angleDeg
         });
       }
+      return distPct;
+    }
+
+    function nodesToRoutePts(nodeSequence) {
+      return nodeSequence.map(k => ({
+        x: CORRIDOR_NODES[k].x,
+        y: CORRIDOR_NODES[k].y,
+        id: k,
+        label: CORRIDOR_NODES[k].label
+      }));
+    }
+
+    function calculateFullRoute(room) {
+      const customStart = state.startRoom;
+      const hubNode = (state.routeMode === "LIFT") ? "HUB_A_LIFT" : "HUB_A_CACT";
+      const startInfo = customStart
+        ? { floor: customStart.floor, node: customStart.wp, label: `${customStart.name} (Aras ${customStart.floor})`, room: customStart }
+        : START_POINTS[state.startKey];
+
+      const sameFloor = (startInfo.floor === room.floor);
+      const waypointsTelemetry = [];
+      let floorEntryNode = sameFloor ? startInfo.node : hubNode;
+      let startPts = null;
+      let pts = [];
+      let totalDistPct = 0;
+
+      if (customStart && sameFloor) {
+        if (customStart.id === room.id) {
+          pts = [{ x: room.x, y: room.y, id: room.id, label: room.name }];
+        } else {
+          const nodeSequence = shortestCorridorPath(customStart.wp, room.wp);
+          pts = [
+            { x: customStart.x, y: customStart.y, id: customStart.id, label: customStart.name },
+            ...nodesToRoutePts(nodeSequence),
+            { x: room.x, y: room.y, id: room.id, label: room.name }
+          ];
+        }
+        startPts = pts;
+        totalDistPct = computePathSegmentTelemetry(pts, waypointsTelemetry);
+      } else if (customStart && !sameFloor) {
+        const originNodes = shortestCorridorPath(customStart.wp, hubNode);
+        startPts = [
+          { x: customStart.x, y: customStart.y, id: customStart.id, label: customStart.name },
+          ...nodesToRoutePts(originNodes)
+        ];
+        const destNodes = shortestCorridorPath(hubNode, room.wp);
+        pts = [
+          ...nodesToRoutePts(destNodes),
+          { x: room.x, y: room.y, id: room.id, label: room.name }
+        ];
+        totalDistPct = computePathSegmentTelemetry(startPts, waypointsTelemetry)
+                     + computePathSegmentTelemetry(pts, waypointsTelemetry);
+      } else {
+        const nodeSequence = shortestCorridorPath(floorEntryNode, room.wp);
+        pts = [
+          ...nodesToRoutePts(nodeSequence),
+          { x: room.x, y: room.y, id: room.id, label: room.name }
+        ];
+        totalDistPct = computePathSegmentTelemetry(pts, waypointsTelemetry);
+      }
 
       // Add vertical floor transition penalty if multi-floor
       const floorDiff = Math.abs(room.floor - startInfo.floor);
       const verticalMeters = floorDiff * 6.5;
-      const totalMeters = +(distPct * PCT_TO_METERS + verticalMeters).toFixed(1);
-      const estSeconds = Math.round(totalMeters / 0.55 + (floorDiff > 0 ? 18 : 0));
+      const totalMeters = +(totalDistPct * PCT_TO_METERS + verticalMeters).toFixed(1);
+      const estSeconds = (customStart && customStart.id === room.id)
+        ? 0
+        : Math.round(totalMeters / 0.55 + (floorDiff > 0 ? 18 : 0));
 
       return {
         sameFloor,
+        customStart,
         startInfo,
         floorEntryNode,
+        startPts,
         pts,
         totalMeters,
         estSeconds,
@@ -1076,8 +1177,38 @@
       };
     }
 
+    function syncRoutePlannerInputs() {
+      const startInput = document.getElementById("startPlaceInput");
+      const destInput = document.getElementById("destPlaceInput");
+      const clearStart = document.getElementById("btnClearStart");
+      const clearDest = document.getElementById("btnClearDest");
+      const startWrap = document.getElementById("startFieldWrap");
+      const destWrap = document.getElementById("destFieldWrap");
+      if (startInput) {
+        startInput.value = state.startRoom
+          ? `${state.startRoom.name} (Aras ${state.startRoom.floor})`
+          : "";
+      }
+      if (clearStart) {
+        clearStart.classList.toggle("hidden", !state.startRoom);
+      }
+      if (destInput) {
+        destInput.value = state.selectedRoom
+          ? `${state.selectedRoom.name} (Aras ${state.selectedRoom.floor})`
+          : "";
+      }
+      if (clearDest) {
+        clearDest.classList.toggle("hidden", !state.selectedRoom);
+      }
+      if (startWrap && destWrap) {
+        startWrap.classList.toggle("is-active-start", state.activeInputField === "start");
+        destWrap.classList.toggle("is-active-dest", state.activeInputField === "dest");
+      }
+    }
+
     function renderMapAndRoute() {
       floorPlanImage.src = FLOOR_IMAGES[state.activeFloor];
+      syncRoutePlannerInputs();
 
       // Update Floor Switcher Buttons
       document.querySelectorAll(".floor-btn").forEach(btn => {
@@ -1095,7 +1226,6 @@
       roomPinsLayer.innerHTML = "";
       const roomsOnFloor = FTMK_ROOMS.filter(r => r.floor === state.activeFloor);
       roomsOnFloor.forEach(room => {
-        const isSelected = state.selectedRoom && state.selectedRoom.id === room.id;
         const pin = document.createElement("button");
         pin.style.left = room.x + "%";
         pin.style.top = room.y + "%";
@@ -1107,7 +1237,7 @@
         pin.addEventListener("click", (e) => {
           e.stopPropagation();
           enable3DView();
-          selectRoom(room.id, false);
+          handleMapRoomClick(room.id, false);
         });
         roomPinsLayer.appendChild(pin);
       });
@@ -1134,12 +1264,27 @@
       renderCorridorGraphOverlay();
       updateBillboardOrientation();
 
-      // Render Route & Markers if a room is selected
+      const btnSwitchDestFloor = document.getElementById("btnSwitchDestFloor");
+      const stepsEl = document.getElementById("routeStepsBar");
+
+      // Render Route & Markers if a destination room is selected
       if (!state.selectedRoom) {
         routeShadowLine.setAttribute("points", "");
         routeActiveLine.setAttribute("points", "");
-        startMarker.classList.add("hidden");
         destMarker.classList.add("hidden");
+        btnSwitchDestFloor.classList.add("hidden");
+        if (state.startRoom && state.startRoom.floor === state.activeFloor) {
+          startMarker.style.left = state.startRoom.x + "%";
+          startMarker.style.top = state.startRoom.y + "%";
+          startMarker.classList.remove("hidden");
+          document.getElementById("selectedRoomTitle").textContent = `Start: ${state.startRoom.name}`;
+          document.getElementById("selectedRoomSubtitle").textContent = `Aras ${state.startRoom.floor} • Now choose a destination above or tap a room`;
+        } else {
+          startMarker.classList.add("hidden");
+          document.getElementById("selectedRoomTitle").textContent = "Choose a room to view its location";
+          document.getElementById("selectedRoomSubtitle").textContent = "Tap any 3D room block • 2-finger pinch zoom & twist rotate";
+        }
+        stepsEl.innerHTML = `<span class="font-semibold text-sky-400">Wayfinding:</span> Choose a starting point and destination to preview the route.`;
         return;
       }
 
@@ -1147,35 +1292,86 @@
       const routeData = calculateFullRoute(room);
 
       // Update Top Telemetry Bar
-      document.getElementById("selectedRoomTitle").textContent = `${room.name} (${room.malay})`;
-      document.getElementById("selectedRoomSubtitle").textContent = `Aras ${room.floor} • ${room.block} • Room ${room.roomNo} • Category: ${room.cat}`;
+      document.getElementById("selectedRoomTitle").textContent = routeData.customStart
+        ? `${routeData.customStart.name} → ${room.name}`
+        : `${room.name} (${room.malay})`;
+      document.getElementById("selectedRoomSubtitle").textContent = routeData.customStart
+        ? `Aras ${routeData.customStart.floor} → Aras ${room.floor} • ${routeData.totalMeters} m • ~${routeData.estSeconds} sec`
+        : `Aras ${room.floor} • ${room.block} • Room ${room.roomNo} • Category: ${room.cat}`;
 
-      const btnSwitchDestFloor = document.getElementById("btnSwitchDestFloor");
-      if (state.activeFloor === room.floor || state.viewMode === "STACK_4F") {
+      const rad = (state.rotateZ * Math.PI) / 180;
+      const aspect = 778.0 / 1100.0;
+      const levelOffsets = { 1: -18.0, 2: -6.0, 3: 6.0, 4: 18.0 };
+      const getShift = (lvl) => {
+        const yOff = state.viewMode === "STACK_4F" ? (levelOffsets[lvl] || 0) : 0;
+        return { dx: -Math.sin(rad) * yOff * aspect, dy: -Math.cos(rad) * yOff };
+      };
+
+      if (state.viewMode === "STACK_4F") {
         btnSwitchDestFloor.classList.add("hidden");
-        const rad = (state.rotateZ * Math.PI) / 180;
-        const aspect = 778.0 / 1100.0;
-        const levelOffsets = { 1: -18.0, 2: -6.0, 3: 6.0, 4: 18.0 };
-        const yOff = state.viewMode === "STACK_4F" ? (levelOffsets[room.floor] || 0) : 0;
-        const shiftX = -Math.sin(rad) * yOff * aspect;
-        const shiftY = -Math.cos(rad) * yOff;
+        const destShift = getShift(room.floor);
+        let polyCoords = [];
+        if (routeData.startPts && !routeData.sameFloor) {
+          const startShift = getShift(routeData.startInfo.floor);
+          const sPts = routeData.startPts.map(p => ({ x: p.x + startShift.dx, y: p.y + startShift.dy }));
+          const dPts = routeData.pts.map(p => ({ x: p.x + destShift.dx, y: p.y + destShift.dy }));
+          polyCoords = [...sPts, ...dPts];
+          startMarker.style.left = +sPts[0].x.toFixed(2) + "%";
+          startMarker.style.top = +sPts[0].y.toFixed(2) + "%";
+        } else {
+          polyCoords = routeData.pts.map(p => ({ x: p.x + destShift.dx, y: p.y + destShift.dy }));
+          startMarker.style.left = +polyCoords[0].x.toFixed(2) + "%";
+          startMarker.style.top = +polyCoords[0].y.toFixed(2) + "%";
+        }
+        const polyPoints = polyCoords.map(p => `${+p.x.toFixed(2)},${+p.y.toFixed(2)}`).join(" ");
+        routeShadowLine.setAttribute("points", polyPoints);
+        routeActiveLine.setAttribute("points", polyPoints);
+        startMarker.classList.remove("hidden");
 
-        const polyPoints = routeData.pts.map(p => `${+(p.x + shiftX).toFixed(2)},${+(p.y + shiftY).toFixed(2)}`).join(" ");
+        destMarker.style.left = +(room.x + destShift.dx).toFixed(2) + "%";
+        destMarker.style.top = +(room.y + destShift.dy).toFixed(2) + "%";
+        destFloatingLabel.textContent = `${room.name} (${room.block})`;
+        destMarker.classList.remove("hidden");
+      } else if (state.activeFloor === room.floor) {
+        if (!routeData.sameFloor && routeData.customStart) {
+          btnSwitchDestFloor.textContent = `View Start (Aras ${routeData.startInfo.floor})`;
+          btnSwitchDestFloor.dataset.targetFloor = String(routeData.startInfo.floor);
+          btnSwitchDestFloor.classList.remove("hidden");
+        } else {
+          btnSwitchDestFloor.classList.add("hidden");
+        }
+
+        const polyPoints = routeData.pts.map(p => `${+p.x.toFixed(2)},${+p.y.toFixed(2)}`).join(" ");
         routeShadowLine.setAttribute("points", polyPoints);
         routeActiveLine.setAttribute("points", polyPoints);
 
         const startPt = routeData.pts[0];
-        startMarker.style.left = +(startPt.x + shiftX).toFixed(2) + "%";
-        startMarker.style.top = +(startPt.y + shiftY).toFixed(2) + "%";
+        startMarker.style.left = +startPt.x.toFixed(2) + "%";
+        startMarker.style.top = +startPt.y.toFixed(2) + "%";
         startMarker.classList.remove("hidden");
 
-        destMarker.style.left = +(room.x + shiftX).toFixed(2) + "%";
-        destMarker.style.top = +(room.y + shiftY).toFixed(2) + "%";
+        destMarker.style.left = +room.x.toFixed(2) + "%";
+        destMarker.style.top = +room.y.toFixed(2) + "%";
         destFloatingLabel.textContent = `${room.name} (${room.block})`;
         destMarker.classList.remove("hidden");
-      } else {
-        // Currently viewing a different floor than the destination
+      } else if (!routeData.sameFloor && routeData.customStart && state.activeFloor === routeData.startInfo.floor && routeData.startPts) {
         btnSwitchDestFloor.textContent = `Switch to Aras ${room.floor} Map`;
+        btnSwitchDestFloor.dataset.targetFloor = String(room.floor);
+        btnSwitchDestFloor.classList.remove("hidden");
+
+        const polyPoints = routeData.startPts.map(p => `${+p.x.toFixed(2)},${+p.y.toFixed(2)}`).join(" ");
+        routeShadowLine.setAttribute("points", polyPoints);
+        routeActiveLine.setAttribute("points", polyPoints);
+
+        const startPt = routeData.startPts[0];
+        startMarker.style.left = +startPt.x.toFixed(2) + "%";
+        startMarker.style.top = +startPt.y.toFixed(2) + "%";
+        startMarker.classList.remove("hidden");
+        destMarker.classList.add("hidden");
+      } else {
+        // Currently viewing another floor
+        btnSwitchDestFloor.textContent = `Switch to Aras ${room.floor} Map`;
+        btnSwitchDestFloor.dataset.targetFloor = String(room.floor);
         btnSwitchDestFloor.classList.remove("hidden");
         routeShadowLine.setAttribute("points", "");
         routeActiveLine.setAttribute("points", "");
@@ -1184,16 +1380,18 @@
       }
 
       // Update Step-by-Step Instructions Bar
-      const stepsEl = document.getElementById("routeStepsBar");
+      const viaText = state.routeMode === "LIFT" ? "Block A Lift" : "Block A Stairs";
       if (!routeData.sameFloor) {
-        const viaText = state.routeMode === "LIFT" ? "Block A Lift" : "Block A Stairs";
-        stepsEl.innerHTML = `<span class="font-bold text-amber-400">Multi-Floor Route (${routeData.totalMeters}m):</span> Start at <strong>${routeData.startInfo.label}</strong> → Take <strong>${viaText}</strong> to <strong>Aras ${room.floor}</strong> → Follow corridor to <strong>${room.block} (Room ${room.roomNo}: ${room.name})</strong>.`;
+        stepsEl.innerHTML = `<span class="font-bold text-amber-400">Multi-Floor Route (${routeData.totalMeters}m):</span> Start at <strong>${routeData.startInfo.label}</strong> → Take <strong>${viaText}</strong> to <strong>Aras ${room.floor}</strong> → Follow corridor to <strong>${room.block} (${room.name})</strong>.`;
+      } else if (routeData.customStart && routeData.customStart.id === room.id) {
+        stepsEl.innerHTML = `<span class="font-bold text-sky-400">Same Location (0m):</span> Start and destination are both <strong>${room.name} (Aras ${room.floor})</strong>.`;
       } else {
-        stepsEl.innerHTML = `<span class="font-bold text-emerald-400">Direct Floor Route (${routeData.totalMeters}m):</span> Start at <strong>${routeData.startInfo.label}</strong> → Follow ${room.block} wing corridor → Arrive at <strong>${room.name} (Room ${room.roomNo})</strong>.`;
+        stepsEl.innerHTML = `<span class="font-bold text-emerald-400">Direct Floor Route (${routeData.totalMeters}m):</span> Start at <strong>${routeData.startInfo.label}</strong> → Follow corridor → Arrive at <strong>${room.name} (Room ${room.roomNo})</strong>.`;
       }
 
       // Update Robot Telemetry JSON for Android Bridge
       const payload = {
+        start_name: routeData.startInfo.label,
         destination_id: room.id,
         destination_name: room.name,
         malay_name: room.malay,
@@ -1249,6 +1447,18 @@
       });
     }
 
+    function focusRoomViewport(room) {
+      const vw = mapViewport.clientWidth || window.innerWidth || 390;
+      let focusX = (46.0 + room.x) * 0.5;
+      let focusY = (44.0 + room.y) * 0.5;
+      if (state.startRoom && state.startRoom.floor === room.floor) {
+        focusX = (state.startRoom.x + room.x) * 0.5;
+        focusY = (state.startRoom.y + room.y) * 0.5;
+      }
+      const defaultZoom = vw < 640 ? 1.35 : 1.15;
+      focusMapOnPct(focusX, focusY, Math.max(state.zoom, defaultZoom));
+    }
+
     function selectRoom(roomId, autoSwitchFloor = true) {
       const room = FTMK_ROOMS.find(r => r.id === roomId);
       if (!room) return;
@@ -1259,20 +1469,142 @@
       enable3DView();
       renderDirectoryList();
       renderMapAndRoute();
-      const vw = mapViewport.clientWidth || window.innerWidth || 390;
-      const focusX = (46.0 + room.x) * 0.5;
-      const focusY = (44.0 + room.y) * 0.5;
-      const defaultZoom = vw < 640 ? 1.35 : 1.15;
-      focusMapOnPct(focusX, focusY, Math.max(state.zoom, defaultZoom));
+      focusRoomViewport(room);
     }
 
-    // Global function callable from Android Studio WebView evaluateJavascript
+    function setStartRoom(roomId, autoSwitchToDest = false) {
+      if (!roomId) {
+        state.startRoom = null;
+      } else {
+        const room = FTMK_ROOMS.find(r => r.id === roomId);
+        if (!room) return;
+        state.startRoom = room;
+        state.activeFloor = room.floor;
+      }
+      if (autoSwitchToDest && state.selectedRoom) {
+        state.activeFloor = state.selectedRoom.floor;
+      }
+      enable3DView();
+      renderMapAndRoute();
+      if (state.selectedRoom) {
+        focusRoomViewport(state.selectedRoom);
+      } else if (state.startRoom) {
+        focusRoomViewport(state.startRoom);
+      }
+    }
+
+    function handleMapRoomClick(roomId, autoSwitchFloor = false) {
+      if (state.activeInputField === "start") {
+        setStartRoom(roomId, Boolean(state.selectedRoom));
+        state.activeInputField = "dest";
+        syncRoutePlannerInputs();
+        return;
+      }
+      selectRoom(roomId, autoSwitchFloor);
+    }
+
+    function swapStartAndDest() {
+      const prevDest = state.selectedRoom;
+      const prevStart = state.startRoom
+        || FTMK_ROOMS.find(r => r.id === (state.startKey === "A1_CACT" ? "A1_A_1" : "A1_A_2"));
+      if (!prevDest && !prevStart) return;
+      state.startRoom = prevDest || null;
+      state.selectedRoom = prevStart || null;
+      if (state.selectedRoom) {
+        state.activeFloor = state.selectedRoom.floor;
+      } else if (state.startRoom) {
+        state.activeFloor = state.startRoom.floor;
+      }
+      enable3DView();
+      renderDirectoryList();
+      renderMapAndRoute();
+      if (state.selectedRoom) focusRoomViewport(state.selectedRoom);
+    }
+
+    function resolveFacilityByName(queryName) {
+      if (!queryName) return null;
+      const rawParts = String(queryName).split("/").map(p => p.trim().toLowerCase()).filter(Boolean);
+      const expandAliases = (text) => {
+        let s = text.trim().toLowerCase();
+        s = s.replace(/\bai\s*(?:lab(?:oratory)?|ab)?\s*(\d+)\b/g, "artificial intelligence lab $1");
+        s = s.replace(/\bprog(?:ram(?:ming)?)?\s*(?:lab(?:oratory)?)?\s*(\d+)\b/g, "programming lab $1");
+        s = s.replace(/\bse\s*(?:lab(?:oratory)?)?\s*(\d+)\b/g, "software engineering lab $1");
+        s = s.replace(/\bdb\s*(?:lab(?:oratory)?)?\s*(\d+)\b/g, "database lab $1");
+        s = s.replace(/\bmm\s*(?:lab(?:oratory)?)?\s*(\d+)\b/g, "multimedia lab $1");
+        s = s.replace(/\bnet\s*(?:lab(?:oratory)?)?\s*(\d+)\b/g, "network lab $1");
+        s = s.replace(/\bbk\s*(\d+)\b/g, "bilik kuliah $1");
+        s = s.replace(/\blr\s*(\d+)\b/g, "lecture room $1");
+        if (s === "main entrance" || s === "lobi utama" || s === "entrance" || s === "main lobby") s = "lobby";
+        if (s.includes("clear room") || s.includes("bilik clear")) s = "ftmk clear room";
+        if (s.includes("game arena") || s.includes("arena permainan")) s = "e-sport lab";
+        return s;
+      };
+
+      const candidates = [];
+      rawParts.forEach(p => {
+        candidates.push(p);
+        const expanded = expandAliases(p);
+        if (expanded !== p) candidates.push(expanded);
+      });
+
+      // 1. Exact match on English or Malay name
+      for (const c of candidates) {
+        const exact = FTMK_ROOMS.find(r => r.name.toLowerCase() === c || r.malay.toLowerCase() === c);
+        if (exact) return exact;
+      }
+      // 2. Whole-word boundary match (prevents "lecture room 1" matching "lecture room 10/11")
+      for (const c of candidates) {
+        const escaped = c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const rx = new RegExp(`(?:^|\\b)${escaped}(?:\\b|$)`, "i");
+        const boundaryMatch = FTMK_ROOMS.find(r => rx.test(r.name) || rx.test(r.malay));
+        if (boundaryMatch) return boundaryMatch;
+      }
+      // 3. Substring fallback (shortest matching name wins)
+      for (const c of candidates) {
+        const subs = FTMK_ROOMS.filter(
+          r => r.name.toLowerCase().includes(c) || r.malay.toLowerCase().includes(c) ||
+               c.includes(r.name.toLowerCase()) || c.includes(r.malay.toLowerCase())
+        );
+        if (subs.length > 0) {
+          subs.sort((a, b) => a.name.length - b.name.length);
+          return subs[0];
+        }
+      }
+      return null;
+    }
+
+    // Global functions callable from Android Studio WebView evaluateJavascript
+    window.__ANDROID_SELECTED_ROOM = false;
+    window.__PENDING_NAV_QUERY = null;
+    window.__PENDING_NAV_PAIR = null;
+
     window.navigateToFacilityByName = function(queryName) {
       if (!queryName) return;
-      const q = queryName.toLowerCase();
-      const match = FTMK_ROOMS.find(r => r.name.toLowerCase().includes(q) || r.malay.toLowerCase().includes(q));
+      window.__PENDING_NAV_PAIR = null;
+      window.__PENDING_NAV_QUERY = queryName;
+      state.startRoom = null;
+      const match = resolveFacilityByName(queryName);
       if (match) {
+        window.__ANDROID_SELECTED_ROOM = true;
         selectRoom(match.id, true);
+      }
+    };
+
+    window.navigateBetweenFacilities = function(startQuery, destQuery) {
+      if (!destQuery) return window.navigateToFacilityByName(startQuery);
+      window.__PENDING_NAV_QUERY = null;
+      window.__PENDING_NAV_PAIR = { start: startQuery, dest: destQuery };
+
+      const startMatch = resolveFacilityByName(startQuery);
+      const destMatch = resolveFacilityByName(destQuery);
+
+      state.startRoom = startMatch || null;
+      if (destMatch) {
+        window.__ANDROID_SELECTED_ROOM = true;
+        selectRoom(destMatch.id, true);
+      } else if (startMatch) {
+        window.__ANDROID_SELECTED_ROOM = true;
+        setStartRoom(startMatch.id, false);
       }
     };
 
@@ -1558,11 +1890,171 @@
 
     document.getElementById("startNodeSelect").addEventListener("change", (e) => {
       state.startKey = e.target.value;
+      state.startRoom = null;
       renderMapAndRoute();
     });
 
+    // 2-Place Route Planner Inputs, Autocomplete & Swap Handlers
+    (function setupTwoPlacePlanner() {
+      const startInput = document.getElementById("startPlaceInput");
+      const destInput = document.getElementById("destPlaceInput");
+      const clearStart = document.getElementById("btnClearStart");
+      const clearDest = document.getElementById("btnClearDest");
+      const swapBtn = document.getElementById("btnSwapRoute");
+      const acBox = document.getElementById("routeAutocomplete");
+      const plannerBox = document.getElementById("routePlannerBox");
+
+      function showSuggestions(field, rawQuery) {
+        if (!acBox) return;
+        const q = (rawQuery || "").trim().toLowerCase();
+        // Expand short aliases when filtering dropdown (e.g. "ai 1", "bk 5", "prog 2")
+        let expandedQ = q
+          .replace(/\bai\s*(\d+)/g, "artificial intelligence lab $1")
+          .replace(/\bprog\s*(\d+)/g, "programming lab $1")
+          .replace(/\bdb\s*(\d+)/g, "database lab $1")
+          .replace(/\bse\s*(\d+)/g, "software engineering lab $1")
+          .replace(/\bbk\s*(\d+)/g, "lecture room $1");
+
+        const matches = FTMK_ROOMS.filter(r => {
+          if (!q) return true;
+          const n = r.name.toLowerCase(), m = r.malay.toLowerCase(), b = r.block.toLowerCase(), fl = `aras ${r.floor}`;
+          return n.includes(q) || m.includes(q) || b.includes(q) || fl.includes(q)
+              || n.includes(expandedQ) || m.includes(expandedQ);
+        }).slice(0, 12);
+
+        acBox.innerHTML = "";
+        if (field === "start" && (!q || "lobby main entrance lobi".includes(q))) {
+          const lobbyBtn = document.createElement("button");
+          lobbyBtn.type = "button";
+          lobbyBtn.className = "route-ac-item";
+          lobbyBtn.innerHTML = `<span class="font-bold text-sky-300 truncate">🏫 Block A Lobby (Main Entrance)</span><span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300 shrink-0">Aras 1</span>`;
+          lobbyBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            acBox.classList.add("hidden");
+            state.startKey = "A1_LOBBY";
+            setStartRoom(null, Boolean(state.selectedRoom));
+          });
+          acBox.appendChild(lobbyBtn);
+        }
+
+        if (matches.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "px-2.5 py-2 text-[11px] text-slate-400";
+          empty.textContent = "No matching rooms — try tapping a room on the map.";
+          acBox.appendChild(empty);
+        } else {
+          matches.forEach(room => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "route-ac-item";
+            btn.innerHTML = `
+              <span class="truncate"><strong class="text-white">${room.name}</strong> <span class="text-slate-400">(${room.malay})</span></span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-sky-400 font-bold shrink-0">Aras ${room.floor}</span>
+            `;
+            btn.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              acBox.classList.add("hidden");
+              if (field === "start") {
+                state.activeInputField = "dest";
+                setStartRoom(room.id, Boolean(state.selectedRoom));
+              } else {
+                selectRoom(room.id, true);
+              }
+            });
+            acBox.appendChild(btn);
+          });
+        }
+        acBox.classList.remove("hidden");
+      }
+
+      if (startInput) {
+        startInput.addEventListener("focus", () => {
+          state.activeInputField = "start";
+          syncRoutePlannerInputs();
+          startInput.select();
+          showSuggestions("start", "");
+        });
+        startInput.addEventListener("input", () => {
+          state.activeInputField = "start";
+          showSuggestions("start", startInput.value);
+        });
+        startInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            const match = resolveFacilityByName(startInput.value);
+            if (match) {
+              acBox.classList.add("hidden");
+              state.activeInputField = "dest";
+              setStartRoom(match.id, Boolean(state.selectedRoom));
+            }
+          }
+        });
+      }
+
+      if (destInput) {
+        destInput.addEventListener("focus", () => {
+          state.activeInputField = "dest";
+          syncRoutePlannerInputs();
+          destInput.select();
+          showSuggestions("dest", "");
+        });
+        destInput.addEventListener("input", () => {
+          state.activeInputField = "dest";
+          showSuggestions("dest", destInput.value);
+        });
+        destInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            const match = resolveFacilityByName(destInput.value);
+            if (match) {
+              acBox.classList.add("hidden");
+              selectRoom(match.id, true);
+            }
+          }
+        });
+      }
+
+      if (clearStart) {
+        clearStart.addEventListener("click", (e) => {
+          e.stopPropagation();
+          acBox.classList.add("hidden");
+          state.activeInputField = "start";
+          state.startKey = "A1_LOBBY";
+          setStartRoom(null, Boolean(state.selectedRoom));
+        });
+      }
+
+      if (clearDest) {
+        clearDest.addEventListener("click", (e) => {
+          e.stopPropagation();
+          acBox.classList.add("hidden");
+          state.activeInputField = "dest";
+          state.selectedRoom = null;
+          renderDirectoryList();
+          renderMapAndRoute();
+        });
+      }
+
+      if (swapBtn) {
+        swapBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          acBox.classList.add("hidden");
+          swapStartAndDest();
+        });
+      }
+
+      document.addEventListener("click", (e) => {
+        if (plannerBox && acBox && !plannerBox.contains(e.target)) {
+          acBox.classList.add("hidden");
+        }
+      });
+    })();
+
     document.getElementById("btnSwitchDestFloor").addEventListener("click", () => {
-      if (state.selectedRoom) {
+      const btn = document.getElementById("btnSwitchDestFloor");
+      const targetFloor = parseInt(btn.dataset.targetFloor || "", 10);
+      if (targetFloor) {
+        state.activeFloor = targetFloor;
+        renderMapAndRoute();
+      } else if (state.selectedRoom) {
         state.activeFloor = state.selectedRoom.floor;
         renderMapAndRoute();
       }
@@ -1683,10 +2175,16 @@
       URL.revokeObjectURL(url);
     });
 
-    // Initialize on load (default to Aras 2 AI Lab 1 in 3D mode)
+    // Initialize on load: respect route/room already selected by Android WebView, otherwise default to AI Lab 1
     window.onload = () => {
       applyTransform();
-      selectRoom("A2_E2_2", true);
+      if (window.__PENDING_NAV_PAIR) {
+        window.navigateBetweenFacilities(window.__PENDING_NAV_PAIR.start, window.__PENDING_NAV_PAIR.dest);
+      } else if (window.__PENDING_NAV_QUERY) {
+        window.navigateToFacilityByName(window.__PENDING_NAV_QUERY);
+      } else if (!window.__ANDROID_SELECTED_ROOM && !state.selectedRoom) {
+        selectRoom("A2_E2_2", true);
+      }
     };
   </script>
 </body>
