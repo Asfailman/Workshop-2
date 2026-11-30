@@ -20,6 +20,10 @@ class ChatRepository(private val apiService: ApiService = ApiService()) {
         return apiService.sendVoiceFile(audioFile, transcribeOnly = transcribeOnly)
     }
 
+    suspend fun sendVoicePreview(wavBytes: ByteArray): AssistantVoiceResponse {
+        return apiService.sendVoiceBytes(wavBytes, transcribeOnly = true, isPreview = true)
+    }
+
     suspend fun searchDestinations(
         query: String,
         category: String?

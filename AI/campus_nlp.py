@@ -131,24 +131,24 @@ class CampusNLP:
 
     # Contractions and room abbreviations
     ABBREVIATION_PATTERNS = [
-        # Programming Lab
-        (r'\b(?:makmal\s*(?:program(?:ming)?|pengaturcaraan)|prog(?:ram(?:ming)?)?\s*lab(?:oratory)?)\s*([1-4])\b', r'programming lab \1'),
-        (r'\b(?:makmal\s*(?:program(?:ming)?|pengaturcaraan)|prog(?:ram(?:ming)?)?\s*lab(?:oratory)?)\b(?!\s*[0-9])', 'programming lab 1'),
-        # AI Lab
-        (r'\b(?:makmal\s*ai|ai\s*(?:lab(?:oratory)?|ab)|ai)\s*([1-4])\b', r'ai lab \1'),
-        (r'\b(?:makmal\s*ai|ai\s*(?:lab(?:oratory)?|ab))\b(?!\s*[0-9])', 'ai lab 1'),
+        # Programming Lab (normal + spoken reversed "lab program 1")
+        (r'\b(?:makmal\s*(?:program(?:ming)?|pengaturcaraan)|prog(?:ram(?:ming)?)?\s*lab(?:oratory)?|lab\s*(?:program(?:ming)?|pengaturcaraan))\s*([1-4])\b', r'programming lab \1'),
+        (r'\b(?:makmal\s*(?:program(?:ming)?|pengaturcaraan)|prog(?:ram(?:ming)?)?\s*lab(?:oratory)?|lab\s*(?:program(?:ming)?|pengaturcaraan))\b(?!\s*[0-9])', 'programming lab 1'),
+        # AI Lab (normal + "ai ab 1" + spoken reversed "lab ai 1")
+        (r'\b(?:makmal\s*ai|ai\s*(?:lab(?:oratory)?|ab)|lab\s*ai|ai)\s*([1-4])\b', r'ai lab \1'),
+        (r'\b(?:makmal\s*ai|ai\s*(?:lab(?:oratory)?|ab)|lab\s*ai)\b(?!\s*[0-9])', 'ai lab 1'),
         # Database Lab
-        (r'\b(?:makmal\s*(?:pangkalan\s*data|database)|(?:data(?:base)?|db)\s*lab(?:oratory)?)\s*([1-3])\b', r'database lab \1'),
-        (r'\b(?:makmal\s*(?:pangkalan\s*data|database)|(?:data(?:base)?|db)\s*lab(?:oratory)?)\b(?!\s*[0-9])', 'database lab 1'),
+        (r'\b(?:makmal\s*(?:pangkalan\s*data|database)|(?:data(?:base)?|db)\s*lab(?:oratory)?|lab\s*(?:data(?:base)?|db|pangkalan\s*data))\s*([1-3])\b', r'database lab \1'),
+        (r'\b(?:makmal\s*(?:pangkalan\s*data|database)|(?:data(?:base)?|db)\s*lab(?:oratory)?|lab\s*(?:data(?:base)?|db|pangkalan\s*data))\b(?!\s*[0-9])', 'database lab 1'),
         # Software Engineering Lab
-        (r'\b(?:makmal\s*kejuruteraan\s*perisian|(?:soft(?:ware)?\s*eng(?:ineering)?|se)\s*lab(?:oratory)?)\s*([1-3])\b', r'software engineering lab \1'),
-        (r'\b(?:makmal\s*kejuruteraan\s*perisian|(?:soft(?:ware)?\s*eng(?:ineering)?|se)\s*lab(?:oratory)?)\b(?!\s*[0-9])', 'software engineering lab 1'),
+        (r'\b(?:makmal\s*kejuruteraan\s*perisian|(?:soft(?:ware)?\s*eng(?:ineering)?|se)\s*lab(?:oratory)?|lab\s*(?:soft(?:ware)?\s*eng(?:ineering)?|se))\s*([1-3])\b', r'software engineering lab \1'),
+        (r'\b(?:makmal\s*kejuruteraan\s*perisian|(?:soft(?:ware)?\s*eng(?:ineering)?|se)\s*lab(?:oratory)?|lab\s*(?:soft(?:ware)?\s*eng(?:ineering)?|se))\b(?!\s*[0-9])', 'software engineering lab 1'),
         # Multimedia Lab
-        (r'\b(?:makmal\s*multimedia|(?:multi(?:media)?|mm)\s*lab(?:oratory)?)\s*([1-4])\b', r'multimedia lab \1'),
-        (r'\b(?:makmal\s*multimedia|(?:multi(?:media)?|mm)\s*lab(?:oratory)?)\b(?!\s*[0-9])', 'multimedia lab 1'),
+        (r'\b(?:makmal\s*multimedia|(?:multi(?:media)?|mm)\s*lab(?:oratory)?|lab\s*(?:multi(?:media)?|mm))\s*([1-4])\b', r'multimedia lab \1'),
+        (r'\b(?:makmal\s*multimedia|(?:multi(?:media)?|mm)\s*lab(?:oratory)?|lab\s*(?:multi(?:media)?|mm))\b(?!\s*[0-9])', 'multimedia lab 1'),
         # Network Lab
-        (r'\b(?:makmal\s*rangkaian|(?:net(?:work)?)\s*lab(?:oratory)?)\s*([1-2])\b', r'network lab \1'),
-        (r'\b(?:makmal\s*rangkaian|(?:net(?:work)?)\s*lab(?:oratory)?)\b(?!\s*[0-9])', 'network lab 1'),
+        (r'\b(?:makmal\s*rangkaian|(?:net(?:work)?)\s*lab(?:oratory)?|lab\s*(?:net(?:work)?|rangkaian))\s*([1-2])\b', r'network lab \1'),
+        (r'\b(?:makmal\s*rangkaian|(?:net(?:work)?)\s*lab(?:oratory)?|lab\s*(?:net(?:work)?|rangkaian))\b(?!\s*[0-9])', 'network lab 1'),
         # Lecture Rooms (BK 1 - 16)
         (r'\b(?:lec(?:ture)?\s*room|bilik\s*kuliah|bk)\s*([0-9]{1,2})\b', r'lecture room \1'),
         (r'\bdewan\s*seminar\b', 'seminar hall'),
@@ -170,6 +170,10 @@ class CampusNLP:
         (r'\bmeeting\s*room\b', 'main meeting room'),
         (r'\bcact\b', 'c-act'),
         (r'\b(?:bilik\s+)?clear(?:\s+room)?\b', 'clear room'),
+        (r'\b(?:tangga|staircase|stairway)\b', 'stairs'),
+        (r'\b(?:musolla|prayer\s*room)\b', 'surau'),
+        (r'\b(?:jambatan|jejantas)\b', 'bridge'),
+        (r'\b(?:tandas|bilik\s*air|washroom)\b', 'toilet'),
     ]
 
     # Vocal filler words and hesitation noises (English & Malay)
@@ -221,7 +225,9 @@ class CampusNLP:
         "lecture", "hall", "room", "rooms", "programming", "software", "network",
         "database", "multimedia", "robotics", "artificial", "intelligence", "viva",
         "seminar", "surrounding", "building", "level", "floor", "facility", "facilities",
-        "corridor", "bridge", "toilet", "restroom", "library", "cafeteria", "office",
+        "corridor", "bridge", "skybridge", "jambatan", "toilet", "restroom", "tandas",
+        "surau", "musolla", "prayer", "stair", "stairs", "staircase", "tangga",
+        "library", "cafeteria", "office",
         "direction", "directions", "entrance", "block", "path", "shortest", "nearest"
     }
 
@@ -365,10 +371,82 @@ class CampusNLP:
         else:
             return f"{malay_part} ({eng_part})"
 
+    # Full-clause restart starters following a self-correction marker
+    RESTART_STARTERS = (
+        r'(?:where|how|can|could|please|show|take|bring|guide|find|what|which|who|when|'
+        r'i\s+want|i\s+need|nak|di\s*mana|macam\s*mana|tolong|bawa|tunjukkan)\b'
+    )
+
+    @classmethod
+    def clean_stutters_and_repairs(cls, text: str) -> str:
+        """
+        Repairs human speech stutters, hesitation repeats, and mid-sentence self-corrections
+        (e.g. 'where where its the ai no where its the lab program 1' -> 'where is the lab program 1')
+        while preserving valid 'room no 1' and negative statements like 'is there no lift'.
+        """
+        if not text:
+            return ""
+
+        s = text.lower().strip()
+
+        # Normalize common STT contractions for spoken questions ("where its" -> "where is")
+        s = re.sub(r"\b(where|what|who|how)\s+it'?s\b", r"\1 is", s)
+        s = re.sub(r"\b(where|what|who|how)'s\b", r"\1 is", s)
+        s = re.sub(r"\bwheres\b", "where is", s)
+
+        # Strip cut-off stammered syllable prefixes before a word ("wh- where" -> "where")
+        s = re.sub(r'\b[a-z]{1,2}-\s+([a-z]{2,})\b', r'\1', s)
+
+        # Collapse consecutive 1-word stutters (2+ occurrences: "where where" -> "where")
+        s = re.sub(r'\b([a-z]{1,20})(?:[\s,\-]+)\1\b(?!(?:\s*\d))', r'\1', s)
+        s = re.sub(r'\b([a-z]{1,20})(?:[\s,\-]+)\1\b', r'\1', s)
+
+        # Collapse consecutive 2-4 word phrase stutters ("where is where is" -> "where is")
+        s = re.sub(r'\b((?:[a-z]+\s+){1,3}[a-z]+)(?:[\s,\-]+)\1\b', r'\1', s)
+
+        # Normalize minor punctuation around repair markers
+        s = re.sub(r'\s*[—–\-]+\s*', ' ', s)
+
+        # 1. Full clause restart after a repair marker:
+        #    "... no where is the lab program 1" -> "where is the lab program 1"
+        full_restart_rx = re.compile(
+            r'^.+?(?:,\s*|\s+)(?:'
+            r'i\s+mean|wait\s+no|no\s+wait|oh\s+wait|actually|sorry|eh\s+bukan|bukan|silap|maksud\s+saya|'
+            r'(?<!room\s)(?<!lot\s)(?<!there\s)(?<!is\s)(?<!are\s)(?<!got\s)(?<!have\s)(?<!has\s)(?<!with\s)(?:no|nope|wait)'
+            r')(?:,\s*|\s+)(' + cls.RESTART_STARTERS + r'.*)$',
+            re.IGNORECASE,
+        )
+        m_full = full_restart_rx.match(s)
+        if m_full:
+            s = m_full.group(1).strip()
+
+        # 2. Mid-clause noun/location replacement without repeating the question verb:
+        #    "take me to ai lab 2 i mean ai lab 1" -> "take me to ai lab 1"
+        #    "where is the ai no the lab program 1" -> "where is the lab program 1"
+        mid_repair_rx = re.compile(
+            r'^((?:.*?\b)(?:to|at|in|near|for|from|into|is|are|ke|di|dekat))\s+'
+            r'(?:(?:the|a|an)\s+)?[a-z0-9\s\-\.\']{1,30}?'
+            r'(?:,\s*|\s+)(?:'
+            r'i\s+mean|wait\s+no|no\s+wait|oh\s+wait|actually|sorry|eh\s+bukan|bukan|silap|maksud\s+saya|'
+            r'(?<!room\s)(?<!lot\s)(?<!there\s)(?<!is\s)(?<!are\s)(?<!got\s)(?<!have\s)(?<!has\s)(?<!with\s)(?:no|nope|wait)'
+            r')(?:,\s*|\s+)(?!\d+\b)(.+)$',
+            re.IGNORECASE,
+        )
+        m_mid = mid_repair_rx.match(s)
+        if m_mid:
+            prefix = m_mid.group(1).strip()
+            replacement_tail = m_mid.group(2).strip()
+            if replacement_tail:
+                s = f"{prefix} {replacement_tail}"
+
+        # Re-collapse any single-word stutter exposed after trimming
+        s = re.sub(r'\b([a-z]{1,20})\s+\1\b', r'\1', s)
+        return re.sub(r'\s+', ' ', s).strip()
+
     @classmethod
     def preprocess_text(cls, text: str) -> str:
         """
-        Cleans, fixes typos, corrects speech-to-text slips, strips fillers, and expands abbreviations.
+        Cleans, fixes typos, repairs stutters, corrects speech-to-text slips, strips fillers, and expands abbreviations.
         """
         if not text:
             return ""
@@ -381,6 +459,9 @@ class CampusNLP:
 
         # Clean isolated ellipses or leading punctuation left over by filler words
         s = re.sub(r'[\.\,]+', ' ', s)
+
+        # 0b. Collapse stutters & resolve self-corrections before number/entity expansion
+        s = cls.clean_stutters_and_repairs(s)
 
         # 1. Convert spoken number words to digits (English & Malay)
         for pattern, replacement in cls.NUMBER_WORD_MAP:
@@ -444,6 +525,62 @@ class CampusNLP:
         return any(re.search(p, clean, re.IGNORECASE) for p in patterns)
 
     @classmethod
+    def _resolve_facility_category_location(
+        cls, clean: str, raw_lower: str, repository: Any
+    ) -> Optional[Dict[str, Any]]:
+        """Resolve Surau, Bridge, Toilet, and Stairs using explicit floor/block/landmark cues."""
+        joined = f"{clean} {raw_lower}"
+        flr_m = re.search(r'\b(?:level|lv|aras|tingkat|floor|l)\s*([1-4])\b', joined)
+        flr = int(flr_m.group(1)) if flr_m else None
+        blk_m = re.search(r'\bblock\s+([a-e])\s*2?\b', joined)
+        blk = blk_m.group(1).upper() if blk_m else None
+
+        if re.search(r'\b(surau|prayer|musolla|solat)\b', joined):
+            return repository.get("SURAU_BLOCK_A_L1")
+
+        if re.search(r'\b(bridge|skybridge|jambatan|jejantas|walkway)\b', joined):
+            f = flr if flr in (2, 3, 4) else 2
+            if re.search(r'\b(?:multimedia(?:\s+lab)?\s*[14]?|toilet|end)\b', joined) and re.search(r'\b(?:toilet|end)\b', joined):
+                target_flr = flr if flr in (1, 2, 3, 4) else 2
+                if blk in ("B", "C") and not re.search(r'\b(?:multimedia|left|block\s*[de]|toilet)\b', joined):
+                    return repository.get(f"BRIDGE_RW_END_L{target_flr}")
+                return repository.get(f"BRIDGE_LW_END_L{target_flr}")
+            if re.search(r'\b(?:cyber|clear|multimedia\s*(?:lab\s*)?4?|wireless)\b', joined):
+                return repository.get(f"BRIDGE_CYBER_CLEAR_L{f}")
+            if re.search(r'\b(?:ai\s*(?:lab\s*)?3|database\s*(?:lab\s*)?3|db\s*3|skk|systems|advit|programming\s*(?:lab\s*)?3)\b', joined):
+                return repository.get(f"BRIDGE_AI3_DB3_L{f}")
+            if re.search(r'\b(?:end|hujung)\b', joined):
+                ef = flr if flr in (1, 2, 3, 4) else 1
+                if blk in ("B", "C"):
+                    return repository.get(f"BRIDGE_RW_END_L{ef}")
+                return repository.get(f"BRIDGE_LW_END_L{ef}")
+            return repository.get(f"BRIDGE_CYBER_CLEAR_L{f}")
+
+        if re.search(r'\b(toilet|toilets|restroom|restrooms|washroom|tandas|bilik\s*air|wc)\b', joined):
+            if blk or flr:
+                b = blk or ("B" if flr and flr >= 2 else "A")
+                f = flr or 1
+                return repository.get(f"TOILET_BLOCK_{b}_L{f}")
+            return None
+
+        if re.search(r'\b(stair|stairs|staircase|stairwell|tangga)\b', joined):
+            f = flr or 1
+            if blk:
+                return repository.get(f"STAIRS_BLOCK_{blk}_L{f}")
+            # Infer block from a named neighboring room ("stairs near ai lab 1")
+            stripped = re.sub(r'\b(where|is|are|the|stair|stairs|staircase|stairwell|tangga|near|by|at|in|to|take|me|bring|guide)\b', ' ', clean).strip()
+            for loc in repository.get_all():
+                if loc.get("category") in ("stairs", "toilet", "bridge", "surau"):
+                    continue
+                if loc["name"].lower() in stripped or any(a.lower() in stripped for a in loc.get("aliases", []) if len(a) >= 4):
+                    nb = loc.get("building", "Block A").split()[-1].upper()
+                    nf = loc.get("floor", f)
+                    return repository.get(f"STAIRS_BLOCK_{nb}_L{nf}")
+            return repository.get(f"STAIRS_BLOCK_A_L{f}")
+
+        return None
+
+    @classmethod
     def find_location(cls, text: str, repository: Any) -> Optional[Dict[str, Any]]:
         """
         Finds a campus location using longest-alias-first resolution and stemming.
@@ -460,6 +597,13 @@ class CampusNLP:
         exact = repository.search_by_name(raw_clean) or repository.search_by_name(clean)
         if exact:
             return exact
+
+        # 1.5 Facility-category priority so "bridge in front of AI Lab 3",
+        #     "Block B Level 2 toilet", "Block B2 stairs", or "surau" select
+        #     the facility rather than a neighboring lab mentioned as context.
+        fac_hint = cls._resolve_facility_category_location(clean, raw_clean.lower(), repository)
+        if fac_hint:
+            return fac_hint
 
         # 2. Longest-alias-first match (cached compiled word-boundary patterns)
         all_locs = repository.get_all()

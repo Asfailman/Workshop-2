@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.util.Log
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
@@ -13,6 +14,7 @@ import java.io.RandomAccessFile
  * High-reliability 16kHz PCM WAV Audio Recorder for Whisper STT.
  * Features:
  * - Thread-safe synchronization (no race conditions on stop)
+ * - In-memory PCM buffer snapshots for live streaming preview captions
  * - VOICE_RECOGNITION audio source with AGC (automatic gain control)
  * - Safe fallback to MIC source
  * - Synchronous header finalizing before callback
@@ -22,8 +24,12 @@ class WavRecorder {
     private var audioRecord: AudioRecord? = null
     @Volatile
     private var isRecording = false
+    @Volatile
+    private var speechDetected = false
     private var recordingThread: Thread? = null
     private var targetFile: File? = null
+    private val pcmLock = Any()
+    private val pcmBuffer = ByteArrayOutputStream()
 
     private val sampleRate = 16000
     private val channelConfig = AudioFormat.CHANNEL_IN_MONO
@@ -36,6 +42,10 @@ class WavRecorder {
         onSilenceDetected: (() -> Unit)? = null
     ): Boolean {
         if (isRecording) return true
+        synchronized(pcmLock) {
+            pcmBuffer.reset()
+        }
+        speechDetected = false
 
         val minBuf = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioFormat)
         val bufferSize = if (minBuf > 0) (minBuf * 2).coerceAtLeast(4096) else 4096
@@ -110,8 +120,11 @@ class WavRecorder {
                 val read = record.read(buffer, 0, buffer.size)
                 if (read > 0) {
                     fos.write(buffer, 0, read)
+                    synchronized(pcmLock) {
+                        pcmBuffer.write(buffer, 0, read)
+                    }
 
-                    // Compute peak / RMS amplitude for visual feedback & auto-stop silence detection
+                    // Compute peak / RMS amplitude for visual feedback & speech activity tracking
                     var sumSq = 0.0
                     val sampleCount = read / 2
                     var i = 0
@@ -121,6 +134,9 @@ class WavRecorder {
                         i += 2
                     }
                     val rms = if (sampleCount > 0) kotlin.math.sqrt(sumSq / sampleCount).toInt() else 0
+                    if (rms >= 320) {
+                        speechDetected = true
+                    }
                     onAmplitude?.invoke(rms)
 
                     if (onSilenceDetected != null && !silenceNotified) {
@@ -150,34 +166,59 @@ class WavRecorder {
         }
     }
 
+    private fun buildWavHeader(totalAudioLen: Long): ByteArray {
+        val totalDataLen = totalAudioLen + 36
+        val channels = 1
+        val byteRate = sampleRate * channels * 2
+        val header = ByteArray(44)
+        "RIFF".toByteArray().copyInto(header, 0)
+        intToByteArray(totalDataLen.toInt()).copyInto(header, 4)
+        "WAVE".toByteArray().copyInto(header, 8)
+        "fmt ".toByteArray().copyInto(header, 12)
+        intToByteArray(16).copyInto(header, 16)
+        shortToByteArray(1.toShort()).copyInto(header, 20)
+        shortToByteArray(channels.toShort()).copyInto(header, 22)
+        intToByteArray(sampleRate).copyInto(header, 24)
+        intToByteArray(byteRate).copyInto(header, 28)
+        shortToByteArray((channels * 2).toShort()).copyInto(header, 32)
+        shortToByteArray(16.toShort()).copyInto(header, 34)
+        "data".toByteArray().copyInto(header, 36)
+        intToByteArray(totalAudioLen.toInt()).copyInto(header, 40)
+        return header
+    }
+
     private fun writeWavHeader(file: File) {
         if (!file.exists() || file.length() < 44) return
         try {
             val totalAudioLen = (file.length() - 44).coerceAtLeast(0)
-            val totalDataLen = totalAudioLen + 36
-            val channels = 1
-            val byteRate = sampleRate * channels * 2
-
             val raf = RandomAccessFile(file, "rw")
             raf.seek(0)
-            raf.writeBytes("RIFF")
-            raf.write(intToByteArray(totalDataLen.toInt()))
-            raf.writeBytes("WAVE")
-            raf.writeBytes("fmt ")
-            raf.write(intToByteArray(16))          // Sub-chunk size
-            raf.write(shortToByteArray(1.toShort())) // AudioFormat 1 = PCM
-            raf.write(shortToByteArray(channels.toShort()))
-            raf.write(intToByteArray(sampleRate))
-            raf.write(intToByteArray(byteRate))
-            raf.write(shortToByteArray((channels * 2).toShort())) // Block align
-            raf.write(shortToByteArray(16.toShort()))             // Bits per sample
-            raf.writeBytes("data")
-            raf.write(intToByteArray(totalAudioLen.toInt()))
+            raf.write(buildWavHeader(totalAudioLen))
             raf.close()
         } catch (e: Exception) {
             Log.e("WavRecorder", "Error finalizing WAV header: ${e.message}")
         }
     }
+
+    /**
+     * Returns an in-memory snapshot WAV byte array of the audio recorded so far
+     * for live word-by-word STT preview without disturbing the live recording stream.
+     */
+    fun getCurrentWavSnapshot(): ByteArray? {
+        val pcmBytes = synchronized(pcmLock) {
+            if (!isRecording || pcmBuffer.size() < 3200) return null
+            pcmBuffer.toByteArray()
+        }
+        val header = buildWavHeader(pcmBytes.size.toLong())
+        return ByteArray(44 + pcmBytes.size).apply {
+            header.copyInto(this, 0)
+            pcmBytes.copyInto(this, 44)
+        }
+    }
+
+    fun hasSpeechDetected(): Boolean = speechDetected
+
+    fun getCapturedPcmByteCount(): Int = synchronized(pcmLock) { pcmBuffer.size() }
 
     private fun intToByteArray(i: Int): ByteArray {
         return byteArrayOf(

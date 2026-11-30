@@ -21,7 +21,7 @@ This repository covers ONLY Module 1.
 
 ### Option 1 (Easiest — from workspace root `Workshop-2/`):
 
-    python run_backend.py
+    python scripts/run_backend.py
 
 ### Option 2 (From inside `module_1_back_end/`):
 

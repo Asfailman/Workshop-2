@@ -44,17 +44,21 @@ object CampusSpeechCorrector {
         // Labs acoustic slips & normalization (always keep as English: AI Lab, Programming Lab, etc.)
         Regex("""(?i)\bprogram\s+(?:that|dat)\s*one\b""") to "Programming Lab 1",
         Regex("""(?i)\bprogram\s+(?:that|dat)\s*(?:to|too|two)\b""") to "Programming Lab 2",
+        Regex("""(?i)\blab\s*(?:program(?:ming)?|pengaturcaraan)\s*(\d{1,2})\b""") to "Programming Lab $1",
+        Regex("""(?i)\blab\s*(?:program(?:ming)?|pengaturcaraan)\b(?!\s*[0-9])""") to "Programming Lab 1",
         Regex("""(?i)\bprog(?:ram(?:ming)?)?\s*lab\s*(\d{1,2})\b""") to "Programming Lab $1",
         Regex("""(?i)\bprog(?:ram(?:ming)?)?\s*lab\b(?!\s*[0-9])""") to "Programming Lab 1",
         Regex("""(?i)\bmakmal\s*program(?:ming|aturcaraan)?\s*(\d{1,2})\b""") to "Programming Lab $1",
         Regex("""(?i)\bmakmal\s*program(?:ming|aturcaraan)?\b""") to "Programming Lab 1",
 
-        Regex("""(?i)\bai\s*lab\s*(?:tour|for|door|four)\b""") to "AI Lab 4",
-        Regex("""(?i)\bai\s*lab\s*(?:tree|free|three)\b""") to "AI Lab 3",
-        Regex("""(?i)\bai\s*lab\s*(?:to|too|two)\b""") to "AI Lab 2",
-        Regex("""(?i)\bai\s*lab\s*(?:that|dat)\s*one\b""") to "AI Lab 1",
-        Regex("""(?i)\bai\s*lab\s*(\d{1,2})\b""") to "AI Lab $1",
-        Regex("""(?i)\bai\s*lab\b(?!\s*[0-9])""") to "AI Lab 1",
+        Regex("""(?i)\blab\s*ai\s*(\d{1,2})\b""") to "AI Lab $1",
+        Regex("""(?i)\blab\s*ai\b(?!\s*[0-9])""") to "AI Lab 1",
+        Regex("""(?i)\bai\s*(?:lab|ab)\s*(?:tour|for|door|four)\b""") to "AI Lab 4",
+        Regex("""(?i)\bai\s*(?:lab|ab)\s*(?:tree|free|three)\b""") to "AI Lab 3",
+        Regex("""(?i)\bai\s*(?:lab|ab)\s*(?:to|too|two)\b""") to "AI Lab 2",
+        Regex("""(?i)\bai\s*(?:lab|ab)\s*(?:that|dat)\s*one\b""") to "AI Lab 1",
+        Regex("""(?i)\bai\s*(?:lab|ab)\s*(\d{1,2})\b""") to "AI Lab $1",
+        Regex("""(?i)\bai\s*(?:lab|ab)\b(?!\s*[0-9])""") to "AI Lab 1",
         Regex("""(?i)\bmakmal\s*ai\s*(?:tour|for|door|four)\b""") to "AI Lab 4",
         Regex("""(?i)\bmakmal\s*ai\s*(?:tree|free|three)\b""") to "AI Lab 3",
         Regex("""(?i)\bmakmal\s*ai\s*(?:to|too|two)\b""") to "AI Lab 2",
@@ -116,9 +120,53 @@ object CampusSpeechCorrector {
     )
 
     private val FILLER_REGEX = Regex("""(?i)\b(?:u+h+m*|h+m+|e+r+m*|a+h+|e+h+|e+m+|a+a+)\b""")
+    private val STAMMER_PREFIX_REGEX = Regex("""(?i)\b[a-z]{1,2}-\s+([a-z]{2,})\b""")
+    private val WORD_STUTTER_REGEX = Regex("""(?i)\b([a-z]{1,20})(?:[\s,\-]+)\1\b(?!(?:\s*\d))""")
+    private val PHRASE_STUTTER_REGEX = Regex("""(?i)\b((?:[a-z]+\s+){1,3}[a-z]+)(?:[\s,\-]+)\1\b""")
+
+    private val FULL_RESTART_REGEX = Regex(
+        """(?i)^.+?(?:,\s*|\s+)(?:i\s+mean|wait\s+no|no\s+wait|oh\s+wait|actually|sorry|eh\s+bukan|bukan|silap|maksud\s+saya|(?<!room\s)(?<!lot\s)(?<!there\s)(?<!is\s)(?<!are\s)(?<!got\s)(?<!have\s)(?<!has\s)(?<!with\s)(?:no|nope|wait))(?:,\s*|\s+)((?:where|how|can|could|please|show|take|bring|guide|find|what|which|who|when|i\s+want|i\s+need|nak|di\s*mana|macam\s*mana|tolong|bawa|tunjukkan)\b.*)$"""
+    )
+
+    private val MID_REPAIR_REGEX = Regex(
+        """(?i)^((?:.*?\b)(?:to|at|in|near|for|from|into|is|are|ke|di|dekat))\s+(?:(?:the|a|an)\s+)?[a-z0-9\s\-\.\']{1,30}?(?:,\s*|\s+)(?:i\s+mean|wait\s+no|no\s+wait|oh\s+wait|actually|sorry|eh\s+bukan|bukan|silap|maksud\s+saya|(?<!room\s)(?<!lot\s)(?<!there\s)(?<!is\s)(?<!are\s)(?<!got\s)(?<!have\s)(?<!has\s)(?<!with\s)(?:no|nope|wait))(?:,\s*|\s+)(?!\d+\b)(.+)$"""
+    )
 
     /**
-     * Corrects recognized speech transcript using campus phonetic rules.
+     * Repairs speech stutters, hesitation repeats, and mid-sentence self-corrections.
+     */
+    fun cleanStuttersAndRepairs(rawText: String): String {
+        var s = rawText.trim()
+        if (s.isEmpty()) return s
+
+        // Spoken question contractions ("where its" -> "where is")
+        s = s.replace(Regex("""(?i)\b(where|what|who|how)\s+it'?s\b"""), "$1 is")
+        s = s.replace(Regex("""(?i)\b(where|what|who|how)'s\b"""), "$1 is")
+        s = s.replace(Regex("""(?i)\bwheres\b"""), "where is")
+
+        // Strip stammered cut-offs ("wh- where" -> "where") & repeated words/phrases
+        s = STAMMER_PREFIX_REGEX.replace(s, "$1")
+        s = WORD_STUTTER_REGEX.replace(s, "$1")
+        s = WORD_STUTTER_REGEX.replace(s, "$1")
+        s = PHRASE_STUTTER_REGEX.replace(s, "$1")
+        s = s.replace(Regex("""\s*[—–\-]+\s*"""), " ")
+
+        FULL_RESTART_REGEX.find(s)?.let { match ->
+            s = match.groupValues[1].trim()
+        } ?: MID_REPAIR_REGEX.find(s)?.let { match ->
+            val prefix = match.groupValues[1].trim()
+            val tail = match.groupValues[2].trim()
+            if (tail.isNotEmpty()) {
+                s = "$prefix $tail"
+            }
+        }
+
+        s = WORD_STUTTER_REGEX.replace(s, "$1")
+        return s.replace(Regex("""\s+"""), " ").trim()
+    }
+
+    /**
+     * Corrects recognized speech transcript using campus phonetic and stutter-repair rules.
      */
     fun correctTranscript(rawText: String): String {
         var text = rawText.trim()
@@ -126,14 +174,18 @@ object CampusSpeechCorrector {
 
         // 1. Strip vocal fillers (uh, um, hmm, er, etc.)
         text = FILLER_REGEX.replace(text, "")
+        text = text.replace(Regex("""[\.\,]+"""), " ")
         text = text.replace(Regex("""\s+"""), " ").trim()
 
-        // 2. Convert spoken number words to digits (English & Malay)
+        // 2. Collapse stutters & false-start repairs
+        text = cleanStuttersAndRepairs(text)
+
+        // 3. Convert spoken number words to digits (English & Malay)
         for ((regex, replacement) in NUMBER_WORDS) {
             text = regex.replace(text, replacement)
         }
 
-        // 3. Apply campus phonetic & room corrections
+        // 4. Apply campus phonetic & room corrections
         for ((regex, replacement) in REPLACEMENTS) {
             text = regex.replace(text, replacement)
         }

@@ -90,10 +90,26 @@ object FtmkLocationDatabase {
         FtmkRoom("seminar_hall", "Dewan Seminar", "Seminar Hall", "Blok A", 4, "Hall", 0.45f, 0.20f),
         FtmkRoom("main_meeting_room", "Bilik Mesyuarat Utama", "Main Meeting Room", "Blok A", 4, "Meeting", 0.55f, 0.20f),
         FtmkRoom("prog_lab_3", "Makmal Pengaturcaraan 3", "Programming Lab 3", "Blok E1", 4, "Lab", 0.68f, 0.48f),
-        FtmkRoom("prog_lab_4", "Makmal Pengaturcaraan 4", "Programming Lab 4", "Blok E1", 4, "Lab", 0.74f, 0.58f),
-        FtmkRoom("bitd_workshop", "Bengkel BITD", "BITD Workshop", "Blok E1", 4, "Workshop", 0.80f, 0.68f),
-        FtmkRoom("advit_lab", "Makmal Penyelidikan AdViT", "AdViT Research Lab", "Blok E2", 4, "Research Lab", 0.65f, 0.60f),
-        FtmkRoom("inforsnet_lab", "Makmal Penyelidikan INFORSNET", "INFORSNET Research Lab", "Blok E2", 4, "Research Lab", 0.72f, 0.72f)
+        FtmkRoom("prog_lab_4", "Makmal Pengaturcaraan 4", "Programming Lab 4", "Blok C", 4, "Lab", 0.74f, 0.58f),
+        FtmkRoom("bitd_workshop", "Bengkel BITD", "BITD Workshop", "Blok C", 4, "Workshop", 0.80f, 0.68f),
+        FtmkRoom("advit_lab", "Makmal Penyelidikan AdViT", "AdViT Research Lab", "Blok B", 4, "Research Lab", 0.65f, 0.60f),
+        FtmkRoom("inforsnet_lab", "Makmal Penyelidikan INFORSNET", "INFORSNET Research Lab", "Blok B", 4, "Research Lab", 0.72f, 0.72f),
+
+        // SHARED FACILITIES: SURAU, TOILETS, STAIRS & BRIDGES (L1-L4)
+        FtmkRoom("surau_a_l1", "Surau Blok A (Aras 1)", "Surau / Prayer Room", "Blok A", 1, "Surau", 0.42f, 0.22f),
+        FtmkRoom("toilet_a", "Tandas Lobi Blok A", "Block A Lobby Restroom", "Blok A", 1, "Toilet", 0.48f, 0.24f),
+        FtmkRoom("toilet_b", "Tandas Blok B", "Block B Restroom", "Blok B", 1, "Toilet", 0.63f, 0.64f),
+        FtmkRoom("toilet_c", "Tandas Blok C", "Block C Restroom", "Blok C", 1, "Toilet", 0.74f, 0.63f),
+        FtmkRoom("toilet_e", "Tandas Sayap Kiri (Blok D/E)", "Left Wing Restroom", "Blok E", 1, "Toilet", 0.21f, 0.75f),
+        FtmkRoom("stairs_a", "Tangga Utama Blok A", "Block A Central Stairs", "Blok A", 1, "Stairs", 0.43f, 0.24f),
+        FtmkRoom("stairs_b", "Tangga Blok B / B2", "Block B / B2 Stairs", "Blok B", 1, "Stairs", 0.64f, 0.63f),
+        FtmkRoom("stairs_c", "Tangga Blok C", "Block C Stairs", "Blok C", 1, "Stairs", 0.72f, 0.61f),
+        FtmkRoom("stairs_d", "Tangga Blok D", "Block D Stairs", "Blok D", 1, "Stairs", 0.30f, 0.47f),
+        FtmkRoom("stairs_e", "Tangga Blok E / B2", "Block E / B2 Stairs", "Blok E", 1, "Stairs", 0.22f, 0.72f),
+        FtmkRoom("bridge_lw_upper", "Jejantas CLeaR / Cybersecurity / Multimedia 4", "Left Wing Skybridge (CLeaR / Cybersecurity / Multimedia 4)", "Blok D & E", 2, "Bridge", 0.29f, 0.54f),
+        FtmkRoom("bridge_rw_upper", "Jejantas AI Lab 3 / Database 3", "Right Wing Bridge (AI Lab 3 - Database Lab 3)", "Blok B & C", 2, "Bridge", 0.63f, 0.56f),
+        FtmkRoom("bridge_lw_end", "Jejantas Hujung Sayap Kiri", "Left Wing End Bridge (Toilet)", "Blok D & E", 1, "Bridge", 0.18f, 0.71f),
+        FtmkRoom("bridge_rw_end", "Jejantas Hujung Sayap Kanan", "Right Wing End Bridge", "Blok B & C", 1, "Bridge", 0.79f, 0.79f)
     )
 
     private val backendIdToRoomId: Map<String, String> = mapOf(
@@ -163,7 +179,22 @@ object FtmkLocationDatabase {
         "B_E_L2_CCNA_AND_CCNP_LAB" to "ccna_ccnp_lab",
         "B_E_L2_FIBER_OPTIC_LAB" to "fiber_optic_lab",
         "B_E_L3_WIRELESS_LAB" to "wireless_lab",
-        "B_E_L3_SECURITY_LAB_2" to "security_lab_2"
+        "B_E_L3_SECURITY_LAB_2" to "security_lab_2",
+        "SURAU_BLOCK_A_L1" to "surau_a_l1",
+        "TOILET_BLOCK_A_L1" to "toilet_a", "TOILET_BLOCK_A_L2" to "toilet_a", "TOILET_BLOCK_A_L3" to "toilet_a", "TOILET_BLOCK_A_L4" to "toilet_a",
+        "TOILET_BLOCK_B_L1" to "toilet_b", "TOILET_BLOCK_B_L2" to "toilet_b", "TOILET_BLOCK_B_L3" to "toilet_b", "TOILET_BLOCK_B_L4" to "toilet_b",
+        "TOILET_BLOCK_C_L1" to "toilet_c", "TOILET_BLOCK_C_L2" to "toilet_c", "TOILET_BLOCK_C_L3" to "toilet_c", "TOILET_BLOCK_C_L4" to "toilet_c",
+        "TOILET_BLOCK_D_L1" to "toilet_e", "TOILET_BLOCK_D_L2" to "toilet_e", "TOILET_BLOCK_D_L3" to "toilet_e", "TOILET_BLOCK_D_L4" to "toilet_e",
+        "TOILET_BLOCK_E_L1" to "toilet_e", "TOILET_BLOCK_E_L2" to "toilet_e", "TOILET_BLOCK_E_L3" to "toilet_e", "TOILET_BLOCK_E_L4" to "toilet_e",
+        "STAIRS_BLOCK_A_L1" to "stairs_a", "STAIRS_BLOCK_A_L2" to "stairs_a", "STAIRS_BLOCK_A_L3" to "stairs_a", "STAIRS_BLOCK_A_L4" to "stairs_a",
+        "STAIRS_BLOCK_B_L1" to "stairs_b", "STAIRS_BLOCK_B_L2" to "stairs_b", "STAIRS_BLOCK_B_L3" to "stairs_b", "STAIRS_BLOCK_B_L4" to "stairs_b",
+        "STAIRS_BLOCK_C_L1" to "stairs_c", "STAIRS_BLOCK_C_L2" to "stairs_c", "STAIRS_BLOCK_C_L3" to "stairs_c", "STAIRS_BLOCK_C_L4" to "stairs_c",
+        "STAIRS_BLOCK_D_L1" to "stairs_d", "STAIRS_BLOCK_D_L2" to "stairs_d", "STAIRS_BLOCK_D_L3" to "stairs_d", "STAIRS_BLOCK_D_L4" to "stairs_d",
+        "STAIRS_BLOCK_E_L1" to "stairs_e", "STAIRS_BLOCK_E_L2" to "stairs_e", "STAIRS_BLOCK_E_L3" to "stairs_e", "STAIRS_BLOCK_E_L4" to "stairs_e",
+        "BRIDGE_CYBER_CLEAR_L2" to "bridge_lw_upper", "BRIDGE_CYBER_CLEAR_L3" to "bridge_lw_upper", "BRIDGE_CYBER_CLEAR_L4" to "bridge_lw_upper",
+        "BRIDGE_AI3_DB3_L2" to "bridge_rw_upper", "BRIDGE_AI3_DB3_L3" to "bridge_rw_upper", "BRIDGE_AI3_DB3_L4" to "bridge_rw_upper",
+        "BRIDGE_LW_END_L1" to "bridge_lw_end", "BRIDGE_LW_END_L2" to "bridge_lw_end", "BRIDGE_LW_END_L3" to "bridge_lw_end", "BRIDGE_LW_END_L4" to "bridge_lw_end",
+        "BRIDGE_RW_END_L1" to "bridge_rw_end", "BRIDGE_RW_END_L2" to "bridge_rw_end", "BRIDGE_RW_END_L3" to "bridge_rw_end", "BRIDGE_RW_END_L4" to "bridge_rw_end"
     )
 
     fun findRoomByBackendId(backendId: String?): FtmkRoom? {

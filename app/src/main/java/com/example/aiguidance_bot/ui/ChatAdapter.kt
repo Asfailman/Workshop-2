@@ -16,7 +16,9 @@ import com.example.aiguidance_bot.R
 import com.example.aiguidance_bot.data.ChatMessage
 import com.example.aiguidance_bot.data.DirectionStep
 import com.example.aiguidance_bot.data.Sender
+import com.example.aiguidance_bot.utils.MarkdownTextFormatter
 import com.example.aiguidance_bot.utils.StepPreviewHelper
+import com.google.android.material.card.MaterialCardView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -91,6 +93,7 @@ class ChatAdapter(
         private val tvTimestamp: TextView = itemView.findViewById(R.id.tvAiTimestamp)
         private val btnViewMap: Button = itemView.findViewById(R.id.btnViewMap)
 
+        private val cardDirectionStepperContainer: View = itemView.findViewById(R.id.cardDirectionStepperContainer)
         private val layoutDirectionStepper: LinearLayout = itemView.findViewById(R.id.layoutDirectionStepper)
         private val tvRouteTitle: TextView = itemView.findViewById(R.id.tvRouteTitle)
         private val tvRouteMeta: TextView = itemView.findViewById(R.id.tvRouteMeta)
@@ -102,14 +105,16 @@ class ChatAdapter(
         private val btnNextStep: Button = itemView.findViewById(R.id.btnNextStep)
 
         fun bind(message: ChatMessage) {
-            tvMessage.text = message.text
+            tvMessage.text = MarkdownTextFormatter.format(message.text)
             tvTimestamp.text = timeFormat.format(Date(message.timestamp))
 
             val steps = message.routeSteps
             if (!steps.isNullOrEmpty()) {
+                cardDirectionStepperContainer.visibility = View.VISIBLE
                 layoutDirectionStepper.visibility = View.VISIBLE
                 renderStepper(message, steps)
             } else {
+                cardDirectionStepperContainer.visibility = View.GONE
                 layoutDirectionStepper.visibility = View.GONE
                 llDirectionNodes.removeAllViews()
             }
@@ -141,14 +146,16 @@ class ChatAdapter(
             val dist = message.totalDistanceMeters ?: 0
             val mins = message.estimatedMinutes ?: 1
             tvRouteMeta.text = "${dist}m • ~$mins min walk"
-            tvStepCounter.text = "Step ${activeIdx + 1}/${steps.size}"
+            tvStepCounter.text = "Step ${activeIdx + 1} of ${steps.size}"
             progressRouteSteps.progress = (((activeIdx + 1).toFloat() / steps.size) * 100).toInt()
 
             llDirectionNodes.removeAllViews()
             val inflater = LayoutInflater.from(ctx)
+            val density = ctx.resources.displayMetrics.density
 
             steps.forEachIndexed { idx, step ->
                 val nodeView = inflater.inflate(R.layout.item_direction_step_node, llDirectionNodes, false)
+                val layoutNodeCard = nodeView.findViewById<MaterialCardView>(R.id.layoutNodeCard)
                 val tvNodeCircle = nodeView.findViewById<TextView>(R.id.tvNodeCircle)
                 val viewNodeLine = nodeView.findViewById<View>(R.id.viewNodeLine)
                 val tvStepTitle = nodeView.findViewById<TextView>(R.id.tvStepTitle)
@@ -172,6 +179,12 @@ class ChatAdapter(
                 }
                 tvNodeCircle.backgroundTintList = ColorStateList.valueOf(circleColor)
 
+                layoutNodeCard.setCardBackgroundColor(
+                    Color.parseColor(if (isActive) "#F0F9FF" else "#F8FAFC")
+                )
+                layoutNodeCard.strokeColor = if (isActive) accent else Color.parseColor("#E2E8F0")
+                layoutNodeCard.strokeWidth = ((if (isActive) 1.6f else 1f) * density).toInt()
+
                 viewNodeLine.visibility = if (idx == steps.lastIndex) View.INVISIBLE else View.VISIBLE
                 viewNodeLine.setBackgroundColor(
                     if (isDone) Color.parseColor("#10B981") else Color.parseColor("#CBD5E1")
@@ -186,7 +199,7 @@ class ChatAdapter(
                     layoutActiveStepDetails.visibility = View.VISIBLE
                     tvStepTapHint.visibility = View.GONE
                     ivStepPreview.setImageBitmap(StepPreviewHelper.loadOrRenderPreview(ctx, step))
-                    tvStepLandmark.text = "Landmark: ${step.landmark}"
+                    tvStepLandmark.text = "📍 Landmark: ${step.landmark}"
 
                     ivStepPreview.setOnClickListener {
                         StepPreviewHelper.showFullPhotoDialog(ctx, step, steps.size, onSpeakStep)

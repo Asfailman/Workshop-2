@@ -1,5 +1,6 @@
 import asyncio
 import os
+import tempfile
 from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from backend.schemas.assistant import (
@@ -40,20 +41,22 @@ async def assistant_voice_query(
     session_id: str = Form(default="default", description="Conversation session ID"),
     current_location_id: str = Form(default="", description="Optional starting/current location ID of user or robot"),
     language: Optional[str] = Form(default="auto", description="Spoken language hint (e.g. en, ms, auto)"),
-    transcribe_only: bool = Form(default=False, description="When true, returns transcription only so client can chain directly into /query")
+    transcribe_only: bool = Form(default=False, description="When true, returns transcription only so client can chain directly into /query"),
+    is_preview: bool = Form(default=False, description="When true, indicates live streaming preview while user is still speaking")
 ):
     audio_bytes = await file.read()
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Empty audio file provided")
 
-    # Debug: Save last received audio file for analysis
-    try:
-        os.makedirs("scratch", exist_ok=True)
-        with open("scratch/last_debug_audio.wav", "wb") as dbg_f:
-            dbg_f.write(audio_bytes)
-        print(f"[assistant_voice_query] Received {len(audio_bytes)} bytes audio from client.")
-    except Exception as e:
-        print(f"[assistant_voice_query] Failed to save debug audio: {e}")
+    # Debug: Save final received audio file to OS temp dir (skip transient previews)
+    if not is_preview:
+        try:
+            debug_audio_path = os.path.join(tempfile.gettempdir(), "aiguidance_last_debug_audio.wav")
+            with open(debug_audio_path, "wb") as dbg_f:
+                dbg_f.write(audio_bytes)
+            print(f"[assistant_voice_query] Received {len(audio_bytes)} bytes audio from client.")
+        except Exception as e:
+            print(f"[assistant_voice_query] Failed to save debug audio: {e}")
 
     # 1. Transcribe voice input using Whisper STT service (non-blocking)
     stt_res = await asyncio.to_thread(
@@ -64,6 +67,7 @@ async def assistant_voice_query(
     )
 
     transcribed_text = stt_res.get("text", "").strip()
+    raw_transcript = stt_res.get("raw_transcript", "").strip()
     if not transcribed_text:
         return AssistantQueryResponse(
             reply="I couldn't hear or understand the audio clearly. Please try speaking again closer to the microphone!",
@@ -77,6 +81,7 @@ async def assistant_voice_query(
             session_id=session_id,
             error=stt_res.get("error") or "Transcription resulted in empty text",
             transcribed_text="",
+            raw_transcript="",
             stt_duration_ms=stt_res.get("duration_ms"),
             stt_engine=stt_res.get("engine")
         )
@@ -95,6 +100,7 @@ async def assistant_voice_query(
             session_id=session_id,
             error=None,
             transcribed_text=transcribed_text,
+            raw_transcript=raw_transcript,
             stt_duration_ms=stt_res.get("duration_ms"),
             stt_engine=stt_res.get("engine")
         )

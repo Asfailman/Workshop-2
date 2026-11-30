@@ -25,23 +25,28 @@ An intelligent conversational guidance and campus navigation system combining a 
 └───────────────────────┘
 ```
 
-The system is organized into three main layers:
+The system is organized into cleanly separated directories:
 
 1. **Android App (`app/`)**:
    - Modern chat interface built with Kotlin and Material components.
    - Communicates with the backend using [ApiService.kt](app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt).
-   - Supports contextual quick actions, bot suggestions, and guidance requests.
+   - Supports contextual quick actions, bot suggestions, interactive 3D floor map, and guidance requests.
 
 2. **Backend Service (`module_1_back_end/`)**:
    - FastAPI server exposing RESTful endpoints for Android clients.
-   - Manages routing, destination lookup, and forwards queries to the AI module.
-   - Pre-configured entry point at [backend/main.py](module_1_back_end/backend/main.py) and runnable via [run_backend.py](run_backend.py).
+   - Manages routing, destination lookup, Whisper STT, and forwards queries to the AI module.
+   - Pre-configured entry point at [backend/main.py](module_1_back_end/backend/main.py) and runnable via [scripts/run_backend.py](scripts/run_backend.py).
 
 3. **AI & NLP Module (`AI/`)**:
-   - Natural Language Processing engine powered by **Ollama (`llama3.2:3b`)**.
-   - Handles intent classification (Greeting, Location Query, Guidance Request, Facility Info, Opening Hours, General Help, Destination Recommendation).
-   - Manages multi-turn conversation context and entity extraction.
+   - Natural Language Processing engine powered by **Ollama (`llama3.2:3b`)** and deterministic campus routing/NLP.
+   - Handles intent classification, general Q&A, multi-turn conversation context, and entity extraction.
    - Includes standalone interactive CLI tester at [AI/main.py](AI/main.py).
+
+4. **Scripts (`scripts/`), Tests (`tests/`), Docs (`docs/`), & Workspace Skills (`.agents/skills/`)**:
+   - `scripts/`: Windows `.bat` launchers (`run_all.bat`, `run_backend.bat`, `run_ngrok.bat`, `status_check.bat`, `stop_all.bat`), Python runner (`run_backend.py`), and `setup/download_models.py`.
+   - `tests/`: Speech-to-text benchmark & verification tests (`test_voice_stt.py`).
+   - `docs/legacy_daman_starter/`: Archived starter reference files from early DAMAN prototyping.
+   - `.agents/skills/`: Adapted engineering skills (`improve-codebase-architecture`, `code-review`, `diagnosing-bugs`, `to-spec`, `implement`, `tdd`).
 
 ---
 
@@ -102,10 +107,10 @@ Start the backend using any of the following options:
 
 - **Option A (Python script):**
   ```powershell
-  python run_backend.py
+  python scripts/run_backend.py
   ```
 - **Option B (Batch script):**
-  - Double-click **`run_backend.bat`**, OR
+  - Double-click **`scripts/run_backend.bat`**, OR
 - **Option C (Manual uvicorn command):**
   ```powershell
   cd module_1_back_end
@@ -147,7 +152,7 @@ app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt
 3. Ensure your phone and PC are connected to the same Wi-Fi network.
 
 ### Option B: Testing with Public URL (ngrok) — Recommended
-1. Run **`run_all.bat`** (or run `run_ngrok.bat` alongside `run_backend.bat`).
+1. Run **`scripts/run_all.bat`** (or run `scripts/run_ngrok.bat` alongside `scripts/run_backend.bat`).
 2. Copy your public `https://...` ngrok forwarding URL.
 3. In `ApiService.kt`, set:
    ```kotlin
@@ -185,7 +190,7 @@ app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt
 * **Error: `ConnectionRefusedError` or `Ollama service unavailable`**:
   Make sure Ollama is open and running on your machine, and that you ran `ollama run llama3.2:3b`.
 * **Port Conflict**:
-  If port `8000` is already in use by another application, change the port in `run_backend.py` (e.g. `port=8080`) or pass `--port 8080` to uvicorn.
+  If port `8000` is already in use by another application, change the port in `scripts/run_backend.py` (e.g. `port=8080`) or pass `--port 8080` to uvicorn.
 
 ---
 

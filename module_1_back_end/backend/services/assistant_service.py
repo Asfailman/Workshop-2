@@ -632,7 +632,12 @@ class AssistantService:
         msg_lower = message.lower().strip()
 
         # 1. Check if user is asking about a specific block (e.g. "what is in Block B" or "Block C")
-        block_match = re.search(r'\bblock\s+([a-e])\b', msg_lower, re.IGNORECASE)
+        #    Skip if the user is specifically asking about a toilet, stair, surau, or bridge in that block.
+        is_facility_specific = bool(re.search(
+            r'\b(toilet|toilets|restroom|washroom|tandas|bilik air|wc|surau|musolla|prayer room|stair|stairs|staircase|tangga|bridge|skybridge|jambatan|jejantas)\b',
+            msg_lower
+        ))
+        block_match = None if is_facility_specific else re.search(r'\bblock\s+([a-e])\b', msg_lower, re.IGNORECASE)
         if block_match:
             block_letter = block_match.group(1).upper()
             block_name = f"Block {block_letter}"
@@ -714,11 +719,11 @@ class AssistantService:
                 session_mem["direction_destination"] = c_act_loc
                 session_mem["awaiting_direction_confirmation"] = True
                 return (
-                    "🕒 **Perpustakaan Laman Hikmah (Main UTeM Library) Opening Hours:**\n\n"
-                    "• **Monday – Friday:** 8:30 AM – 10:00 PM\n"
-                    "• **Saturday – Sunday:** 9:00 AM – 5:00 PM (open during revision & exam weeks)\n\n"
-                    "*(Note: The main library is located at the central UTeM campus outside FTMK).*\n\n"
-                    "For study areas inside FTMK, **C-ACT** (Block A, Level 1) and **Discussion Rooms** are accessible during regular campus hours (8:00 AM – 6:00 PM).\n\n"
+                    "🕒 Perpustakaan Laman Hikmah (Main UTeM Library) Opening Hours\n\n"
+                    "• Monday – Friday: 8:30 AM – 10:00 PM\n"
+                    "• Saturday – Sunday: 9:00 AM – 5:00 PM (open during revision & exam weeks)\n\n"
+                    "Note: The main library is located at the central UTeM campus outside FAIX.\n\n"
+                    "For study areas inside FAIX, C-ACT (Block A, Level 1) and Discussion Rooms are accessible during regular campus hours (8:00 AM – 6:00 PM).\n\n"
                     "Would you like walking directions to C-ACT?"
                 )
 
@@ -729,9 +734,9 @@ class AssistantService:
                 session_mem["direction_destination"] = main_ent
                 session_mem["awaiting_direction_confirmation"] = True
                 return (
-                    "🕒 **Lobby Food Vendors Operating Hours:**\n\n"
-                    "• **Weekdays (Monday – Friday):** 7:30 AM – 2:00 PM\n"
-                    "• **Weekends:** Closed\n\n"
+                    "🕒 Lobby Food Vendors Operating Hours\n\n"
+                    "• Weekdays (Monday – Friday): 7:30 AM – 2:00 PM\n"
+                    "• Weekends: Closed\n\n"
                     "You can grab Nasi Lemak, Karipap, Pau, and drinks at the Main Entrance (Block A, Level 1).\n\n"
                     "Would you like walking directions to the Main Entrance?"
                 )
@@ -740,7 +745,7 @@ class AssistantService:
             last_dest = session_mem.get("last_destination")
             if last_dest:
                 dest_name = last_dest["name"]
-                bld = last_dest.get("building", "FTMK")
+                bld = last_dest.get("building", "FAIX")
                 flr = last_dest.get("floor", 1)
                 hours = last_dest.get("opening_hours")
                 session_mem["direction_destination"] = last_dest
@@ -749,16 +754,16 @@ class AssistantService:
                     wk = hours.get("weekday", "08:00-18:00")
                     we = hours.get("weekend", "closed")
                     return (
-                        f"🕒 **Opening Hours for {dest_name} ({bld}, Level {flr}):**\n\n"
-                        f"• **Weekdays:** {wk}\n"
-                        f"• **Weekends:** {we}\n\n"
+                        f"🕒 Opening Hours for {dest_name} ({bld}, Level {flr})\n\n"
+                        f"• Weekdays: {wk}\n"
+                        f"• Weekends: {we}\n\n"
                         f"Would you like walking directions from {current_loc}?"
                     )
                 else:
                     return (
-                        f"🕒 **{dest_name}** ({bld}, Level {flr}) follows standard FTMK academic hours:\n\n"
-                        f"• **Weekdays (Monday – Friday):** 8:00 AM – 6:00 PM\n"
-                        f"• **Weekends:** Closed\n\n"
+                        f"🕒 {dest_name} ({bld}, Level {flr}) follows standard FAIX academic hours:\n\n"
+                        f"• Weekdays (Monday – Friday): 8:00 AM – 6:00 PM\n"
+                        f"• Weekends: Closed\n\n"
                         f"Would you like walking directions from {current_loc}?"
                     )
 
@@ -773,7 +778,7 @@ class AssistantService:
         ))
         is_library_query = (not is_tech_library) and bool(re.search(r'\b(lib|library|perpustakaan|reading room)\b', msg_lower)) and (
             len(msg_lower.split()) <= 3
-            or bool(re.search(r'\b(where|find|go|walk|direction|nearest|ftmk|utem|campus|open|hours|kat mana|di mana|cari|ada)\b', msg_lower))
+            or bool(re.search(r'\b(where|find|go|walk|direction|nearest|ftmk|faix|utem|campus|open|hours|kat mana|di mana|cari|ada)\b', msg_lower))
         )
         if is_library_query:
             session_mem["last_topic"] = "library"
@@ -782,13 +787,13 @@ class AssistantService:
             session_mem["direction_destination"] = c_act_loc
             session_mem["awaiting_direction_confirmation"] = True
             return (
-                "ℹ️ **FTMK does not have a library inside the building.**\n\n"
-                "• The main university library (**Perpustakaan Laman Hikmah**) is located at the central UTeM campus.\n"
-                "• If you need a study area inside FTMK, you can visit:\n"
-                "  - **C-ACT** (Block A, Level 1)\n"
-                "  - **Bilik Bincang / Discussion Room** (Block A, Level 2)\n"
-                "  - **Bilik Umum Pelajar / Students' Common Room** (Block D, Level 1)\n\n"
-                "Would you like walking directions to C-ACT (the main study area in FTMK) or opening hours for the main library?"
+                "ℹ️ FAIX does not have a library inside the building.\n\n"
+                "• The main university library (Perpustakaan Laman Hikmah) is located at the central UTeM campus.\n"
+                "• If you need a study area inside FAIX, you can visit:\n"
+                "  • C-ACT (Block A, Level 1)\n"
+                "  • Bilik Bincang / Discussion Room (Block A, Level 2)\n"
+                "  • Bilik Umum Pelajar / Students' Common Room (Block D, Level 1)\n\n"
+                "Would you like walking directions to C-ACT or opening hours for the main library?"
             )
 
         # -------------------------------------------------------------
@@ -800,7 +805,7 @@ class AssistantService:
         ))
         has_generic_food_with_place_intent = bool(re.search(r'\b(food|snacks|snack|drinks)\b', msg_lower)) and (
             len(msg_lower.split()) <= 3
-            or bool(re.search(r'\b(where|buy|find|get|eat|sell|sold|ftmk|campus|lobby|nearest|kat mana|di mana|beli|ada|cari)\b', msg_lower))
+            or bool(re.search(r'\b(where|buy|find|get|eat|sell|sold|ftmk|faix|campus|lobby|nearest|kat mana|di mana|beli|ada|cari)\b', msg_lower))
         )
         is_food_query = has_specific_campus_food or has_generic_food_with_place_intent
         if is_food_query:
@@ -820,66 +825,165 @@ class AssistantService:
 
             if current_loc == "MAIN_ENTRANCE":
                 return (
-                    "🍴 **Food & Snacks at FTMK:**\n\n"
-                    "While FTMK does not have a dedicated cafeteria inside the building, local food vendors are located right here at the **Main Entrance / Lobby (Block A, Level 1)**!\n\n"
+                    "🍴 Food & Snacks at FAIX\n\n"
+                    "While FAIX does not have a dedicated cafeteria inside the building, local food vendors are located right here at the Main Entrance / Lobby (Block A, Level 1).\n\n"
                     "They sell breakfast and snacks, including:\n"
-                    "• **Nasi Lemak**\n"
-                    "• **Karipap & Pau**\n"
-                    "• **Local Kuih, Snacks & Cold Drinks**\n\n"
-                    "Operating hours are typically **7:30 AM – 2:00 PM on weekdays**.\n"
-                    "Since you are already at the Main Entrance, the vendor tables are set up right here in the lobby area near the entrance! 🥪🥤"
+                    "• Nasi Lemak\n"
+                    "• Karipap & Pau\n"
+                    "• Local Kuih, Snacks & Cold Drinks\n\n"
+                    "Operating hours are typically 7:30 AM – 2:00 PM on weekdays.\n"
+                    "Since you are already at the Main Entrance, the vendor tables are right in the lobby near the entrance! 🥪🥤"
                 )
 
             return (
-                "🍴 **Food & Snacks at FTMK:**\n\n"
-                "While FTMK does not have a dedicated cafeteria inside the building, local food vendors at the **Main Entrance / Lobby (Block A, Level 1)** sell breakfast and snacks, including:\n"
-                "• **Nasi Lemak**\n"
-                "• **Karipap & Pau**\n"
-                "• **Local Kuih, Snacks & Cold Drinks**\n\n"
-                "Operating hours are typically **7:30 AM – 2:00 PM on weekdays**.\n\n"
+                "🍴 Food & Snacks at FAIX\n\n"
+                "While FAIX does not have a dedicated cafeteria inside the building, local food vendors at the Main Entrance / Lobby (Block A, Level 1) sell breakfast and snacks, including:\n"
+                "• Nasi Lemak\n"
+                "• Karipap & Pau\n"
+                "• Local Kuih, Snacks & Cold Drinks\n\n"
+                "Operating hours are typically 7:30 AM – 2:00 PM on weekdays.\n\n"
                 "Would you like walking directions to the Main Entrance?"
             )
 
         # -------------------------------------------------------------
-        # 4. Toilet / Restroom / Tandas queries ("where the toilet", "nearest toilet", etc.)
+        # 4. Toilet / Restroom / Tandas queries (consistent across Levels 1-4)
         # -------------------------------------------------------------
         is_toilet_query = re.search(
             r'\b(toilet|toilets|restroom|restrooms|washroom|washrooms|tandas|bilik air|jamban|lavatory|wc)\b',
             msg_lower
+        ) and not re.search(
+            r'\b(bridge|bridges|skybridge|skybridges|jambatan|jejantas)\b',
+            msg_lower
         )
         if is_toilet_query:
             session_mem["last_topic"] = "toilet"
-            nearest_toilet, dist, route = self._find_nearest_facility(current_loc, "toilet")
-            if nearest_toilet:
-                session_mem["last_destination"] = nearest_toilet
-                session_mem["direction_destination"] = nearest_toilet
-                session_mem["last_building"] = nearest_toilet.get("building")
+            has_explicit_target = bool(re.search(
+                r'\b(block\s+[a-e]\s*2?|level\s*[1-4]|aras\s*[1-4]|near|beside|by)\b',
+                msg_lower
+            ))
+            explicit_toilet = None
+            if has_explicit_target:
+                candidate = self._find_location_in_text(message)
+                if candidate and candidate.get("category") == "toilet":
+                    explicit_toilet = candidate
+                elif candidate and candidate.get("building"):
+                    bld_code = candidate["building"].split()[-1].upper()
+                    flr_num = candidate.get("floor", 1)
+                    explicit_toilet = self.repository.get(f"TOILET_BLOCK_{bld_code}_L{flr_num}")
 
-                # If user specifically commanded navigation ("bring me to toilet", "show direction to toilet")
-                # bypass overview and let handle_query route directly!
+            if explicit_toilet:
+                target_toilet = explicit_toilet
+                dist = 0
+                if current_loc != explicit_toilet["id"]:
+                    r = self.routing_service.get_shortest_route(current_loc, explicit_toilet["id"])
+                    if r.get("status") == "success":
+                        dist = r.get("total_distance", 0)
+            else:
+                target_toilet, dist, _ = self._find_nearest_facility(current_loc, "toilet")
+
+            if target_toilet:
+                session_mem["last_destination"] = target_toilet
+                session_mem["direction_destination"] = target_toilet
+                session_mem["last_building"] = target_toilet.get("building")
+
                 if self._is_navigation_command(msg_lower):
                     return None
 
                 session_mem["awaiting_direction_confirmation"] = True
-                t_bld = nearest_toilet.get("building", "FTMK")
-                t_flr = nearest_toilet.get("floor", 1)
-
-                if current_loc == nearest_toilet["id"] or dist == 0:
-                    return (
-                        f"🚻 **Nearest Toilet Facility:**\n\n"
-                        f"You are right outside the **{t_bld}, Level {t_flr} Restroom**!\n"
-                        f"• **Facilities:** Male, Female & Accessible (OKU) Restrooms\n"
-                        f"• **Hours:** Open 24/7"
-                    )
-
-                return (
-                    f"🚻 **Nearest Toilet Facility:**\n\n"
-                    f"The closest restroom to you is located at **{t_bld}, Level {t_flr}** "
-                    f"(approximately **{dist}m** away).\n"
-                    f"• **Facilities:** Male & Female Restrooms\n"
-                    f"• **Hours:** Available 24/7\n\n"
-                    f"Would you like walking directions to the {t_bld} Level {t_flr} Restroom?"
+                t_bld = target_toilet.get("building", "FAIX")
+                t_flr = target_toilet.get("floor", 1)
+                summary_header = (
+                    f"You are right outside the {t_bld}, Level {t_flr} Restroom!"
+                    if (current_loc == target_toilet["id"] or dist == 0)
+                    else f"The closest/selected restroom is at {t_bld}, Level {t_flr} (approx. {dist}m from Main Lobby)."
                 )
+                return (
+                    f"🚻 Toilet / Restroom Locations at FAIX\n\n"
+                    f"{summary_header}\n\n"
+                    f"Restroom positions are identical on all 4 levels (Levels 1–4):\n"
+                    f"• Block A Lobby Washroom (east side of Block A Hub)\n"
+                    f"• Left Wing South Washroom (end of Block E / B2 beside stairs, opposite Multimedia wing end)\n"
+                    f"• Block B Mid Washroom (beside mid stairs, between BK 6/7 / AI Lab 3 / SKK and Prog Lab 1 / AI Lab 1 / Robotics)\n"
+                    f"• Block C Mid Washroom (beside Block C mid stairs, between SE Lab 3 / DB Lab 1 / Network Lab 1 and BK 5 / Network Lab 2)\n"
+                    f"• Block B South-End Washroom (south end beside stairs)\n\n"
+                    f"Would you like walking directions to the {t_bld} Level {t_flr} Restroom, or tap Open 3D Interactive Map to view it in 3D?"
+                )
+
+        # -------------------------------------------------------------
+        # 5. Surau / Prayer Room (Level 1 Main Lobby)
+        # -------------------------------------------------------------
+        if re.search(r'\b(surau|prayer room|musolla|solat)\b', msg_lower):
+            session_mem["last_topic"] = "surau"
+            surau_loc = self.repository.get("SURAU_BLOCK_A_L1")
+            if surau_loc:
+                session_mem["last_destination"] = surau_loc
+                session_mem["direction_destination"] = surau_loc
+                session_mem["last_building"] = surau_loc.get("building")
+            if self._is_navigation_command(msg_lower):
+                return None
+            session_mem["awaiting_direction_confirmation"] = True
+            return (
+                "🕌 Surau / Prayer Room at FAIX\n\n"
+                "The Surau is located on Level 1 inside the Block A Main Lobby (left side, right beside C-ACT).\n\n"
+                "• Separate male and female prayer halls\n"
+                "• Equipped with male and female ablution (wuduk) areas\n\n"
+                "Would you like walking directions to the Block A Level 1 Surau, or tap Open 3D Interactive Map to see its 3D location?"
+            )
+
+        # -------------------------------------------------------------
+        # 6. Stairwells (same positions across Levels 1-4)
+        # -------------------------------------------------------------
+        if re.search(r'\b(stair|stairs|staircase|stairwell|tangga)\b', msg_lower):
+            session_mem["last_topic"] = "stairs"
+            stair_loc = self._find_location_in_text(message)
+            if not stair_loc or stair_loc.get("category") != "stairs":
+                flr_m = re.search(r'\b(?:level|aras|floor|lv)\s*([1-4])\b', msg_lower)
+                blk_m = re.search(r'\bblock\s+([a-e])\s*2?\b', msg_lower)
+                f_num = int(flr_m.group(1)) if flr_m else 1
+                b_let = blk_m.group(1).upper() if blk_m else "A"
+                stair_loc = self.repository.get(f"STAIRS_BLOCK_{b_let}_L{f_num}")
+            if stair_loc:
+                session_mem["last_destination"] = stair_loc
+                session_mem["direction_destination"] = stair_loc
+                session_mem["last_building"] = stair_loc.get("building")
+            if self._is_navigation_command(msg_lower):
+                return None
+            session_mem["awaiting_direction_confirmation"] = True
+            s_bld = stair_loc.get("building", "Block A") if stair_loc else "Block A"
+            s_flr = stair_loc.get("floor", 1) if stair_loc else 1
+            return (
+                "🪜 Stairwell Locations at FAIX\n\n"
+                "Stair positions are identical across Levels 1 to 4:\n"
+                "• Block A: Central stairs beside the Main Lobby lift\n"
+                "• Block B / B2 (Inner Wings): Stairs at both upper wing ends, beside the Block B mid toilet, and at the Block B south end\n"
+                "• Block C (Right Outer): Upper wing ends, beside the Block C mid toilet, and lower Block C stairwell\n"
+                "• Block D & E (Left Wing): Upper wing ends, Block D mid corridor, and Left Wing south end beside the Block E/B2 toilet\n\n"
+                f"Selected: {s_bld}, Level {s_flr} Stairs. Stairs, Lift, and Bridges act as movement pathways when navigating between levels and blocks (tap 🪜 Stairs beside ▶ Distance on the map), while Toilets and Surau are highlighted as 3D blocks. Would you like walking directions there, or tap Open 3D Interactive Map?"
+            )
+
+        # -------------------------------------------------------------
+        # 7. Bridges & Skybridges (Levels 2-4 identical + All-Level ends)
+        # -------------------------------------------------------------
+        if re.search(r'\b(bridge|bridges|skybridge|skybridges|jambatan|jejantas|connecting walkway|cross block)\b', msg_lower):
+            session_mem["last_topic"] = "bridge"
+            br_loc = self._find_location_in_text(message)
+            if not br_loc or br_loc.get("category") != "bridge":
+                br_loc = self.repository.get("BRIDGE_CYBER_CLEAR_L2")
+            if br_loc:
+                session_mem["last_destination"] = br_loc
+                session_mem["direction_destination"] = br_loc
+                session_mem["last_building"] = br_loc.get("building")
+            if self._is_navigation_command(msg_lower):
+                return None
+            session_mem["awaiting_direction_confirmation"] = True
+            return (
+                "🌉 Inter-Block Bridges & Skybridges at FAIX\n\n"
+                "Bridges serve as active corridor pathways (highlighted along routes and animated during ▶ Distance) with identical positions across levels — Right Wing has 2 bridges (Upper & End-of-Block), and Left Wing has 2 bridges:\n"
+                "• Left Wing Upper Skybridge (Levels 2–4): Directly in front of Cybersecurity Competence Center & FTMK CLeaR Room (Level 2), Multimedia Lab 4 & Wireless Lab (Level 3), and matching wing on Level 4\n"
+                "• Right Wing Upper Bridge (Levels 2–4): Directly in front of AI Lab 3 & Database Lab 3 (Level 2), SKK Lab & Systems/Hardware Lab (Level 3), and AdViT Lab & Programming Lab 3 (Level 4)\n"
+                "• End-of-Block Bridges (All Levels 1–4): Connect both wings at the Left Wing Toilet / Multimedia end and the Right Wing south end across Levels 1–4\n\n"
+                "Would you like walking directions across one of these bridges, or tap Open 3D Interactive Map to follow the route?"
+            )
 
         return None
 
@@ -1057,7 +1161,7 @@ class AssistantService:
                     f"next to **Dewan Canselor** on the central UTeM campus.\n\n"
                     f"Inside FTMK, classes are held in **Bilik Kuliah (BK 1–7, BK 13–16)**, "
                     f"**Dewan Seminar (Seminar Hall)** in Block A, and **Teater Mini** in Block D.\n\n"
-                    f"Which room or facility inside FTMK are you looking for?"
+                    "Which room or facility inside FAIX are you looking for?"
                 ),
                 "intent": "LOCATION_QUERY",
                 "destination_id": None,
@@ -1072,9 +1176,9 @@ class AssistantService:
         if is_amenity_query and re.search(r'\b(atm|bank|cash machine|mesin atm)\b', msg_lower):
             return {
                 "reply": (
-                    "🏧 **ATMs are not located inside the FTMK building.**\n\n"
-                    "The nearest ATMs (CIMB and Bank Islam) are located at the **Student Affairs Building (HEPA) / Central Campus**.\n\n"
-                    "Is there a faculty facility or classroom you need help finding inside FTMK?"
+                    "🏧 ATMs are not located inside the FAIX building.\n\n"
+                    "The nearest ATMs (CIMB and Bank Islam) are located at the Student Affairs Building (HEPA) / Central Campus.\n\n"
+                    "Is there a faculty facility or classroom you need help finding inside FAIX?"
                 ),
                 "intent": "FACILITY_INFO",
                 "destination_id": None,
@@ -1083,9 +1187,9 @@ class AssistantService:
         if is_amenity_query and re.search(r'\b(gym|gymnasium|swimming pool|kolam renang|stadium)\b', msg_lower):
             return {
                 "reply": (
-                    "🏃 **Sports and gym facilities are not located in FTMK.**\n\n"
-                    "The university Gymnasium, Sports Complex, and swimming pool are located at the **Central UTeM Campus**.\n\n"
-                    "Let me know if you need any directions within FTMK!"
+                    "🏃 Sports and gym facilities are not located in FAIX.\n\n"
+                    "The university Gymnasium, Sports Complex, and swimming pool are located at the Central UTeM Campus.\n\n"
+                    "Let me know if you need any directions within FAIX!"
                 ),
                 "intent": "FACILITY_INFO",
                 "destination_id": None,
@@ -1094,26 +1198,14 @@ class AssistantService:
         if is_amenity_query and re.search(r'\b(lift|elevator|escalator|eskalator)\b', msg_lower):
             return {
                 "reply": (
-                    "ℹ️ **FTMK does not have elevators (lifts) or escalators for general access.**\n\n"
-                    "Movement between levels is via the central stairs located in each block (Blocks A, B, C, D, and E) "
-                    "as well as connecting walkways and bridges on Levels 1, 2, 3, and 4."
+                    "ℹ️ FAIX does not have general-access elevators or escalators for students.\n\n"
+                    "Movement between levels uses the central Block A stairs and wing stairwells across Blocks B, C, D, and E (in the same positions on Levels 1–4), connected by bridges on Levels 2–4 and end-of-block walkways on all levels."
                 ),
                 "intent": "FACILITY_INFO",
                 "destination_id": None,
             }
 
-        if re.search(r'\b(surau|prayer room|musolla|solat)\b', msg_lower):
-            return {
-                "reply": (
-                    "🕌 **Surau / Prayer Rooms at FTMK:**\n\n"
-                    "Dedicated prayer rooms for Muslim students and staff are located at:\n"
-                    "• **Block A, Level 1 Surau** (near Main Entrance)\n"
-                    "• **Block D, Level 1 Surau**\n\n"
-                    "Both provide ablution areas for male and female prayer. Would you like directions to the Block A Surau?"
-                ),
-                "intent": "FACILITY_INFO",
-                "destination_id": "MAIN_ENTRANCE",
-            }
+        return None
 
     def _handle_sequential_destinations(
         self, message: str, session_mem: Dict[str, Any], current_loc: str
@@ -1235,64 +1327,70 @@ class AssistantService:
     def _handle_faculty_overview(self, message: str) -> Optional[str]:
         """
         Handles general faculty / campus overview queries:
-        e.g. 'what have in ftmk', 'in ftmk what facilitity haver', 'can you give information about ftmk',
-        'what is in ftmk', 'apa ada kat ftmk', 'what does ftmk have', etc.
+        e.g. 'what have in faix', 'tell me about faix', 'apa ada kat ftmk', etc.
         """
         preprocessed = CampusNLP.preprocess_text(message) if CampusNLP else message.lower().strip()
         msg_clean = re.sub(r'[^\w\s]', '', preprocessed).strip()
 
         overview_patterns = [
-            r'\bwhat\s+(?:do\s+you\s+)?have\s+in\s+(?:the\s+)?(?:ftmk|faculty|fakulti|campus)\b',
-            r'\bin\s+(?:the\s+)?(?:ftmk|faculty|fakulti)\s+what\s+(?:facility|facilities)\s+have\b',
-            r'\bin\s+(?:the\s+)?(?:ftmk|faculty|fakulti)\s+what\s+have\b',
-            r'\bwhat\s+(?:facility|facilities)\s+(?:do\s+you\s+have|are\s+there|have)\s+in\s+(?:the\s+)?(?:ftmk|faculty|fakulti)\b',
-            r'\bwhat\s+is\s+in\s+(?:the\s+)?(?:ftmk|faculty|fakulti)\b',
-            r'\bwhat\s+are\s+in\s+(?:the\s+)?(?:ftmk|faculty|fakulti)\b',
-            r'\bwhat\s+does\s+(?:ftmk|the\s+faculty)\s+have\b',
-            r'\bwhats\s+in\s+(?:ftmk|the\s+faculty)\b',
-            r'\binformation\s+about\s+(?:ftmk|the\s+faculty)\b',
-            r'\binfo\s+about\s+(?:ftmk|the\s+faculty)\b',
-            r'\btell\s+me\s+about\s+(?:ftmk|the\s+faculty)\b',
-            r'\babout\s+ftmk\b',
+            r'\bwhat\s+(?:do\s+you\s+)?have\s+in\s+(?:the\s+)?(?:faix|ftmk|faculty|fakulti|campus)\b',
+            r'\bin\s+(?:the\s+)?(?:faix|ftmk|faculty|fakulti)\s+what\s+(?:facility|facilities)\s+have\b',
+            r'\bin\s+(?:the\s+)?(?:faix|ftmk|faculty|fakulti)\s+what\s+have\b',
+            r'\bwhat\s+(?:facility|facilities)\s+(?:do\s+you\s+have|are\s+there|have)\s+in\s+(?:the\s+)?(?:faix|ftmk|faculty|fakulti)\b',
+            r'\bwhat\s+is\s+in\s+(?:the\s+)?(?:faix|ftmk|faculty|fakulti)\b',
+            r'\bwhat\s+are\s+in\s+(?:the\s+)?(?:faix|ftmk|faculty|fakulti)\b',
+            r'\bwhat\s+does\s+(?:faix|ftmk|the\s+faculty)\s+have\b',
+            r'\bwhats\s+in\s+(?:faix|ftmk|the\s+faculty)\b',
+            r'\binformation\s+about\s+(?:faix|ftmk|the\s+faculty)\b',
+            r'\binfo\s+about\s+(?:faix|ftmk|the\s+faculty)\b',
+            r'\btell\s+me\s+about\s+(?:faix|ftmk|the\s+faculty)\b',
+            r'\babout\s+(?:faix|ftmk)\b',
             r'\bfaculty\s+overview\b',
-            r'\bftmk\s+overview\b',
-            r'\bapa\s+ada\s+(?:kat|dekat|di|dalam)\s+(?:ftmk|fakulti)\b',
-            r'\bapa\s+kemudahan\s+(?:kat|dekat|di|dalam)\s+(?:ftmk|fakulti)\b',
-            r'\bsenarai\s+kemudahan\s+(?:ftmk|fakulti)\b',
-            r'\bfacilities\s+in\s+(?:the\s+)?(?:ftmk|faculty)\b',
+            r'\b(?:faix|ftmk)\s+overview\b',
+            r'\bapa\s+ada\s+(?:kat|dekat|di|dalam)\s+(?:faix|ftmk|fakulti)\b',
+            r'\bapa\s+kemudahan\s+(?:kat|dekat|di|dalam)\s+(?:faix|ftmk|fakulti)\b',
+            r'\bsenarai\s+kemudahan\s+(?:faix|ftmk|fakulti)\b',
+            r'\bfacilities\s+in\s+(?:the\s+)?(?:faix|ftmk|faculty)\b',
         ]
 
         is_match = any(re.search(p, msg_clean, re.I) for p in overview_patterns) or msg_clean in {
-            "what have in ftmk", "what have in faculty", "in ftmk what facility have",
+            "what have in faix", "what have in ftmk", "what have in faculty",
+            "in faix what facility have", "in ftmk what facility have",
+            "information about faix", "give information about faix", "info about faix",
+            "tell me about faix", "about faix",
             "information about ftmk", "give information about ftmk", "info about ftmk",
-            "tell me about ftmk", "about ftmk", "apa ada kat ftmk", "apa ada di ftmk",
-            "apa ada dalam ftmk", "apa kemudahan di ftmk", "facilities in ftmk"
+            "tell me about ftmk", "about ftmk",
+            "apa ada kat faix", "apa ada di faix", "apa ada dalam faix",
+            "apa ada kat ftmk", "apa ada di ftmk", "apa ada dalam ftmk",
+            "apa kemudahan di faix", "apa kemudahan di ftmk",
+            "facilities in faix", "facilities in ftmk",
         }
 
         if is_match:
             return (
-                "🏛️ **Overview of FTMK (Faculty of Information & Communication Technology):**\n\n"
-                "FTMK is organized across **5 interconnected blocks (Blocks A to E)** spanning **Levels 1 to 4**:\n\n"
-                "• **🏢 Block A (Administration & Main Entrance):**\n"
-                "  - **Level 1:** Main Entrance / Lobby, C-ACT, Local Food Vendors (Nasi Lemak, Kuih & Drinks), Surau\n"
-                "  - **Level 2 & 3:** Discussion Rooms, Academic & Administrative Offices, Skybridge to Block B\n"
-                "  - **Level 4:** Seminar Hall & Main Meeting Room\n\n"
-                "• **💻 Block B (AI, Programming & Workshops):**\n"
-                "  - **Level 1:** Programming Labs 1 & 2, Bilik Kuliah 6 & 7, Bilik VIVA\n"
-                "  - **Level 2:** AI Labs 1, 2, 3 & 4 (FAIX), Skybridge to Block A\n"
-                "  - **Level 3 & 4:** Robotics Lab, BITI Workshop, Bilik Kuliah 15 & 16\n\n"
-                "• **🖥️ Block C (Software, Databases & Networks):**\n"
-                "  - **Level 1:** Software Engineering Labs 1–3, Bilik Kuliah 1–5\n"
-                "  - **Level 2:** Database Labs 1–3, Network Lab 2\n"
-                "  - **Level 3:** Systems and Hardware Lab, Network Lab 1\n"
-                "  - **Level 4:** Programming Labs 3 & 4\n\n"
-                "• **🎮 Block D (Multimedia, Metaverse & Creative Tech):**\n"
-                "  - **Level 1:** Students' Common Room, Metaverse Studio, Bilik Kuliah 14, Surau\n"
-                "  - **Level 2 & 3:** Multimedia Labs 1–4, VR Lab, Mini Theatre, Audio Recording Studios\n\n"
-                "• **🛡️ Block E (Cybersecurity, CCNA & E-Sports):**\n"
-                "  - **Level 1:** Game Arena, Bilik Kuliah 13\n"
-                "  - **Level 2 & 3:** Cybersecurity Competence Center, CCNA & Fiber Optic Labs, Wireless & Cloud Computing Labs\n\n"
-                "Would you like walking directions or more details about any of these rooms or facilities?"
+                "🏛️ Overview of FAIX (Faculty of Artificial Intelligence & Cybersecurity)\n\n"
+                "FAIX is organized across 5 interconnected blocks (Blocks A to E) spanning Levels 1 to 4:\n\n"
+                "• Block A (Administration & Main Entrance)\n"
+                "  - Level 1: Main Entrance / Lobby, C-ACT, Surau (beside C-ACT), Restrooms & Local Food Vendors (Nasi Lemak, Kuih & Drinks)\n"
+                "  - Level 2 & 3: Discussion Rooms, Academic & Administrative Offices, Restrooms\n"
+                "  - Level 4: Seminar Hall, Main Meeting Room & Restrooms\n\n"
+                "• Block B (AI, Programming & Workshops)\n"
+                "  - Level 1: Programming Labs 1 & 2, Bilik Kuliah 6 & 7, Bilik VIVA\n"
+                "  - Level 2: AI Labs 1, 2, 3 & 4, Bridge to Database Lab 3 (Block C)\n"
+                "  - Level 3 & 4: Robotics Lab, BITI Workshop, Bilik Kuliah 15 & 16, Bridges to Block C\n\n"
+                "• Block C (Software, Databases & Networks)\n"
+                "  - Level 1: Software Engineering Labs 1–3, Bilik Kuliah 1–5\n"
+                "  - Level 2: Database Labs 1–3, Network Lab 2, Bridge to AI Lab 3 (Block B)\n"
+                "  - Level 3: Systems and Hardware Lab, Network Lab 1, Bridges to Block B\n"
+                "  - Level 4: Programming Labs 3 & 4, BITD Workshop\n\n"
+                "• Block D (Multimedia, Metaverse & Creative Tech)\n"
+                "  - Level 1: Students' Common Room, Metaverse Studio, Bilik Kuliah 14\n"
+                "  - Level 2 & 3: CLeaR Room, Multimedia Labs 1–4, VR Lab, Mini Theatre, Audio Recording Studios, Skybridge to Block E\n\n"
+                "• Block E (Cybersecurity, CCNA & E-Sports)\n"
+                "  - Level 1: Game Arena, Bilik Kuliah 13, MTDS Lab\n"
+                "  - Level 2 & 3: Cybersecurity Competence Center, CCNA & Fiber Optic Labs, Wireless & Cloud Computing Labs\n\n"
+                "• Shared Facilities (Same Positions Across Levels 1–4): Toilets in Block A Lobby, Left Wing South End (by Multimedia/Block E end), Block B Mid & End, and Block C Mid; Stairwells in every wing; plus End-of-Block Bridges on Levels 1–4.\n\n"
+                "Would you like walking directions or details about any of these rooms or facilities?"
             )
 
         return None
@@ -1307,6 +1405,11 @@ class AssistantService:
         """
         preprocessed = CampusNLP.preprocess_text(message) if CampusNLP else message.strip()
         msg_clean = preprocessed.rstrip("?.!,")
+
+        # Never treat navigation commands ("guide me to stairs near AI Lab 1") or "where is X near Y"
+        # as a yes/no proximity comparison between two rooms.
+        if self._is_navigation_command(message) or re.match(r'^\s*(?:where|kat\s+man[ae]|di\s+mana)\b', msg_clean, re.I):
+            return None
 
         # Patterns matching pairwise comparison:
         # 1. "(is) <A> near/close to/beside (with/to) <B>"
@@ -1525,6 +1628,11 @@ class AssistantService:
 
         if not any(kw in msg_lower or kw in raw_lower for kw in surround_kws):
             return None
+        if self._is_navigation_command(message) or re.search(
+            r'\b(toilet|toilets|restroom|washroom|tandas|wc|surau|musolla|prayer|stair|stairs|staircase|tangga|bridge|skybridge|jambatan)\b',
+            msg_lower,
+        ):
+            return None
 
         # Clean filler surrounding words to isolate the location name
         cleaned_text = re.sub(
@@ -1561,12 +1669,18 @@ class AssistantService:
             if loc.get("floor") == flr and loc["id"] != loc_id
         ]
 
-        # Check for connecting bridges on this floor
+        # Check for connecting bridges & shared facilities on this floor
         bridge_info = ""
-        if bld == "Block A" and flr == 2:
-            bridge_info = "• **Bridge to Block B:** Direct elevated walkway connecting to Block B (Level 2)\n"
-        elif bld == "Block B" and flr == 2:
-            bridge_info = "• **Bridge to Block A:** Direct elevated walkway connecting to Block A (Level 2)\n"
+        if bld in ("Block D", "Block E"):
+            if flr in (2, 3, 4):
+                bridge_info = "• Connecting Skybridges: Upper Bridge (Cybersecurity / CLeaR / Multimedia Lab 4) & End Bridge to Left Wing Toilet\n"
+            else:
+                bridge_info = "• End-of-Block Walkway: Connects Block D and Block E beside the Left Wing Toilet & Stairs\n"
+        elif bld in ("Block B", "Block C"):
+            if flr in (2, 3, 4):
+                bridge_info = "• Connecting Bridges (2 Bridges): Upper Bridge (AI Lab 3 / Database Lab 3) & End-of-Block Bridge\n"
+            else:
+                bridge_info = "• Connecting Walkways: Mid Toilet & Stair corridor plus End-of-Block Bridge between Block B and Block C\n"
 
         disp_loc_name = CampusNLP.get_preferred_name(loc_name, prefer_english=True) if CampusNLP else loc_name
         if same_floor_locs or bridge_info:
@@ -1827,9 +1941,9 @@ class AssistantService:
         if re.search(r'\b(?:who\s+are\s+you|who\s+r\s+u|can\s+i\s+know\s+who\s+are\s+you|tell\s+me\s+who\s+you\s+are|what\s+are\s+you|siapa\s+awak|kenal\s+awak)\b', msg_lower):
             return {
                 "reply": (
-                    "Hello! 👋 I am your AI Campus Guidance Assistant for **FTMK (Faculty of Information and Communication Technology)** "
-                    "at **Universiti Teknikal Malaysia Melaka (UTeM)**.\n\n"
-                    "I can help you find rooms, computer and research labs (e.g. AI Lab 1–4, Programming Labs), "
+                    "Hello! 👋 I am your AI Campus Guidance Assistant for FAIX (Faculty of Artificial Intelligence and Cybersecurity) "
+                    "at Universiti Teknikal Malaysia Melaka (UTeM).\n\n"
+                    "I can help you find rooms, computer and research labs (such as AI Lab 1–4 and Programming Labs), "
                     "Bilik Kuliah (BK 1–7, 13–16), administrative offices, or provide step-by-step walking directions across Blocks A to E.\n\n"
                     "How can I assist you today? 😊"
                 ),
@@ -1841,11 +1955,11 @@ class AssistantService:
         if re.search(r'\b(?:help\s+(?:me\s+)?find\s+(?:a\s+)?(?:room|lab|bilik|makmal)|can\s+you\s+(?:help\s+me\s+)?find\s+(?:a\s+)?(?:room|lab)|cari\s+bilik|cari\s+makmal)\b', msg_lower) and not self._find_location_in_text(message):
             return {
                 "reply": (
-                    "Hello! Yes, I would be happy to help you find any room, lab, or facility in FTMK! 😊\n\n"
-                    "Which room or lab are you looking for? For example, you can ask for:\n"
-                    "• **Labs:** *AI Lab 2*, *Programming Lab 3*, *Robotics Lab*, *Database Lab 1*\n"
-                    "• **Classrooms:** *Bilik Kuliah 1 (BK 1)*, *BK 6*, *Seminar Hall*\n"
-                    "• **Facilities:** *C-ACT*, *Students' Common Room*, *Surau*, or *Food at the Lobby*"
+                    "Hello! I'd be happy to help you find any room, lab, or facility at FAIX! 😊\n\n"
+                    "Which place are you looking for? For example:\n"
+                    "• Labs: AI Lab 1, Programming Lab 2, Robotics Lab, Database Lab 1\n"
+                    "• Classrooms: Bilik Kuliah 1 (BK 1), BK 6, Seminar Hall\n"
+                    "• Facilities: C-ACT, Students' Common Room, Surau, or Lobby Food"
                 ),
                 "intent": "GENERAL_HELP",
                 "destination_id": None,
@@ -1856,7 +1970,7 @@ class AssistantService:
             from datetime import datetime
             now_str = datetime.now().strftime("%A, %d %B %Y")
             return {
-                "reply": f"📅 Today is **{now_str}**.",
+                "reply": f"📅 Today is {now_str}.",
                 "intent": "GENERAL_HELP",
                 "destination_id": None,
             }
@@ -1865,7 +1979,7 @@ class AssistantService:
             from datetime import datetime
             now_str = datetime.now().strftime("%I:%M %p")
             return {
-                "reply": f"🕒 The current time is **{now_str}**.",
+                "reply": f"🕒 The current time is {now_str}.",
                 "intent": "GENERAL_HELP",
                 "destination_id": None,
             }
@@ -1873,7 +1987,7 @@ class AssistantService:
         # Out-of-system general queries (jokes, mathematics, coding, science, general knowledge, writing)
         # MUST ALWAYS flow through to Ollama so the assistant communicates with full Gen AI intelligence!
         has_campus_kw = bool(re.search(
-            r'\b(ftmk|utem|block\s+[a-e]|bilik|makmal|bk\s*\d|c-act|cact|surau|toilet|tandas|wifi|parking|dean|dekan)\b',
+            r'\b(faix|ftmk|utem|block\s+[a-e]|bilik|makmal|bk\s*\d|c-act|cact|surau|toilet|tandas|wifi|parking|dean|dekan)\b',
             msg_lower
         ))
         is_general_ai_query = (not has_campus_kw) and (
@@ -1899,7 +2013,7 @@ class AssistantService:
 
         if (is_pure_greeting or is_greeting_opener) and not has_substantive:
             return {
-                "reply": "Hello! Welcome to FTMK, Universiti Teknikal Malaysia Melaka (UTeM). I am your AI campus concierge. How can I assist you with rooms, labs, or directions today? 😊",
+                "reply": "Hello! Welcome to FAIX (Faculty of Artificial Intelligence and Cybersecurity), Universiti Teknikal Malaysia Melaka (UTeM). I am your AI campus assistant — ask me about labs, rooms, food, or step-by-step directions! 😊",
                 "intent": "GREETING",
                 "destination_id": None,
             }
@@ -1908,7 +2022,7 @@ class AssistantService:
         thanks = {"thanks", "thank you", "terima kasih", "tq", "thx", "syukran", "much appreciated"}
         if (msg_clean in thanks or len(msg_clean.split()) <= 3 and any(t in msg_clean for t in thanks)) and not has_substantive:
             return {
-                "reply": "You're very welcome! 😊 Feel free to ask whenever you need help finding rooms or navigating around FTMK. Have a great day!",
+                "reply": "You're very welcome! 😊 Feel free to ask whenever you need help finding rooms or navigating around FAIX. Have a great day!",
                 "intent": "GENERAL_HELP",
                 "destination_id": None,
             }
@@ -2003,19 +2117,8 @@ class AssistantService:
                 "destination_id": "B_A_L1_C_ACT",
             }
 
-        # 10. Connecting Walkways & Bridges
-        if any(p in msg_lower for p in ["bridge", "skybridge", "jambatan", "connecting walkway", "cross block", "lintas blok", "seberang blok"]):
-            return {
-                "reply": (
-                    "🌉 **Connecting Bridges & Walkways between Blocks:**\n\n"
-                    "• **Level 2 Skybridge:** Elevated covered walkway directly linking **Block A (Level 2)** and **Block B (Level 2)** — convenient shortcut from admin to AI labs without going downstairs!\n"
-                    "• **Level 1 Covered Walkway:** Central walkway connecting the Main Entrance (Block A) to Block B, Block C, Block D, and Block E.\n"
-                    "• **Inter-block Corridors:** Direct walkways connect Block B to Block C, and Block E to Block D across Levels 1, 2, 3, and 4.\n\n"
-                    "Which block or room are you heading to?"
-                ),
-                "intent": "FACILITY_INFO",
-                "destination_id": None,
-            }
+        # Note: Bridges & inter-block walkways are handled dynamically in _handle_special_facilities
+        # and RoutingService so destination_id and 3D map links resolve accurately.
 
         # 11. Lost / Confused Student Guidance
         if any(p in msg_lower for p in ["i am lost", "im lost", "i'm lost", "sesat", "dont know where i am", "don't know where i am", "help me find my way", "where am i"]):
@@ -2037,9 +2140,9 @@ class AssistantService:
         if any(p in msg_lower for p in ["vending machine", "mesin layan diri", "air tin", "coffee machine", "beli air", "buy drink", "mineral water"]):
             return {
                 "reply": (
-                    "🥤 **Drinks & Vending Machines at FTMK:**\n\n"
-                    "• **Drink Vending Machines:** Located at the **Students' Common Room (Block D, Level 1)** and outside the **Block A Main Lobby**.\n"
-                    "• **Cold Drinks & Coffee:** Freshly prepared by local food vendors at the **Main Entrance (Block A, Level 1)** during morning and lunch hours.\n\n"
+                    "🥤 Drinks & Vending Machines at FAIX\n\n"
+                    "• Drink Vending Machines: Located at the Students' Common Room (Block D, Level 1) and outside the Block A Main Lobby.\n"
+                    "• Cold Drinks & Coffee: Freshly prepared by local food vendors at the Main Entrance (Block A, Level 1) during morning and lunch hours.\n\n"
                     "Would you like walking directions to the Students' Common Room or the Main Entrance?"
                 ),
                 "intent": "FACILITY_INFO",
@@ -2048,7 +2151,36 @@ class AssistantService:
 
         return None
 
+    @staticmethod
+    def _clean_display_reply(text: str) -> str:
+        """Normalize user-facing replies: remove raw Markdown markers and map legacy FTMK label to FAIX."""
+        if not text:
+            return text
+        cleaned = re.sub(r'^\s{0,3}#{1,4}\s+', '', text, flags=re.MULTILINE)
+        cleaned = re.sub(r'\*\*(.+?)\*\*', r'\1', cleaned)
+        cleaned = re.sub(r'(?<!\S)\*([^*\n]+?)\*(?!\S)', r'\1', cleaned)
+        cleaned = cleaned.replace("**", "")
+        cleaned = re.sub(
+            r'\bFTMK\s*\(\s*Faculty of Information[^)]*\)',
+            'FAIX (Faculty of Artificial Intelligence and Cybersecurity)',
+            cleaned,
+        )
+        cleaned = re.sub(r'(?<!CLeaR\s)(?<!Clear\s)\bFTMK\b(?!\s+(?:CLeaR|Clear))', 'FAIX', cleaned)
+        return cleaned
+
     async def handle_query(
+        self, session_id: str, message: str, current_location_id: str = ""
+    ) -> Dict[str, Any]:
+        result = await self._handle_query_impl(
+            session_id=session_id,
+            message=message,
+            current_location_id=current_location_id,
+        )
+        if isinstance(result, dict) and result.get("reply"):
+            result["reply"] = self._clean_display_reply(result["reply"])
+        return result
+
+    async def _handle_query_impl(
         self, session_id: str, message: str, current_location_id: str = ""
     ) -> Dict[str, Any]:
         """
@@ -2218,9 +2350,9 @@ class AssistantService:
                 orig_bld = orig_match.get("building", "FTMK")
                 orig_flr = orig_match.get("floor", 1)
                 reply_text = (
-                    f"📍 I recognized your starting location as **{orig_name}** ({orig_bld}, Level {orig_flr}), "
-                    f"but **'{dest_cand}'** was not found in the FTMK Faculty.\n\n"
-                    f"FTMK consists of 5 main blocks (A, B, C, D, E) across Levels 1 to 4. "
+                    f"📍 I recognized your starting location as {orig_name} ({orig_bld}, Level {orig_flr}), "
+                    f"but '{dest_cand}' was not found in FAIX.\n\n"
+                    f"FAIX consists of 5 main blocks (A, B, C, D, E) across Levels 1 to 4. "
                     f"Please verify the destination room name or tell me what facility you are looking for!"
                 )
                 self._record_nlp_turn(session_id, message, reply_text)
@@ -2396,7 +2528,7 @@ class AssistantService:
         if is_nav and not direct_loc_check and not custom_origin_loc and not session_mem.get("last_destination") and not session_mem.get("direction_destination"):
             reply_text = (
                 "I'd be glad to guide you! Where would you like to go? "
-                "You can ask for any room, lab, or area in FTMK (such as C-ACT, AI Lab 1, or the food vendors at the lobby)."
+                "You can ask for any room, lab, or area in FAIX (such as C-ACT, AI Lab 1, or the food vendors at the lobby)."
             )
             self._record_nlp_turn(session_id, message, reply_text)
             return {
@@ -2529,7 +2661,7 @@ class AssistantService:
             self._record_nlp_turn(session_id, message, special_reply, entities)
             return {
                 "reply": special_reply,
-                "intent": "FACILITY_INFO" if "Food" in special_reply or "Library" in special_reply else "OPENING_HOURS",
+                "intent": "OPENING_HOURS" if (session_mem.get("last_topic") == "hours" or "Opening Hours" in special_reply or "Operating Hours" in special_reply) else "FACILITY_INFO",
                 "destination_id": session_mem.get("last_destination", {}).get("id") if session_mem.get("last_destination") else None,
                 "confidence": 1.0,
                 "entities": entities,
@@ -2672,8 +2804,8 @@ class AssistantService:
         if not loc_match and has_pronoun and has_campus_reference_intent and not used_general_chat and session_mem.get("last_destination"):
             loc_match = session_mem["last_destination"]
 
-        # Dynamic nearest toilet resolution: if toilet requested, pick closest to current_loc
-        if (loc_match and loc_match.get("category") == "toilet") or re.search(r'\b(toilet|toilets|restroom|restrooms|tandas|washroom|washrooms|wc)\b', msg_lower):
+        # Dynamic nearest toilet resolution: only pick closest when user did NOT specify a block/level toilet
+        if (not loc_match or loc_match.get("category") != "toilet") and re.search(r'\b(toilet|toilets|restroom|restrooms|tandas|washroom|washrooms|wc)\b', msg_lower):
             nearest_t, _, _ = self._find_nearest_facility(current_loc, "toilet")
             if nearest_t:
                 loc_match = nearest_t
@@ -2827,7 +2959,7 @@ class AssistantService:
                 "location": loc_match,
             }
 
-        # Step 9.5: Safeguard for location queries that did not match any place in FTMK
+        # Step 9.5: Safeguard for location queries that did not match any place in FAIX
         elif intent == "LOCATION_QUERY" and not reply and any(kw in msg_lower for kw in ["where is", "where are", "where the", "kat mana", "kat mane", "di mana"]):
             query_target = raw_dest or re.sub(
                 r'\b(where is|where are|where the|where|kat mana|kat mane|mana|di mana|how to get to|how do i get to|find|cari|the|show me|tell me|room|lab)\b',
@@ -2836,8 +2968,8 @@ class AssistantService:
             ).strip()
             if query_target and len(query_target) >= 2:
                 reply = (
-                    f"📍 **'{query_target}' was not found in the FTMK Faculty.**\n\n"
-                    f"FTMK consists of 5 main connected blocks (Blocks A, B, C, D, and E) across Levels 1 to 4. "
+                    f"📍 '{query_target}' was not found in FAIX.\n\n"
+                    f"FAIX consists of 5 main connected blocks (Blocks A, B, C, D, and E) across Levels 1 to 4. "
                     f"Please double-check the room name or let me know what faculty facility you are searching for!"
                 )
 
@@ -2851,19 +2983,26 @@ class AssistantService:
                 ans = {"+": n1 + n2, "-": n1 - n2, "*": n1 * n2, "/": (n1 / n2 if n2 != 0 else "undefined (division by zero)")}.get(op)
                 if isinstance(ans, float) and ans.is_integer():
                     ans = int(ans)
-                reply = f"The answer to {math_match.group(1)} {op} {math_match.group(3)} is **{ans}**."
+                reply = f"The answer to {math_match.group(1)} {op} {math_match.group(3)} is {ans}."
                 intent = "GENERAL_HELP"
             elif any(w in msg_lower for w in ["joke", "lawak", "kelakar"]):
                 reply = "Why do programmers prefer dark mode? Because light attracts bugs! 😄"
                 intent = "GENERAL_HELP"
             else:
                 reply = (
-                    "Hello! I am your FTMK AI Guidance Assistant. "
+                    "Hello! I am your FAIX AI Guidance Assistant. "
                     "You can ask me for directions to any lab or room, ask which block a facility is in, "
-                    "ask me random questions, math problems, jokes, or find food at the lobby!"
+                    "ask general questions, math problems, or find food at the lobby!"
                 )
 
         session_mem["last_intent"] = intent
+
+        # Strip noisy raw Markdown asterisks/hashes so mobile UI and API outputs stay clean
+        if reply:
+            reply = re.sub(r'^\s{0,3}#{1,4}\s+', '', reply, flags=re.MULTILINE)
+            reply = re.sub(r'\*\*(.+?)\*\*', r'\1', reply)
+            reply = re.sub(r'(?<!\S)\*([^*\n]+?)\*(?!\S)', r'\1', reply)
+            reply = reply.replace("**", "")
 
         final_entities = {
             "destination": destination_name if loc_match else raw_dest,

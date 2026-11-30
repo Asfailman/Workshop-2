@@ -21,8 +21,8 @@
     "label": "C-ACT Study Hub"
   },
   "TOILET_BLOCK_A_L1": {
-    "x": 600,
-    "y": 680,
+    "x": 580,
+    "y": 670,
     "icon": "🚻",
     "category": "toilet",
     "label": "Restroom Block A (L1)"
@@ -378,8 +378,8 @@
     "label": "Lecture Room 5"
   },
   "TOILET_BLOCK_C_L1": {
-    "x": 240,
-    "y": 90,
+    "x": 140,
+    "y": 360,
     "icon": "🚻",
     "category": "toilet",
     "label": "Restroom Block C (L1)"
@@ -434,8 +434,8 @@
     "label": "C-Act Room"
   },
   "TOILET_BLOCK_C_L2": {
-    "x": 240,
-    "y": 90,
+    "x": 140,
+    "y": 360,
     "icon": "🚻",
     "category": "toilet",
     "label": "Restroom Block C (L2)"
@@ -554,7 +554,7 @@
   },
   "TOILET_BLOCK_E_L1": {
     "x": 760,
-    "y": 360,
+    "y": 560,
     "icon": "🚻",
     "category": "toilet",
     "label": "Restroom Block E (L1)"
@@ -596,7 +596,7 @@
   },
   "TOILET_BLOCK_E_L2": {
     "x": 760,
-    "y": 360,
+    "y": 560,
     "icon": "🚻",
     "category": "toilet",
     "label": "Restroom Block E (L2)"
@@ -775,5 +775,334 @@
     "icon": "🚻",
     "category": "toilet",
     "label": "Restroom Block D (L3)"
+  },
+  "CORRIDOR_D_L4": {
+    "x": 760,
+    "y": 200,
+    "icon": "🚶",
+    "category": "corridor",
+    "label": "Corridor D (L4)"
+  },
+  "CORRIDOR_E_L4": {
+    "x": 760,
+    "y": 480,
+    "icon": "🚶",
+    "category": "corridor",
+    "label": "Corridor E (L4)"
+  },
+  "SURAU_BLOCK_A_L1": {
+    "x": 430,
+    "y": 650,
+    "icon": "🕌",
+    "category": "surau",
+    "label": "Surau (Block A L1)"
+  },
+  "TOILET_BLOCK_A_L3": {
+    "x": 580,
+    "y": 670,
+    "icon": "🚻",
+    "category": "toilet",
+    "label": "Restroom Block A (L3)"
+  },
+  "TOILET_BLOCK_A_L4": {
+    "x": 580,
+    "y": 670,
+    "icon": "🚻",
+    "category": "toilet",
+    "label": "Restroom Block A (L4)"
+  },
+  "TOILET_BLOCK_B_L3": {
+    "x": 240,
+    "y": 360,
+    "icon": "🚻",
+    "category": "toilet",
+    "label": "Restroom Block B (L3)"
+  },
+  "TOILET_BLOCK_B_L4": {
+    "x": 240,
+    "y": 360,
+    "icon": "🚻",
+    "category": "toilet",
+    "label": "Restroom Block B (L4)"
+  },
+  "TOILET_BLOCK_C_L3": {
+    "x": 140,
+    "y": 360,
+    "icon": "🚻",
+    "category": "toilet",
+    "label": "Restroom Block C (L3)"
+  },
+  "TOILET_BLOCK_C_L4": {
+    "x": 140,
+    "y": 360,
+    "icon": "🚻",
+    "category": "toilet",
+    "label": "Restroom Block C (L4)"
+  },
+  "TOILET_BLOCK_D_L2": {
+    "x": 760,
+    "y": 90,
+    "icon": "🚻",
+    "category": "toilet",
+    "label": "Restroom Block D (L2)"
+  },
+  "TOILET_BLOCK_D_L4": {
+    "x": 760,
+    "y": 90,
+    "icon": "🚻",
+    "category": "toilet",
+    "label": "Restroom Block D (L4)"
+  },
+  "TOILET_BLOCK_E_L3": {
+    "x": 760,
+    "y": 560,
+    "icon": "🚻",
+    "category": "toilet",
+    "label": "Restroom Block E (L3)"
+  },
+  "TOILET_BLOCK_E_L4": {
+    "x": 760,
+    "y": 560,
+    "icon": "🚻",
+    "category": "toilet",
+    "label": "Restroom Block E (L4)"
+  },
+  "STAIRS_BLOCK_A_L1": {
+    "x": 500,
+    "y": 620,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block A (L1)"
+  },
+  "STAIRS_BLOCK_A_L2": {
+    "x": 500,
+    "y": 620,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block A (L2)"
+  },
+  "STAIRS_BLOCK_A_L3": {
+    "x": 500,
+    "y": 620,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block A (L3)"
+  },
+  "STAIRS_BLOCK_A_L4": {
+    "x": 500,
+    "y": 620,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block A (L4)"
+  },
+  "STAIRS_BLOCK_B_L1": {
+    "x": 240,
+    "y": 410,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block B (L1)"
+  },
+  "STAIRS_BLOCK_B_L2": {
+    "x": 240,
+    "y": 410,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block B (L2)"
+  },
+  "STAIRS_BLOCK_B_L3": {
+    "x": 240,
+    "y": 410,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block B (L3)"
+  },
+  "STAIRS_BLOCK_B_L4": {
+    "x": 240,
+    "y": 410,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block B (L4)"
+  },
+  "STAIRS_BLOCK_C_L1": {
+    "x": 140,
+    "y": 410,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block C (L1)"
+  },
+  "STAIRS_BLOCK_C_L2": {
+    "x": 140,
+    "y": 410,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block C (L2)"
+  },
+  "STAIRS_BLOCK_C_L3": {
+    "x": 140,
+    "y": 410,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block C (L3)"
+  },
+  "STAIRS_BLOCK_C_L4": {
+    "x": 140,
+    "y": 410,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block C (L4)"
+  },
+  "STAIRS_BLOCK_D_L1": {
+    "x": 760,
+    "y": 150,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block D (L1)"
+  },
+  "STAIRS_BLOCK_D_L2": {
+    "x": 760,
+    "y": 150,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block D (L2)"
+  },
+  "STAIRS_BLOCK_D_L3": {
+    "x": 760,
+    "y": 150,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block D (L3)"
+  },
+  "STAIRS_BLOCK_D_L4": {
+    "x": 760,
+    "y": 150,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block D (L4)"
+  },
+  "STAIRS_BLOCK_E_L1": {
+    "x": 760,
+    "y": 420,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block E (L1)"
+  },
+  "STAIRS_BLOCK_E_L2": {
+    "x": 760,
+    "y": 420,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block E (L2)"
+  },
+  "STAIRS_BLOCK_E_L3": {
+    "x": 760,
+    "y": 420,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block E (L3)"
+  },
+  "STAIRS_BLOCK_E_L4": {
+    "x": 760,
+    "y": 420,
+    "icon": "🪜",
+    "category": "stairs",
+    "label": "Stairs Block E (L4)"
+  },
+  "BRIDGE_CYBER_CLEAR_L2": {
+    "x": 660,
+    "y": 480,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (L2)"
+  },
+  "BRIDGE_CYBER_CLEAR_L3": {
+    "x": 660,
+    "y": 480,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (L3)"
+  },
+  "BRIDGE_CYBER_CLEAR_L4": {
+    "x": 660,
+    "y": 480,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (L4)"
+  },
+  "BRIDGE_AI3_DB3_L2": {
+    "x": 210,
+    "y": 440,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (L2)"
+  },
+  "BRIDGE_AI3_DB3_L3": {
+    "x": 210,
+    "y": 440,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (L3)"
+  },
+  "BRIDGE_AI3_DB3_L4": {
+    "x": 210,
+    "y": 440,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (L4)"
+  },
+  "BRIDGE_LW_END_L1": {
+    "x": 760,
+    "y": 320,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L1)"
+  },
+  "BRIDGE_LW_END_L2": {
+    "x": 760,
+    "y": 320,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L2)"
+  },
+  "BRIDGE_LW_END_L3": {
+    "x": 760,
+    "y": 320,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L3)"
+  },
+  "BRIDGE_LW_END_L4": {
+    "x": 760,
+    "y": 320,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L4)"
+  },
+  "BRIDGE_RW_END_L1": {
+    "x": 190,
+    "y": 320,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Right Wing End Bridge (Block B - Block C End) (L1)"
+  },
+  "BRIDGE_RW_END_L2": {
+    "x": 190,
+    "y": 320,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Right Wing End Bridge (Block B - Block C End) (L2)"
+  },
+  "BRIDGE_RW_END_L3": {
+    "x": 190,
+    "y": 320,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Right Wing End Bridge (Block B - Block C End) (L3)"
+  },
+  "BRIDGE_RW_END_L4": {
+    "x": 190,
+    "y": 320,
+    "icon": "🌉",
+    "category": "bridge",
+    "label": "Right Wing End Bridge (Block B - Block C End) (L4)"
   }
 }

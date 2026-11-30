@@ -1,22 +1,25 @@
 package com.example.aiguidance_bot
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.media.MediaRecorder
 import android.os.Bundle
 import android.provider.MediaStore
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.PopupWindow
 import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,6 +28,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.aiguidance_bot.data.Sender
@@ -33,6 +37,11 @@ import com.example.aiguidance_bot.ui.ChatViewModel
 import com.example.aiguidance_bot.utils.CampusSpeechCorrector
 import com.example.aiguidance_bot.utils.StepPreviewHelper
 import com.example.aiguidance_bot.utils.WavRecorder
+import com.google.android.material.card.MaterialCardView
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
@@ -45,16 +54,31 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnVoiceInput: ImageView
     private var isTtsReady = false
 
-    // Real-time live speech recognition
+    // Live Voice Capture Card views & state
+    private lateinit var cardVoiceOverlay: MaterialCardView
+    private lateinit var viewRecPulse: View
+    private lateinit var tvVoiceStatus: TextView
+    private lateinit var tvVoiceTimer: TextView
+    private lateinit var tvLiveTranscript: TextView
+    private lateinit var tvVoiceHint: TextView
+    private var waveBars: List<View> = emptyList()
+
+    // Real-time live speech recognition fallback
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListeningSpeech: Boolean = false
 
-    // Fallback WAV recorder for server-side processing
+    // Push-to-Talk WAV recorder + streaming Whisper preview jobs
     private val wavRecorder = WavRecorder()
     private var voiceRecordingFile: File? = null
     private var isRecordingAudio = false
-    private val recordingHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var autoStopRunnable: Runnable? = null
+    private var isHandsFreeMode = false
+    private var isCancellingVoice = false
+    private var recordingStartedAtMs = 0L
+    private var voicePreviewJob: Job? = null
+    private var voiceTimerJob: Job? = null
+    private var wordRevealJob: Job? = null
+    private val displayedLiveWords = mutableListOf<String>()
+    private var lastPreviewByteCount = 0
 
     private val cameraLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
@@ -95,7 +119,7 @@ class MainActivity : AppCompatActivity() {
 
     private val micPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
-            toggleSpeechInput()
+            Toast.makeText(this, "Microphone ready — hold the mic icon to speak!", Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(this, "Microphone permission required for voice input", Toast.LENGTH_SHORT).show()
         }
@@ -253,11 +277,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun toggleSpeechInput() {
-        // Route tap-to-speak directly through Whisper Turbo (/chat/voice) -> /query 2-API pipeline
-        toggleAudioRecording()
-    }
-
     private fun updateMicUi(isListening: Boolean) {
         if (::btnVoiceInput.isInitialized) {
             if (isListening) {
@@ -290,88 +309,264 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun toggleAudioRecording() {
+    private fun dpToPx(dp: Int): Int =
+        (dp * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+
+    private fun updateVoiceWaveBars(rms: Int) {
+        if (waveBars.isEmpty()) return
+        val level = (rms.coerceIn(0, 3500) / 3500f)
+        val ratios = listOf(0.45f, 0.80f, 1.0f, 0.75f, 0.45f)
+        waveBars.forEachIndexed { idx, bar ->
+            val targetDp = (5 + (17f * level * ratios[idx])).toInt().coerceIn(5, 22)
+            val lp = bar.layoutParams
+            if (lp.height != dpToPx(targetDp)) {
+                lp.height = dpToPx(targetDp)
+                bar.layoutParams = lp
+            }
+        }
+    }
+
+    private fun animateLiveWords(latestRawText: String) {
+        val targetTokens = latestRawText.trim().split(Regex("""\s+""")).filter { it.isNotBlank() }
+        if (targetTokens.isEmpty()) return
+
+        wordRevealJob?.cancel()
+
+        // Find longest common prefix so already-shown base text updates smoothly without flicker
+        var commonPrefix = 0
+        while (
+            commonPrefix < displayedLiveWords.size &&
+            commonPrefix < targetTokens.size &&
+            displayedLiveWords[commonPrefix].equals(targetTokens[commonPrefix], ignoreCase = true)
+        ) {
+            commonPrefix++
+        }
+
+        // Preserve any modified prefix tokens immediately, then stream remaining tokens one by one
+        while (displayedLiveWords.size > commonPrefix) {
+            displayedLiveWords.removeAt(displayedLiveWords.lastIndex)
+        }
+        val safeBase = targetTokens.take(commonPrefix)
+        displayedLiveWords.clear()
+        displayedLiveWords.addAll(safeBase)
+        if (displayedLiveWords.isNotEmpty()) {
+            tvLiveTranscript.text = displayedLiveWords.joinToString(" ")
+        }
+
+        val remaining = targetTokens.drop(commonPrefix)
+        if (remaining.isEmpty()) return
+
+        wordRevealJob = lifecycleScope.launch {
+            for (word in remaining) {
+                if (!isActive || !isRecordingAudio) break
+                displayedLiveWords.add(word)
+                tvLiveTranscript.text = displayedLiveWords.joinToString(" ")
+                delay(55L)
+            }
+        }
+    }
+
+    private fun updateVoiceOverlayCancelState(cancelling: Boolean) {
+        if (!::cardVoiceOverlay.isInitialized) return
+        if (cancelling) {
+            cardVoiceOverlay.strokeColor = Color.parseColor("#EF4444")
+            tvVoiceStatus.text = "Release to cancel"
+            tvVoiceStatus.setTextColor(Color.parseColor("#FCA5A5"))
+            tvVoiceHint.text = "Release finger now to discard audio"
+            tvVoiceHint.setTextColor(Color.parseColor("#EF4444"))
+        } else {
+            cardVoiceOverlay.strokeColor = Color.parseColor("#38BDF8")
+            tvVoiceStatus.text = if (isHandsFreeMode) {
+                "🎙️ Hands-free recording..."
+            } else {
+                "🎙️ Listening... keep holding"
+            }
+            tvVoiceStatus.setTextColor(Color.parseColor("#E2E8F0"))
+            tvVoiceHint.text = if (isHandsFreeMode) {
+                "Tap mic or Send button when finished"
+            } else {
+                "Release mic to send to AI   •   ◀ Slide left to cancel"
+            }
+            tvVoiceHint.setTextColor(Color.parseColor("#94A3B8"))
+        }
+    }
+
+    private fun startVoiceCapture(handsFree: Boolean): Boolean {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            return false
+        }
+        if (wavRecorder.isCurrentlyRecording()) return true
+
+        try {
+            if (::textToSpeech.isInitialized && textToSpeech.isSpeaking) {
+                textToSpeech.stop()
+            }
+            voiceRecordingFile = File(cacheDir, "robot_voice_${System.currentTimeMillis()}.wav")
+            val started = wavRecorder.startRecording(
+                outputFile = voiceRecordingFile!!,
+                onAmplitude = { rms ->
+                    runOnUiThread {
+                        if (isRecordingAudio) {
+                            updateVoiceWaveBars(rms)
+                            if (::btnVoiceInput.isInitialized) {
+                                val boost = (rms.coerceIn(0, 4000) / 4000f) * 0.22f
+                                btnVoiceInput.scaleX = 1.22f + boost
+                                btnVoiceInput.scaleY = 1.22f + boost
+                            }
+                        }
+                    }
+                },
+                onSilenceDetected = null // Never auto-cut mid-sentence; wait for release or explicit stop
+            )
+            if (!started) {
+                Toast.makeText(this, "Could not access microphone", Toast.LENGTH_SHORT).show()
+                return false
+            }
+
+            isRecordingAudio = true
+            isHandsFreeMode = handsFree
+            isCancellingVoice = false
+            recordingStartedAtMs = System.currentTimeMillis()
+            displayedLiveWords.clear()
+            lastPreviewByteCount = 0
+
+            if (::btnVoiceInput.isInitialized) {
+                btnVoiceInput.setColorFilter(Color.parseColor("#EF4444"))
+                btnVoiceInput.animate().scaleX(1.25f).scaleY(1.25f).setDuration(140).start()
+            }
+            if (::etMessageInput.isInitialized) {
+                etMessageInput.hint = "🎙️ Listening..."
+            }
+            if (::cardVoiceOverlay.isInitialized) {
+                tvVoiceTimer.text = "00:00"
+                tvLiveTranscript.text = "Speak now — your words will appear here..."
+                viewRecPulse.visibility = View.VISIBLE
+                viewRecPulse.alpha = 1f
+                updateVoiceOverlayCancelState(false)
+                cardVoiceOverlay.visibility = View.VISIBLE
+            }
+
+            // Timer + recording pulse + 60s safety ceiling
+            voiceTimerJob?.cancel()
+            voiceTimerJob = lifecycleScope.launch {
+                var pulseBright = true
+                while (isActive && isRecordingAudio) {
+                    val elapsedSec = ((System.currentTimeMillis() - recordingStartedAtMs) / 1000L).toInt()
+                    val mins = elapsedSec / 60
+                    val secs = elapsedSec % 60
+                    tvVoiceTimer.text = String.format(Locale.US, "%02d:%02d", mins, secs)
+                    pulseBright = !pulseBright
+                    viewRecPulse.animate().alpha(if (pulseBright) 1.0f else 0.3f).setDuration(420).start()
+
+                    if (elapsedSec >= 60) {
+                        finishVoiceCapture(cancel = false, enforceMinHold = false)
+                        break
+                    }
+                    delay(500L)
+                }
+            }
+
+            // Single-flight live word-by-word Whisper streaming loop while user speaks
+            voicePreviewJob?.cancel()
+            voicePreviewJob = lifecycleScope.launch {
+                delay(650L)
+                while (isActive && isRecordingAudio) {
+                    if (!isCancellingVoice && wavRecorder.hasSpeechDetected()) {
+                        val currentBytes = wavRecorder.getCapturedPcmByteCount()
+                        if (currentBytes - lastPreviewByteCount >= 3200) {
+                            val snapshot = wavRecorder.getCurrentWavSnapshot()
+                            if (snapshot != null) {
+                                lastPreviewByteCount = currentBytes
+                                val liveTranscript = chatViewModel.previewVoiceAudio(snapshot)
+                                if (isActive && isRecordingAudio && liveTranscript.isNotBlank()) {
+                                    animateLiveWords(liveTranscript)
+                                }
+                            }
+                        }
+                    }
+                    delay(650L)
+                }
+            }
+            return true
+        } catch (e: Exception) {
+            isRecordingAudio = false
+            Toast.makeText(this, "Failed to start recorder: ${e.message}", Toast.LENGTH_SHORT).show()
+            return false
+        }
+    }
+
+    private fun finishVoiceCapture(cancel: Boolean, enforceMinHold: Boolean = true) {
+        if (!isRecordingAudio && !wavRecorder.isCurrentlyRecording()) return
+
+        voicePreviewJob?.cancel()
+        voiceTimerJob?.cancel()
+        wordRevealJob?.cancel()
+
+        val heldMs = System.currentTimeMillis() - recordingStartedAtMs
+        val hadSpeech = wavRecorder.hasSpeechDetected()
+        val file = wavRecorder.stopRecording() ?: voiceRecordingFile
+        isRecordingAudio = false
+        isHandsFreeMode = false
+        isCancellingVoice = false
+
+        if (::btnVoiceInput.isInitialized) {
+            btnVoiceInput.clearColorFilter()
+            btnVoiceInput.animate().scaleX(1.0f).scaleY(1.0f).setDuration(140).start()
+        }
+        updateVoiceWaveBars(0)
+
+        if (cancel) {
+            try { file?.delete() } catch (_: Exception) {}
+            if (::cardVoiceOverlay.isInitialized) cardVoiceOverlay.visibility = View.GONE
+            if (::etMessageInput.isInitialized) etMessageInput.hint = "Type or hold mic to speak..."
+            Toast.makeText(this, "Voice recording cancelled", Toast.LENGTH_SHORT).show()
             return
         }
 
-        if (!wavRecorder.isCurrentlyRecording()) {
-            try {
-                if (::textToSpeech.isInitialized && textToSpeech.isSpeaking) {
-                    textToSpeech.stop()
-                }
-                voiceRecordingFile = File(cacheDir, "robot_voice_${System.currentTimeMillis()}.wav")
-                val started = wavRecorder.startRecording(
-                    outputFile = voiceRecordingFile!!,
-                    onAmplitude = { rms ->
-                        runOnUiThread {
-                            if (::btnVoiceInput.isInitialized && isRecordingAudio) {
-                                val boost = (rms.coerceIn(0, 4000) / 4000f) * 0.25f
-                                btnVoiceInput.scaleX = 1.15f + boost
-                                btnVoiceInput.scaleY = 1.15f + boost
-                            }
-                        }
-                    },
-                    onSilenceDetected = {
-                        runOnUiThread {
-                            if (wavRecorder.isCurrentlyRecording()) {
-                                toggleAudioRecording()
-                            }
-                        }
-                    }
-                )
-                if (!started) {
-                    Toast.makeText(this, "Could not access microphone", Toast.LENGTH_SHORT).show()
-                    return
-                }
+        if (enforceMinHold && heldMs < 350L) {
+            try { file?.delete() } catch (_: Exception) {}
+            if (::cardVoiceOverlay.isInitialized) cardVoiceOverlay.visibility = View.GONE
+            if (::etMessageInput.isInitialized) etMessageInput.hint = "Type or hold mic to speak..."
+            Toast.makeText(this, "Hold the mic button while speaking, then release to send", Toast.LENGTH_SHORT).show()
+            return
+        }
 
-                isRecordingAudio = true
-                if (::btnVoiceInput.isInitialized) {
-                    btnVoiceInput.setColorFilter(Color.RED)
-                    btnVoiceInput.animate().scaleX(1.2f).scaleY(1.2f).setDuration(200).start()
-                }
-                if (::etMessageInput.isInitialized) {
-                    etMessageInput.hint = "🎙️ Listening... Speak now (auto-sends on pause)"
-                }
-                Toast.makeText(this, "🎙️ Listening... Speak your question!", Toast.LENGTH_SHORT).show()
+        if (!hadSpeech || file == null || !file.exists() || file.length() <= 1600L) {
+            try { file?.delete() } catch (_: Exception) {}
+            if (::cardVoiceOverlay.isInitialized) cardVoiceOverlay.visibility = View.GONE
+            if (::etMessageInput.isInitialized) etMessageInput.hint = "Type or hold mic to speak..."
+            Toast.makeText(this, "No voice detected. Hold mic and speak closer.", Toast.LENGTH_SHORT).show()
+            return
+        }
 
-                // Auto-stop after 20s max if user forgets to tap again
-                autoStopRunnable?.let { recordingHandler.removeCallbacks(it) }
-                autoStopRunnable = Runnable {
-                    if (wavRecorder.isCurrentlyRecording()) {
-                        toggleAudioRecording()
-                    }
-                }
-                recordingHandler.postDelayed(autoStopRunnable!!, 20000L)
-            } catch (e: Exception) {
-                isRecordingAudio = false
-                Toast.makeText(this, "Failed to start recorder: ${e.message}", Toast.LENGTH_SHORT).show()
+        if (::cardVoiceOverlay.isInitialized) {
+            viewRecPulse.visibility = View.GONE
+            cardVoiceOverlay.strokeColor = Color.parseColor("#38BDF8")
+            tvVoiceStatus.text = "⚡ Cleaning speech & asking AI..."
+            tvVoiceStatus.setTextColor(Color.parseColor("#38BDF8"))
+            tvVoiceHint.text = "Processing your complete question now"
+            tvVoiceHint.setTextColor(Color.parseColor("#94A3B8"))
+        }
+        if (::etMessageInput.isInitialized) {
+            etMessageInput.hint = "⚡ Processing your voice..."
+        }
+
+        chatViewModel.sendVoiceAudio(file) {
+            if (::cardVoiceOverlay.isInitialized) {
+                cardVoiceOverlay.visibility = View.GONE
             }
+            if (::etMessageInput.isInitialized && !isRecordingAudio) {
+                etMessageInput.hint = "Type or hold mic to speak..."
+            }
+        }
+    }
+
+    private fun toggleHandsFreeAudioRecording() {
+        if (wavRecorder.isCurrentlyRecording()) {
+            finishVoiceCapture(cancel = false, enforceMinHold = false)
         } else {
-            // Cancel auto-stop timer
-            autoStopRunnable?.let { recordingHandler.removeCallbacks(it) }
-            autoStopRunnable = null
-
-            val file = wavRecorder.stopRecording() ?: voiceRecordingFile
-            isRecordingAudio = false
-
-            if (::btnVoiceInput.isInitialized) {
-                btnVoiceInput.clearColorFilter()
-                btnVoiceInput.animate().scaleX(1.0f).scaleY(1.0f).setDuration(200).start()
-            }
-            if (::etMessageInput.isInitialized) {
-                etMessageInput.hint = "⚡ Transcribing & answering..."
-            }
-
-            if (file != null && file.exists() && file.length() > 44) {
-                chatViewModel.sendVoiceAudio(file)
-            } else {
-                Toast.makeText(this, "No voice detected. Please speak closer to the mic.", Toast.LENGTH_SHORT).show()
-                if (::etMessageInput.isInitialized) {
-                    etMessageInput.hint = "Type or speak a message..."
-                }
-            }
+            startVoiceCapture(handsFree = true)
         }
     }
 
@@ -422,8 +617,21 @@ class MainActivity : AppCompatActivity() {
         val btnAdd = findViewById<ImageView>(R.id.btnAdd)
         val progressBar = findViewById<ProgressBar>(R.id.progressBar)
 
-        // Integrated In-Layout Attachment Card & Action Items
+        // Integrated In-Layout Attachment Card & Live Voice Capture Card
         val cardAttachmentMenu = findViewById<View>(R.id.cardAttachmentMenu)
+        cardVoiceOverlay = findViewById(R.id.cardVoiceOverlay)
+        viewRecPulse = findViewById(R.id.viewRecPulse)
+        tvVoiceStatus = findViewById(R.id.tvVoiceStatus)
+        tvVoiceTimer = findViewById(R.id.tvVoiceTimer)
+        tvLiveTranscript = findViewById(R.id.tvLiveTranscript)
+        tvVoiceHint = findViewById(R.id.tvVoiceHint)
+        waveBars = listOf(
+            findViewById(R.id.waveBar1),
+            findViewById(R.id.waveBar2),
+            findViewById(R.id.waveBar3),
+            findViewById(R.id.waveBar4),
+            findViewById(R.id.waveBar5)
+        )
         val btnCamera = findViewById<View>(R.id.btnCamera)
         val btnUploadPhoto = findViewById<View>(R.id.btnUploadPhoto)
         val btnUploadFile = findViewById<View>(R.id.btnUploadFile)
@@ -488,7 +696,7 @@ class MainActivity : AppCompatActivity() {
             btnSend.isEnabled = !isLoading
             btnSend.alpha = if (isLoading) 0.5f else 1.0f
             if (!isLoading && ::etMessageInput.isInitialized && !wavRecorder.isCurrentlyRecording()) {
-                etMessageInput.hint = "Type or speak a message..."
+                etMessageInput.hint = "Type or hold mic to speak..."
             }
         }
 
@@ -499,7 +707,7 @@ class MainActivity : AppCompatActivity() {
                 textToSpeech.stop()
             }
             if (wavRecorder.isCurrentlyRecording()) {
-                toggleAudioRecording()
+                finishVoiceCapture(cancel = false, enforceMinHold = false)
                 return@setOnClickListener
             }
             val text = etMessageInput.text.toString().trim()
@@ -509,23 +717,51 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Tap mic icon: Live streaming speech-to-text with real-time word-by-word display & auto-send
-        btnVoiceInput.setOnClickListener {
-            closeAttachmentMenu()
-            toggleSpeechInput()
+        // Push-to-Talk mic gesture: Hold to speak, Slide left to cancel, Release to process
+        var pressStartRawX = 0f
+        val cancelSlideThresholdPx = 120f * resources.displayMetrics.density
+        @SuppressLint("ClickableViewAccessibility")
+        btnVoiceInput.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    closeAttachmentMenu()
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    pressStartRawX = event.rawX
+                    v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    startVoiceCapture(handsFree = false)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (isRecordingAudio && !isHandsFreeMode) {
+                        val dx = event.rawX - pressStartRawX
+                        val shouldCancel = dx < -cancelSlideThresholdPx
+                        if (shouldCancel != isCancellingVoice) {
+                            isCancellingVoice = shouldCancel
+                            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            updateVoiceOverlayCancelState(shouldCancel)
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    if (isRecordingAudio && !isHandsFreeMode) {
+                        val shouldCancel = isCancellingVoice || event.actionMasked == MotionEvent.ACTION_CANCEL
+                        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        finishVoiceCapture(cancel = shouldCancel, enforceMinHold = true)
+                    } else if (isHandsFreeMode && event.actionMasked == MotionEvent.ACTION_UP) {
+                        finishVoiceCapture(cancel = false, enforceMinHold = false)
+                    }
+                    true
+                }
+                else -> false
+            }
         }
 
-        // Long press: Whisper audio file recording
-        btnVoiceInput.setOnLongClickListener {
-            closeAttachmentMenu()
-            toggleAudioRecording()
-            true
-        }
-
-        // Attachment menu option also invokes Whisper audio recording
+        // Attachment menu option offers hands-free tap toggle with live captions (no cutoff on pauses)
         btnVoiceOption.setOnClickListener {
             closeAttachmentMenu()
-            toggleAudioRecording()
+            toggleHandsFreeAudioRecording()
         }
 
         // Close attachment menu if user scrolls or taps the chat list
@@ -571,6 +807,28 @@ class MainActivity : AppCompatActivity() {
             popupWindow.showAsDropDown(view, -180, 10)
         }
 
+        // Quick Starter Prompt Chips
+        findViewById<TextView>(R.id.chipAiLab1).setOnClickListener {
+            closeAttachmentMenu()
+            chatViewModel.sendMessage("Guide me to AI Lab 1")
+        }
+        findViewById<TextView>(R.id.chipTwoPlaceRoute).setOnClickListener {
+            closeAttachmentMenu()
+            chatViewModel.sendMessage("Show direction between AI Lab 1 and Programming Lab 2")
+        }
+        findViewById<TextView>(R.id.chipFoodLobby).setOnClickListener {
+            closeAttachmentMenu()
+            chatViewModel.sendMessage("Where can I buy food and snacks?")
+        }
+        findViewById<TextView>(R.id.chipAboutFaix).setOnClickListener {
+            closeAttachmentMenu()
+            chatViewModel.sendMessage("Tell me about FAIX")
+        }
+        findViewById<TextView>(R.id.chipOpeningHours).setOnClickListener {
+            closeAttachmentMenu()
+            chatViewModel.sendMessage("When are lobby food vendors open?")
+        }
+
         // Bottom-Left '+' / 'X' Toggle
         btnAdd.setOnClickListener {
             if (isMenuVisible) {
@@ -605,6 +863,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        voicePreviewJob?.cancel()
+        voiceTimerJob?.cancel()
+        wordRevealJob?.cancel()
         try {
             speechRecognizer?.destroy()
         } catch (_: Exception) {}

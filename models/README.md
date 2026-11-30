@@ -15,14 +15,14 @@ You do **NOT** need to train or compile any models. You can download the pre-qua
 ### 1. Fast Download (Recommended)
 From the project root directory, run:
 ```bash
-python download_models.py
+python scripts/setup/download_models.py
 ```
 This downloads `ggml-base.bin` (~148 MB), which offers ultra-fast (~1 second) transcription for interactive voice chat.
 
 ### 2. High-Accuracy Turbo Model (Optional)
 If you want the high-accuracy large model for longer speech:
 ```bash
-python download_models.py --all
+python scripts/setup/download_models.py --all
 ```
 
 ---

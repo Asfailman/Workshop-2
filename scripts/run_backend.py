@@ -3,8 +3,8 @@ from pathlib import Path
 import uvicorn
 import webbrowser
 
-# Set up paths
-ROOT = Path(__file__).resolve().parent
+# Set up paths (scripts/ is one level below repository root)
+ROOT = Path(__file__).resolve().parent.parent
 BACKEND_DIR = ROOT / "module_1_back_end"
 
 if str(BACKEND_DIR) not in sys.path:

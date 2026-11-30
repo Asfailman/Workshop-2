@@ -1,12 +1,14 @@
 @echo off
 title AI Guidance Backend Server
 
+set "ROOT_DIR=%~dp0.."
+
 REM Activate virtual environment if present
-if exist "%~dp0venv\Scripts\activate.bat" (
-    call "%~dp0venv\Scripts\activate.bat"
+if exist "%ROOT_DIR%\venv\Scripts\activate.bat" (
+    call "%ROOT_DIR%\venv\Scripts\activate.bat"
 )
 
-cd /d "%~dp0module_1_back_end"
+cd /d "%ROOT_DIR%\module_1_back_end"
 echo ==================================================
 echo Starting Backend Server on http://0.0.0.0:8000 ...
 echo ==================================================

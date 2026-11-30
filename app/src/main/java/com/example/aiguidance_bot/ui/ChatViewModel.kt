@@ -29,7 +29,7 @@ class ChatViewModel(
 
     init {
         val welcomeMsg = ChatMessage(
-            text = "Hello Member 1! I am your AI Guidance Assistant for BAXU3923. Ask me anything about your project or tasks.",
+            text = "Welcome to FAIX (Faculty of Artificial Intelligence and Cybersecurity), UTeM 👋\n\nI'm your AI Campus Guidance Assistant. Hold the mic to speak, type a question, or tap a quick suggestion below to find labs, lecture rooms, lobby food, or step-by-step directions.",
             sender = Sender.AI
         )
         _messages.value?.add(welcomeMsg)
@@ -80,9 +80,18 @@ class ChatViewModel(
             else -> null
         }
 
+        // Keep top bubble concise when interactive Stepper Card already displays full step-by-step route
+        val displayReply = if (!steps.isNullOrEmpty() && routeTitle != null) {
+            val dist = routeInfo?.total_distance ?: 0
+            val mins = routeInfo?.estimated_minutes ?: 1
+            "Here is your walking guide for $routeTitle (${dist}m, ~$mins min).\nTap any step below for landmark photos or open the 3D map."
+        } else {
+            reply
+        }
+
         val fallbackName = response.entities?.destination ?: routeInfo?.destination
         return ChatMessage(
-            text = reply,
+            text = displayReply,
             sender = Sender.AI,
             roomId = room?.id ?: response.destination_id,
             startRoomName = startRoomName,
@@ -118,17 +127,22 @@ class ChatViewModel(
         }
     }
 
+    suspend fun previewVoiceAudio(wavBytes: ByteArray): String {
+        val res = repository.sendVoicePreview(wavBytes)
+        return (res.raw_transcript?.takeIf { it.isNotBlank() } ?: res.transcribed_text).orEmpty().trim()
+    }
+
     /**
      * 2-API single-process voice pipeline:
-     * 1) POST /api/v1/assistant/chat/voice (transcribe_only=true) -> Whisper Turbo STT
+     * 1) POST /api/v1/assistant/chat/voice (transcribe_only=true) -> Whisper STT
      * 2) POST /api/v1/assistant/query -> AI/Navigation guidance reply
      */
-    fun sendVoiceAudio(audioFile: File) {
+    fun sendVoiceAudio(audioFile: File, onFinished: (() -> Unit)? = null) {
         _isLoading.value = true
 
         viewModelScope.launch {
             try {
-                // Step 1 (API 1): Transcribe voice using Whisper Turbo via /chat/voice
+                // Step 1 (API 1): Transcribe voice using Whisper via /chat/voice
                 val sttResponse = repository.sendVoiceAudio(audioFile, transcribeOnly = true)
                 val rawTranscribed = sttResponse.transcribed_text?.trim().orEmpty()
 
@@ -155,14 +169,15 @@ class ChatViewModel(
                 val aiResponse = repository.getAiResponseDetailed(userText)
                 val aiMsg = createAiMessage(userText, aiResponse)
 
-                val updatedList = _messages.value ?: mutableListOf()
-                updatedList.add(aiMsg)
-                _messages.value = updatedList
+                val finalList = _messages.value ?: mutableListOf()
+                finalList.add(aiMsg)
+                _messages.value = finalList
             } finally {
                 _isLoading.value = false
                 try {
                     if (audioFile.exists()) audioFile.delete()
                 } catch (_: Exception) {}
+                onFinished?.invoke()
             }
         }
     }

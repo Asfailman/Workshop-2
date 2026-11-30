@@ -79,7 +79,7 @@ def download_file_with_progress(url: str, dest_path: str, expected_mb: float):
 
 
 def main():
-    repo_root = os.path.dirname(os.path.abspath(__file__))
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     models_dir = os.path.join(repo_root, "models")
     os.makedirs(models_dir, exist_ok=True)
 

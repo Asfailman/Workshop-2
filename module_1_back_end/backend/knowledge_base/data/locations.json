@@ -2358,63 +2358,14 @@
       "id": "TOILET_BLOCK_A_L1",
       "name": "Tandas Aras 1 Blok A / Block A Level 1 Restroom",
       "aliases": [
-        "Toilet Block A",
-        "Tandas Blok A",
-        "Restroom Block A",
-        "Washroom Block A",
+        "Toilet Block A Level 1",
+        "Tandas Blok A Aras 1",
+        "Restroom Block A Level 1",
+        "Block A Level 1 Restroom",
+        "Block A Toilet",
+        "Toilet Level 1",
         "Lobby Toilet",
-        "Tandas Lobi",
-        "Toilet",
-        "Tandas",
-        "Restroom",
-        "Washroom",
-        "WC"
-      ],
-      "category": "toilet",
-      "purposes": [
-        "washroom",
-        "toilet",
-        "restroom",
-        "tandas",
-        "fresh up",
-        "relief"
-      ],
-      "keywords": [
-        "toilet",
-        "tandas",
-        "restroom",
-        "washroom",
-        "lavatory",
-        "wc",
-        "bilik air",
-        "jamban",
-        "pee",
-        "poop",
-        "relief"
-      ],
-      "building": "Block A",
-      "floor": 1,
-      "room_number": null,
-      "description": "Restroom facilities located in Block A, Level 1 near the Main Entrance / Lobby and C-ACT.",
-      "opening_hours": {
-        "weekday": "24 hours",
-        "weekend": "24 hours"
-      },
-      "capacity": null,
-      "facilities": [
-        "Male Restroom",
-        "Female Restroom",
-        "OKU / Accessible Toilet"
-      ],
-      "is_active": true
-    },
-    {
-      "id": "TOILET_BLOCK_A_L2",
-      "name": "Tandas Aras 2 Blok A / Block A Level 2 Restroom",
-      "aliases": [
-        "Toilet Block A Level 2",
-        "Tandas Blok A Aras 2",
-        "Restroom Block A Level 2"
+        "Tandas Lobi"
       ],
       "category": "toilet",
       "purposes": [
@@ -2428,12 +2379,58 @@
         "tandas",
         "restroom",
         "washroom",
-        "bilik air"
+        "bilik air",
+        "wc",
+        "block a",
+        "level 1"
+      ],
+      "building": "Block A",
+      "floor": 1,
+      "room_number": null,
+      "description": "Male and Female restrooms located inside the Block A Main Lobby east side (same spot on Levels 1–4). Currently selected: Block A, Level 1.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_A_L2",
+      "name": "Tandas Aras 2 Blok A / Block A Level 2 Restroom",
+      "aliases": [
+        "Toilet Block A Level 2",
+        "Tandas Blok A Aras 2",
+        "Restroom Block A Level 2",
+        "Block A Level 2 Restroom",
+        "Block A Toilet",
+        "Toilet Level 2"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block a",
+        "level 2"
       ],
       "building": "Block A",
       "floor": 2,
       "room_number": null,
-      "description": "Restroom facilities located in Block A, Level 2 near the discussion rooms and walkway bridge to Block B.",
+      "description": "Male and Female restrooms located inside the Block A Main Lobby east side (same spot on Levels 1–4). Currently selected: Block A, Level 2.",
       "opening_hours": {
         "weekday": "24 hours",
         "weekend": "24 hours"
@@ -2449,11 +2446,14 @@
       "id": "TOILET_BLOCK_B_L1",
       "name": "Tandas Aras 1 Blok B / Block B Level 1 Restroom",
       "aliases": [
-        "Toilet Block B",
-        "Tandas Blok B",
-        "Restroom Block B",
         "Toilet Block B Level 1",
-        "Tandas Blok B Aras 1"
+        "Tandas Blok B Aras 1",
+        "Restroom Block B Level 1",
+        "Block B Level 1 Restroom",
+        "Block B Toilet",
+        "Toilet Level 1",
+        "Block B2 Toilet",
+        "Toilet Block B2"
       ],
       "category": "toilet",
       "purposes": [
@@ -2467,12 +2467,15 @@
         "tandas",
         "restroom",
         "washroom",
-        "bilik air"
+        "bilik air",
+        "wc",
+        "block b",
+        "level 1"
       ],
       "building": "Block B",
       "floor": 1,
       "room_number": null,
-      "description": "Restroom facilities located in Block B, Level 1 near the Programming Labs and main stairs.",
+      "description": "Male and Female restrooms located in Block B mid-corridor (by stairs) and south end (identical across Levels 1–4). Currently selected: Block B, Level 1.",
       "opening_hours": {
         "weekday": "24 hours",
         "weekend": "24 hours"
@@ -2490,8 +2493,10 @@
       "aliases": [
         "Toilet Block B Level 2",
         "Tandas Blok B Aras 2",
-        "AI Lab Toilet",
-        "Tandas Makmal AI"
+        "Restroom Block B Level 2",
+        "Block B Level 2 Restroom",
+        "Block B Toilet",
+        "Toilet Level 2"
       ],
       "category": "toilet",
       "purposes": [
@@ -2505,12 +2510,15 @@
         "tandas",
         "restroom",
         "washroom",
-        "bilik air"
+        "bilik air",
+        "wc",
+        "block b",
+        "level 2"
       ],
       "building": "Block B",
       "floor": 2,
       "room_number": null,
-      "description": "Restroom facilities located in Block B, Level 2 near the AI Labs and the Level 2 bridge.",
+      "description": "Male and Female restrooms located in Block B mid-corridor (by stairs) and south end (identical across Levels 1–4). Currently selected: Block B, Level 2.",
       "opening_hours": {
         "weekday": "24 hours",
         "weekend": "24 hours"
@@ -2526,10 +2534,12 @@
       "id": "TOILET_BLOCK_C_L1",
       "name": "Tandas Aras 1 Blok C / Block C Level 1 Restroom",
       "aliases": [
-        "Toilet Block C",
-        "Tandas Blok C",
-        "Restroom Block C",
-        "Toilet Block C Level 1"
+        "Toilet Block C Level 1",
+        "Tandas Blok C Aras 1",
+        "Restroom Block C Level 1",
+        "Block C Level 1 Restroom",
+        "Block C Toilet",
+        "Toilet Level 1"
       ],
       "category": "toilet",
       "purposes": [
@@ -2543,12 +2553,15 @@
         "tandas",
         "restroom",
         "washroom",
-        "bilik air"
+        "bilik air",
+        "wc",
+        "block c",
+        "level 1"
       ],
       "building": "Block C",
       "floor": 1,
       "room_number": null,
-      "description": "Restroom facilities located in Block C, Level 1 near Software Engineering Labs.",
+      "description": "Male and Female restrooms located in Block C mid-corridor beside the Block C stairs (identical across Levels 1–4). Currently selected: Block C, Level 1.",
       "opening_hours": {
         "weekday": "24 hours",
         "weekend": "24 hours"
@@ -2566,7 +2579,10 @@
       "aliases": [
         "Toilet Block C Level 2",
         "Tandas Blok C Aras 2",
-        "Database Lab Toilet"
+        "Restroom Block C Level 2",
+        "Block C Level 2 Restroom",
+        "Block C Toilet",
+        "Toilet Level 2"
       ],
       "category": "toilet",
       "purposes": [
@@ -2580,12 +2596,15 @@
         "tandas",
         "restroom",
         "washroom",
-        "bilik air"
+        "bilik air",
+        "wc",
+        "block c",
+        "level 2"
       ],
       "building": "Block C",
       "floor": 2,
       "room_number": null,
-      "description": "Restroom facilities located in Block C, Level 2 near the Database Labs.",
+      "description": "Male and Female restrooms located in Block C mid-corridor beside the Block C stairs (identical across Levels 1–4). Currently selected: Block C, Level 2.",
       "opening_hours": {
         "weekday": "24 hours",
         "weekend": "24 hours"
@@ -2601,10 +2620,12 @@
       "id": "TOILET_BLOCK_D_L1",
       "name": "Tandas Aras 1 Blok D / Block D Level 1 Restroom",
       "aliases": [
-        "Toilet Block D",
-        "Tandas Blok D",
-        "Restroom Block D",
-        "Common Room Toilet"
+        "Toilet Block D Level 1",
+        "Tandas Blok D Aras 1",
+        "Restroom Block D Level 1",
+        "Block D Level 1 Restroom",
+        "Block D Toilet",
+        "Toilet Level 1"
       ],
       "category": "toilet",
       "purposes": [
@@ -2618,12 +2639,15 @@
         "tandas",
         "restroom",
         "washroom",
-        "bilik air"
+        "bilik air",
+        "wc",
+        "block d",
+        "level 1"
       ],
       "building": "Block D",
       "floor": 1,
       "room_number": null,
-      "description": "Restroom facilities located in Block D, Level 1 near Students' Common Room and Metaverse Studio.",
+      "description": "Male and Female restrooms located at the end of the Left Wing walkway past Block D & E stairs (identical across Levels 1–4). Currently selected: Block D, Level 1.",
       "opening_hours": {
         "weekday": "24 hours",
         "weekend": "24 hours"
@@ -2641,7 +2665,10 @@
       "aliases": [
         "Toilet Block D Level 3",
         "Tandas Blok D Aras 3",
-        "Multimedia Lab Toilet"
+        "Restroom Block D Level 3",
+        "Block D Level 3 Restroom",
+        "Block D Toilet",
+        "Toilet Level 3"
       ],
       "category": "toilet",
       "purposes": [
@@ -2655,12 +2682,15 @@
         "tandas",
         "restroom",
         "washroom",
-        "bilik air"
+        "bilik air",
+        "wc",
+        "block d",
+        "level 3"
       ],
       "building": "Block D",
       "floor": 3,
       "room_number": null,
-      "description": "Restroom facilities located in Block D, Level 3 near Multimedia Labs 3 & 4 and Mini Theatre.",
+      "description": "Male and Female restrooms located at the end of the Left Wing walkway past Block D & E stairs (identical across Levels 1–4). Currently selected: Block D, Level 3.",
       "opening_hours": {
         "weekday": "24 hours",
         "weekend": "24 hours"
@@ -2676,10 +2706,14 @@
       "id": "TOILET_BLOCK_E_L1",
       "name": "Tandas Aras 1 Blok E / Block E Level 1 Restroom",
       "aliases": [
-        "Toilet Block E",
-        "Tandas Blok E",
-        "Restroom Block E",
-        "Game Arena Toilet"
+        "Toilet Block E Level 1",
+        "Tandas Blok E Aras 1",
+        "Restroom Block E Level 1",
+        "Block E Level 1 Restroom",
+        "Block E Toilet",
+        "Toilet Level 1",
+        "Block B2 Toilet",
+        "Toilet Block B2"
       ],
       "category": "toilet",
       "purposes": [
@@ -2693,12 +2727,15 @@
         "tandas",
         "restroom",
         "washroom",
-        "bilik air"
+        "bilik air",
+        "wc",
+        "block e",
+        "level 1"
       ],
       "building": "Block E",
       "floor": 1,
       "room_number": null,
-      "description": "Restroom facilities located in Block E, Level 1 near Game Arena.",
+      "description": "Male and Female restrooms located at the south end of Block E / Wing B2 beside the stairs (identical across Levels 1–4). Currently selected: Block E, Level 1.",
       "opening_hours": {
         "weekday": "24 hours",
         "weekend": "24 hours"
@@ -2716,7 +2753,10 @@
       "aliases": [
         "Toilet Block E Level 2",
         "Tandas Blok E Aras 2",
-        "Cybersecurity Toilet"
+        "Restroom Block E Level 2",
+        "Block E Level 2 Restroom",
+        "Block E Toilet",
+        "Toilet Level 2"
       ],
       "category": "toilet",
       "purposes": [
@@ -2730,12 +2770,15 @@
         "tandas",
         "restroom",
         "washroom",
-        "bilik air"
+        "bilik air",
+        "wc",
+        "block e",
+        "level 2"
       ],
       "building": "Block E",
       "floor": 2,
       "room_number": null,
-      "description": "Restroom facilities located in Block E, Level 2 near Cybersecurity Competence Center and CCNA Lab.",
+      "description": "Male and Female restrooms located at the south end of Block E / Wing B2 beside the stairs (identical across Levels 1–4). Currently selected: Block E, Level 2.",
       "opening_hours": {
         "weekday": "24 hours",
         "weekend": "24 hours"
@@ -2744,6 +2787,1916 @@
       "facilities": [
         "Male Restroom",
         "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "SURAU_BLOCK_A_L1",
+      "name": "Surau Blok A (Aras 1) / Block A Level 1 Surau",
+      "aliases": [
+        "Surau",
+        "Surau Utama",
+        "Prayer Room",
+        "Musolla",
+        "Solat",
+        "Block A Surau",
+        "Block A Level 1 Surau",
+        "Lobby Surau",
+        "Surau Lobi",
+        "Surau FAIX"
+      ],
+      "category": "surau",
+      "purposes": [
+        "prayer",
+        "solat",
+        "worship",
+        "wuduk",
+        "ablution"
+      ],
+      "keywords": [
+        "surau",
+        "prayer",
+        "musolla",
+        "solat",
+        "wuduk",
+        "mosque",
+        "pray",
+        "lobby"
+      ],
+      "building": "Block A",
+      "floor": 1,
+      "room_number": null,
+      "description": "Main prayer room (Surau) located at Block A, Level 1 Lobby (beside C-ACT), providing separate male and female prayer halls and ablution areas.",
+      "opening_hours": {
+        "weekday": "06:00-23:00",
+        "weekend": "07:00-22:00"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Prayer Area",
+        "Female Prayer Area",
+        "Ablution Area (Wuduk)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_A_L3",
+      "name": "Tandas Aras 3 Blok A / Block A Level 3 Restroom",
+      "aliases": [
+        "Toilet Block A Level 3",
+        "Tandas Blok A Aras 3",
+        "Restroom Block A Level 3",
+        "Block A Level 3 Restroom",
+        "Block A Toilet",
+        "Toilet Level 3"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block a",
+        "level 3"
+      ],
+      "building": "Block A",
+      "floor": 3,
+      "room_number": null,
+      "description": "Male and Female restrooms located inside the Block A Main Lobby east side (same spot on Levels 1–4). Currently selected: Block A, Level 3.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_A_L4",
+      "name": "Tandas Aras 4 Blok A / Block A Level 4 Restroom",
+      "aliases": [
+        "Toilet Block A Level 4",
+        "Tandas Blok A Aras 4",
+        "Restroom Block A Level 4",
+        "Block A Level 4 Restroom",
+        "Block A Toilet",
+        "Toilet Level 4"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block a",
+        "level 4"
+      ],
+      "building": "Block A",
+      "floor": 4,
+      "room_number": null,
+      "description": "Male and Female restrooms located inside the Block A Main Lobby east side (same spot on Levels 1–4). Currently selected: Block A, Level 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_B_L3",
+      "name": "Tandas Aras 3 Blok B / Block B Level 3 Restroom",
+      "aliases": [
+        "Toilet Block B Level 3",
+        "Tandas Blok B Aras 3",
+        "Restroom Block B Level 3",
+        "Block B Level 3 Restroom",
+        "Block B Toilet",
+        "Toilet Level 3"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block b",
+        "level 3"
+      ],
+      "building": "Block B",
+      "floor": 3,
+      "room_number": null,
+      "description": "Male and Female restrooms located in Block B mid-corridor (by stairs) and south end (identical across Levels 1–4). Currently selected: Block B, Level 3.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_B_L4",
+      "name": "Tandas Aras 4 Blok B / Block B Level 4 Restroom",
+      "aliases": [
+        "Toilet Block B Level 4",
+        "Tandas Blok B Aras 4",
+        "Restroom Block B Level 4",
+        "Block B Level 4 Restroom",
+        "Block B Toilet",
+        "Toilet Level 4"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block b",
+        "level 4"
+      ],
+      "building": "Block B",
+      "floor": 4,
+      "room_number": null,
+      "description": "Male and Female restrooms located in Block B mid-corridor (by stairs) and south end (identical across Levels 1–4). Currently selected: Block B, Level 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_C_L3",
+      "name": "Tandas Aras 3 Blok C / Block C Level 3 Restroom",
+      "aliases": [
+        "Toilet Block C Level 3",
+        "Tandas Blok C Aras 3",
+        "Restroom Block C Level 3",
+        "Block C Level 3 Restroom",
+        "Block C Toilet",
+        "Toilet Level 3"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block c",
+        "level 3"
+      ],
+      "building": "Block C",
+      "floor": 3,
+      "room_number": null,
+      "description": "Male and Female restrooms located in Block C mid-corridor beside the Block C stairs (identical across Levels 1–4). Currently selected: Block C, Level 3.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_C_L4",
+      "name": "Tandas Aras 4 Blok C / Block C Level 4 Restroom",
+      "aliases": [
+        "Toilet Block C Level 4",
+        "Tandas Blok C Aras 4",
+        "Restroom Block C Level 4",
+        "Block C Level 4 Restroom",
+        "Block C Toilet",
+        "Toilet Level 4"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block c",
+        "level 4"
+      ],
+      "building": "Block C",
+      "floor": 4,
+      "room_number": null,
+      "description": "Male and Female restrooms located in Block C mid-corridor beside the Block C stairs (identical across Levels 1–4). Currently selected: Block C, Level 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_D_L2",
+      "name": "Tandas Aras 2 Blok D / Block D Level 2 Restroom",
+      "aliases": [
+        "Toilet Block D Level 2",
+        "Tandas Blok D Aras 2",
+        "Restroom Block D Level 2",
+        "Block D Level 2 Restroom",
+        "Block D Toilet",
+        "Toilet Level 2"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block d",
+        "level 2"
+      ],
+      "building": "Block D",
+      "floor": 2,
+      "room_number": null,
+      "description": "Male and Female restrooms located at the end of the Left Wing walkway past Block D & E stairs (identical across Levels 1–4). Currently selected: Block D, Level 2.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_D_L4",
+      "name": "Tandas Aras 4 Blok D / Block D Level 4 Restroom",
+      "aliases": [
+        "Toilet Block D Level 4",
+        "Tandas Blok D Aras 4",
+        "Restroom Block D Level 4",
+        "Block D Level 4 Restroom",
+        "Block D Toilet",
+        "Toilet Level 4"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block d",
+        "level 4"
+      ],
+      "building": "Block D",
+      "floor": 4,
+      "room_number": null,
+      "description": "Male and Female restrooms located at the end of the Left Wing walkway past Block D & E stairs (identical across Levels 1–4). Currently selected: Block D, Level 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_E_L3",
+      "name": "Tandas Aras 3 Blok E / Block E Level 3 Restroom",
+      "aliases": [
+        "Toilet Block E Level 3",
+        "Tandas Blok E Aras 3",
+        "Restroom Block E Level 3",
+        "Block E Level 3 Restroom",
+        "Block E Toilet",
+        "Toilet Level 3"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block e",
+        "level 3"
+      ],
+      "building": "Block E",
+      "floor": 3,
+      "room_number": null,
+      "description": "Male and Female restrooms located at the south end of Block E / Wing B2 beside the stairs (identical across Levels 1–4). Currently selected: Block E, Level 3.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "TOILET_BLOCK_E_L4",
+      "name": "Tandas Aras 4 Blok E / Block E Level 4 Restroom",
+      "aliases": [
+        "Toilet Block E Level 4",
+        "Tandas Blok E Aras 4",
+        "Restroom Block E Level 4",
+        "Block E Level 4 Restroom",
+        "Block E Toilet",
+        "Toilet Level 4"
+      ],
+      "category": "toilet",
+      "purposes": [
+        "washroom",
+        "toilet",
+        "restroom",
+        "tandas"
+      ],
+      "keywords": [
+        "toilet",
+        "tandas",
+        "restroom",
+        "washroom",
+        "bilik air",
+        "wc",
+        "block e",
+        "level 4"
+      ],
+      "building": "Block E",
+      "floor": 4,
+      "room_number": null,
+      "description": "Male and Female restrooms located at the south end of Block E / Wing B2 beside the stairs (identical across Levels 1–4). Currently selected: Block E, Level 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Male Restroom",
+        "Female Restroom"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_A_L1",
+      "name": "Tangga Aras 1 Blok A / Block A Level 1 Stairs",
+      "aliases": [
+        "Stairs Block A Level 1",
+        "Block A Level 1 Stairs",
+        "Block A Stairs",
+        "Stair Block A",
+        "Tangga Blok A Aras 1",
+        "Stairs Level 1",
+        "Lobby Stairs",
+        "Central Stairs",
+        "Tangga Lobi"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block a",
+        "level 1"
+      ],
+      "building": "Block A",
+      "floor": 1,
+      "room_number": null,
+      "description": "Stairwells at Block A (Level 1) are situated at the central Block A Lobby beside the lift — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_A_L2",
+      "name": "Tangga Aras 2 Blok A / Block A Level 2 Stairs",
+      "aliases": [
+        "Stairs Block A Level 2",
+        "Block A Level 2 Stairs",
+        "Block A Stairs",
+        "Stair Block A",
+        "Tangga Blok A Aras 2",
+        "Stairs Level 2",
+        "Lobby Stairs",
+        "Central Stairs",
+        "Tangga Lobi"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block a",
+        "level 2"
+      ],
+      "building": "Block A",
+      "floor": 2,
+      "room_number": null,
+      "description": "Stairwells at Block A (Level 2) are situated at the central Block A Lobby beside the lift — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_A_L3",
+      "name": "Tangga Aras 3 Blok A / Block A Level 3 Stairs",
+      "aliases": [
+        "Stairs Block A Level 3",
+        "Block A Level 3 Stairs",
+        "Block A Stairs",
+        "Stair Block A",
+        "Tangga Blok A Aras 3",
+        "Stairs Level 3",
+        "Lobby Stairs",
+        "Central Stairs",
+        "Tangga Lobi"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block a",
+        "level 3"
+      ],
+      "building": "Block A",
+      "floor": 3,
+      "room_number": null,
+      "description": "Stairwells at Block A (Level 3) are situated at the central Block A Lobby beside the lift — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_A_L4",
+      "name": "Tangga Aras 4 Blok A / Block A Level 4 Stairs",
+      "aliases": [
+        "Stairs Block A Level 4",
+        "Block A Level 4 Stairs",
+        "Block A Stairs",
+        "Stair Block A",
+        "Tangga Blok A Aras 4",
+        "Stairs Level 4",
+        "Lobby Stairs",
+        "Central Stairs",
+        "Tangga Lobi"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block a",
+        "level 4"
+      ],
+      "building": "Block A",
+      "floor": 4,
+      "room_number": null,
+      "description": "Stairwells at Block A (Level 4) are situated at the central Block A Lobby beside the lift — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_B_L1",
+      "name": "Tangga Aras 1 Blok B / Block B Level 1 Stairs",
+      "aliases": [
+        "Stairs Block B Level 1",
+        "Block B Level 1 Stairs",
+        "Block B Stairs",
+        "Stair Block B",
+        "Tangga Blok B Aras 1",
+        "Stairs Level 1",
+        "Block B Stairs",
+        "Block B2 Stairs",
+        "Tangga Blok B",
+        "Tangga B2"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block b",
+        "level 1"
+      ],
+      "building": "Block B",
+      "floor": 1,
+      "room_number": null,
+      "description": "Stairwells at Block B (Level 1) are situated at the upper Block B/B2 wing ends, mid-corridor beside the Block B toilet, and south end beside the end toilet — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_B_L2",
+      "name": "Tangga Aras 2 Blok B / Block B Level 2 Stairs",
+      "aliases": [
+        "Stairs Block B Level 2",
+        "Block B Level 2 Stairs",
+        "Block B Stairs",
+        "Stair Block B",
+        "Tangga Blok B Aras 2",
+        "Stairs Level 2",
+        "Block B Stairs",
+        "Block B2 Stairs",
+        "Tangga Blok B",
+        "Tangga B2"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block b",
+        "level 2"
+      ],
+      "building": "Block B",
+      "floor": 2,
+      "room_number": null,
+      "description": "Stairwells at Block B (Level 2) are situated at the upper Block B/B2 wing ends, mid-corridor beside the Block B toilet, and south end beside the end toilet — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_B_L3",
+      "name": "Tangga Aras 3 Blok B / Block B Level 3 Stairs",
+      "aliases": [
+        "Stairs Block B Level 3",
+        "Block B Level 3 Stairs",
+        "Block B Stairs",
+        "Stair Block B",
+        "Tangga Blok B Aras 3",
+        "Stairs Level 3",
+        "Block B Stairs",
+        "Block B2 Stairs",
+        "Tangga Blok B",
+        "Tangga B2"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block b",
+        "level 3"
+      ],
+      "building": "Block B",
+      "floor": 3,
+      "room_number": null,
+      "description": "Stairwells at Block B (Level 3) are situated at the upper Block B/B2 wing ends, mid-corridor beside the Block B toilet, and south end beside the end toilet — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_B_L4",
+      "name": "Tangga Aras 4 Blok B / Block B Level 4 Stairs",
+      "aliases": [
+        "Stairs Block B Level 4",
+        "Block B Level 4 Stairs",
+        "Block B Stairs",
+        "Stair Block B",
+        "Tangga Blok B Aras 4",
+        "Stairs Level 4",
+        "Block B Stairs",
+        "Block B2 Stairs",
+        "Tangga Blok B",
+        "Tangga B2"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block b",
+        "level 4"
+      ],
+      "building": "Block B",
+      "floor": 4,
+      "room_number": null,
+      "description": "Stairwells at Block B (Level 4) are situated at the upper Block B/B2 wing ends, mid-corridor beside the Block B toilet, and south end beside the end toilet — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_C_L1",
+      "name": "Tangga Aras 1 Blok C / Block C Level 1 Stairs",
+      "aliases": [
+        "Stairs Block C Level 1",
+        "Block C Level 1 Stairs",
+        "Block C Stairs",
+        "Stair Block C",
+        "Tangga Blok C Aras 1",
+        "Stairs Level 1",
+        "Block C Stairs",
+        "Tangga Blok C"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block c",
+        "level 1"
+      ],
+      "building": "Block C",
+      "floor": 1,
+      "room_number": null,
+      "description": "Stairwells at Block C (Level 1) are situated at the upper Block C ends, mid-corridor beside the Block C toilet, and lower Block C stairwell — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_C_L2",
+      "name": "Tangga Aras 2 Blok C / Block C Level 2 Stairs",
+      "aliases": [
+        "Stairs Block C Level 2",
+        "Block C Level 2 Stairs",
+        "Block C Stairs",
+        "Stair Block C",
+        "Tangga Blok C Aras 2",
+        "Stairs Level 2",
+        "Block C Stairs",
+        "Tangga Blok C"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block c",
+        "level 2"
+      ],
+      "building": "Block C",
+      "floor": 2,
+      "room_number": null,
+      "description": "Stairwells at Block C (Level 2) are situated at the upper Block C ends, mid-corridor beside the Block C toilet, and lower Block C stairwell — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_C_L3",
+      "name": "Tangga Aras 3 Blok C / Block C Level 3 Stairs",
+      "aliases": [
+        "Stairs Block C Level 3",
+        "Block C Level 3 Stairs",
+        "Block C Stairs",
+        "Stair Block C",
+        "Tangga Blok C Aras 3",
+        "Stairs Level 3",
+        "Block C Stairs",
+        "Tangga Blok C"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block c",
+        "level 3"
+      ],
+      "building": "Block C",
+      "floor": 3,
+      "room_number": null,
+      "description": "Stairwells at Block C (Level 3) are situated at the upper Block C ends, mid-corridor beside the Block C toilet, and lower Block C stairwell — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_C_L4",
+      "name": "Tangga Aras 4 Blok C / Block C Level 4 Stairs",
+      "aliases": [
+        "Stairs Block C Level 4",
+        "Block C Level 4 Stairs",
+        "Block C Stairs",
+        "Stair Block C",
+        "Tangga Blok C Aras 4",
+        "Stairs Level 4",
+        "Block C Stairs",
+        "Tangga Blok C"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block c",
+        "level 4"
+      ],
+      "building": "Block C",
+      "floor": 4,
+      "room_number": null,
+      "description": "Stairwells at Block C (Level 4) are situated at the upper Block C ends, mid-corridor beside the Block C toilet, and lower Block C stairwell — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_D_L1",
+      "name": "Tangga Aras 1 Blok D / Block D Level 1 Stairs",
+      "aliases": [
+        "Stairs Block D Level 1",
+        "Block D Level 1 Stairs",
+        "Block D Stairs",
+        "Stair Block D",
+        "Tangga Blok D Aras 1",
+        "Stairs Level 1",
+        "Block D Stairs",
+        "Tangga Blok D"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block d",
+        "level 1"
+      ],
+      "building": "Block D",
+      "floor": 1,
+      "room_number": null,
+      "description": "Stairwells at Block D (Level 1) are situated at the upper Block D ends and mid-corridor beside the lecture/multimedia labs — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_D_L2",
+      "name": "Tangga Aras 2 Blok D / Block D Level 2 Stairs",
+      "aliases": [
+        "Stairs Block D Level 2",
+        "Block D Level 2 Stairs",
+        "Block D Stairs",
+        "Stair Block D",
+        "Tangga Blok D Aras 2",
+        "Stairs Level 2",
+        "Block D Stairs",
+        "Tangga Blok D"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block d",
+        "level 2"
+      ],
+      "building": "Block D",
+      "floor": 2,
+      "room_number": null,
+      "description": "Stairwells at Block D (Level 2) are situated at the upper Block D ends and mid-corridor beside the lecture/multimedia labs — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_D_L3",
+      "name": "Tangga Aras 3 Blok D / Block D Level 3 Stairs",
+      "aliases": [
+        "Stairs Block D Level 3",
+        "Block D Level 3 Stairs",
+        "Block D Stairs",
+        "Stair Block D",
+        "Tangga Blok D Aras 3",
+        "Stairs Level 3",
+        "Block D Stairs",
+        "Tangga Blok D"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block d",
+        "level 3"
+      ],
+      "building": "Block D",
+      "floor": 3,
+      "room_number": null,
+      "description": "Stairwells at Block D (Level 3) are situated at the upper Block D ends and mid-corridor beside the lecture/multimedia labs — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_D_L4",
+      "name": "Tangga Aras 4 Blok D / Block D Level 4 Stairs",
+      "aliases": [
+        "Stairs Block D Level 4",
+        "Block D Level 4 Stairs",
+        "Block D Stairs",
+        "Stair Block D",
+        "Tangga Blok D Aras 4",
+        "Stairs Level 4",
+        "Block D Stairs",
+        "Tangga Blok D"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block d",
+        "level 4"
+      ],
+      "building": "Block D",
+      "floor": 4,
+      "room_number": null,
+      "description": "Stairwells at Block D (Level 4) are situated at the upper Block D ends and mid-corridor beside the lecture/multimedia labs — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_E_L1",
+      "name": "Tangga Aras 1 Blok E / Block E Level 1 Stairs",
+      "aliases": [
+        "Stairs Block E Level 1",
+        "Block E Level 1 Stairs",
+        "Block E Stairs",
+        "Stair Block E",
+        "Tangga Blok E Aras 1",
+        "Stairs Level 1",
+        "Block E Stairs",
+        "Block B2 Stairs",
+        "Tangga Blok E"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block e",
+        "level 1"
+      ],
+      "building": "Block E",
+      "floor": 1,
+      "room_number": null,
+      "description": "Stairwells at Block E (Level 1) are situated at the upper Block E/B2 ends and the south end beside the Left Wing toilet — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_E_L2",
+      "name": "Tangga Aras 2 Blok E / Block E Level 2 Stairs",
+      "aliases": [
+        "Stairs Block E Level 2",
+        "Block E Level 2 Stairs",
+        "Block E Stairs",
+        "Stair Block E",
+        "Tangga Blok E Aras 2",
+        "Stairs Level 2",
+        "Block E Stairs",
+        "Block B2 Stairs",
+        "Tangga Blok E"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block e",
+        "level 2"
+      ],
+      "building": "Block E",
+      "floor": 2,
+      "room_number": null,
+      "description": "Stairwells at Block E (Level 2) are situated at the upper Block E/B2 ends and the south end beside the Left Wing toilet — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_E_L3",
+      "name": "Tangga Aras 3 Blok E / Block E Level 3 Stairs",
+      "aliases": [
+        "Stairs Block E Level 3",
+        "Block E Level 3 Stairs",
+        "Block E Stairs",
+        "Stair Block E",
+        "Tangga Blok E Aras 3",
+        "Stairs Level 3",
+        "Block E Stairs",
+        "Block B2 Stairs",
+        "Tangga Blok E"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block e",
+        "level 3"
+      ],
+      "building": "Block E",
+      "floor": 3,
+      "room_number": null,
+      "description": "Stairwells at Block E (Level 3) are situated at the upper Block E/B2 ends and the south end beside the Left Wing toilet — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "STAIRS_BLOCK_E_L4",
+      "name": "Tangga Aras 4 Blok E / Block E Level 4 Stairs",
+      "aliases": [
+        "Stairs Block E Level 4",
+        "Block E Level 4 Stairs",
+        "Block E Stairs",
+        "Stair Block E",
+        "Tangga Blok E Aras 4",
+        "Stairs Level 4",
+        "Block E Stairs",
+        "Block B2 Stairs",
+        "Tangga Blok E"
+      ],
+      "category": "stairs",
+      "purposes": [
+        "stairs",
+        "change floor",
+        "go up",
+        "go down",
+        "tangga"
+      ],
+      "keywords": [
+        "stair",
+        "stairs",
+        "staircase",
+        "tangga",
+        "block e",
+        "level 4"
+      ],
+      "building": "Block E",
+      "floor": 4,
+      "room_number": null,
+      "description": "Stairwells at Block E (Level 4) are situated at the upper Block E/B2 ends and the south end beside the Left Wing toilet — all stair positions are identical across Levels 1 to 4.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Stairwell (Levels 1-4)"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_CYBER_CLEAR_L2",
+      "name": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (Level 2)",
+      "aliases": [
+        "Bridge Cybersecurity",
+        "Bridge CLeaR Room",
+        "Bridge Multimedia Lab 4",
+        "Left Wing Skybridge",
+        "Cybersecurity CLeaR Bridge",
+        "Skybridge Level 2",
+        "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) Level 2"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 2"
+      ],
+      "building": "Block D",
+      "floor": 2,
+      "room_number": null,
+      "description": "Elevated skybridge on Levels 2–4 in front of Cybersecurity Competence Center & FTMK CLeaR Room (Lv 2), Multimedia Lab 4 & Wireless Lab (Lv 3), and matching bay on Lv 4, continuing to the Left Wing Toilet.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_CYBER_CLEAR_L3",
+      "name": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (Level 3)",
+      "aliases": [
+        "Bridge Cybersecurity",
+        "Bridge CLeaR Room",
+        "Bridge Multimedia Lab 4",
+        "Left Wing Skybridge",
+        "Cybersecurity CLeaR Bridge",
+        "Skybridge Level 3",
+        "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) Level 3"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 3"
+      ],
+      "building": "Block D",
+      "floor": 3,
+      "room_number": null,
+      "description": "Elevated skybridge on Levels 2–4 in front of Cybersecurity Competence Center & FTMK CLeaR Room (Lv 2), Multimedia Lab 4 & Wireless Lab (Lv 3), and matching bay on Lv 4, continuing to the Left Wing Toilet.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_CYBER_CLEAR_L4",
+      "name": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (Level 4)",
+      "aliases": [
+        "Bridge Cybersecurity",
+        "Bridge CLeaR Room",
+        "Bridge Multimedia Lab 4",
+        "Left Wing Skybridge",
+        "Cybersecurity CLeaR Bridge",
+        "Skybridge Level 4",
+        "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) Level 4"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 4"
+      ],
+      "building": "Block D",
+      "floor": 4,
+      "room_number": null,
+      "description": "Elevated skybridge on Levels 2–4 in front of Cybersecurity Competence Center & FTMK CLeaR Room (Lv 2), Multimedia Lab 4 & Wireless Lab (Lv 3), and matching bay on Lv 4, continuing to the Left Wing Toilet.",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_AI3_DB3_L2",
+      "name": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (Level 2)",
+      "aliases": [
+        "Bridge AI Lab 3",
+        "Bridge Database Lab 3",
+        "AI Lab 3 Database 3 Bridge",
+        "Right Wing Bridge",
+        "Bridge Level 2",
+        "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) Level 2"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 2"
+      ],
+      "building": "Block B",
+      "floor": 2,
+      "room_number": null,
+      "description": "Elevated bridge on Levels 2–4 in front of AI Lab 3 & Database Lab 3 (Lv 2), SKK Lab & Systems/Hardware Lab (Lv 3), and AdViT Lab & Programming Lab 3 (Lv 4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_AI3_DB3_L3",
+      "name": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (Level 3)",
+      "aliases": [
+        "Bridge AI Lab 3",
+        "Bridge Database Lab 3",
+        "AI Lab 3 Database 3 Bridge",
+        "Right Wing Bridge",
+        "Bridge Level 3",
+        "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) Level 3"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 3"
+      ],
+      "building": "Block B",
+      "floor": 3,
+      "room_number": null,
+      "description": "Elevated bridge on Levels 2–4 in front of AI Lab 3 & Database Lab 3 (Lv 2), SKK Lab & Systems/Hardware Lab (Lv 3), and AdViT Lab & Programming Lab 3 (Lv 4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_AI3_DB3_L4",
+      "name": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (Level 4)",
+      "aliases": [
+        "Bridge AI Lab 3",
+        "Bridge Database Lab 3",
+        "AI Lab 3 Database 3 Bridge",
+        "Right Wing Bridge",
+        "Bridge Level 4",
+        "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) Level 4"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 4"
+      ],
+      "building": "Block B",
+      "floor": 4,
+      "room_number": null,
+      "description": "Elevated bridge on Levels 2–4 in front of AI Lab 3 & Database Lab 3 (Lv 2), SKK Lab & Systems/Hardware Lab (Lv 3), and AdViT Lab & Programming Lab 3 (Lv 4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_LW_END_L1",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 1)",
+      "aliases": [
+        "Left Wing End Bridge",
+        "End Bridge Block D E",
+        "Bridge Toilet Left Wing",
+        "Bridge Multimedia Toilet",
+        "End of Block Bridge",
+        "Left Wing End Bridge (Multimedia - Left Wing Toilet) Level 1"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 1"
+      ],
+      "building": "Block E",
+      "floor": 1,
+      "room_number": null,
+      "description": "End-of-block connecting bridge linking Block D and Block E beside the Left Wing Toilet at the same position across all levels (Levels 1–4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_LW_END_L2",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 2)",
+      "aliases": [
+        "Left Wing End Bridge",
+        "End Bridge Block D E",
+        "Bridge Toilet Left Wing",
+        "Bridge Multimedia Toilet",
+        "End of Block Bridge",
+        "Left Wing End Bridge (Multimedia - Left Wing Toilet) Level 2"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 2"
+      ],
+      "building": "Block E",
+      "floor": 2,
+      "room_number": null,
+      "description": "End-of-block connecting bridge linking Block D and Block E beside the Left Wing Toilet at the same position across all levels (Levels 1–4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_LW_END_L3",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 3)",
+      "aliases": [
+        "Left Wing End Bridge",
+        "End Bridge Block D E",
+        "Bridge Toilet Left Wing",
+        "Bridge Multimedia Toilet",
+        "End of Block Bridge",
+        "Left Wing End Bridge (Multimedia - Left Wing Toilet) Level 3"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 3"
+      ],
+      "building": "Block E",
+      "floor": 3,
+      "room_number": null,
+      "description": "End-of-block connecting bridge linking Block D and Block E beside the Left Wing Toilet at the same position across all levels (Levels 1–4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_LW_END_L4",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 4)",
+      "aliases": [
+        "Left Wing End Bridge",
+        "End Bridge Block D E",
+        "Bridge Toilet Left Wing",
+        "Bridge Multimedia Toilet",
+        "End of Block Bridge",
+        "Left Wing End Bridge (Multimedia - Left Wing Toilet) Level 4"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 4"
+      ],
+      "building": "Block E",
+      "floor": 4,
+      "room_number": null,
+      "description": "End-of-block connecting bridge linking Block D and Block E beside the Left Wing Toilet at the same position across all levels (Levels 1–4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_RW_END_L1",
+      "name": "Right Wing End Bridge (Block B - Block C End) (Level 1)",
+      "aliases": [
+        "Right Wing End Bridge",
+        "End Bridge Block B C",
+        "End of Block Bridge",
+        "Right Wing End Bridge (Block B - Block C End) Level 1"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 1"
+      ],
+      "building": "Block B",
+      "floor": 1,
+      "room_number": null,
+      "description": "End-of-block connecting bridge linking the south ends of Block B and Block C at the same position across all levels (Levels 1–4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_RW_END_L2",
+      "name": "Right Wing End Bridge (Block B - Block C End) (Level 2)",
+      "aliases": [
+        "Right Wing End Bridge",
+        "End Bridge Block B C",
+        "End of Block Bridge",
+        "Right Wing End Bridge (Block B - Block C End) Level 2"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 2"
+      ],
+      "building": "Block B",
+      "floor": 2,
+      "room_number": null,
+      "description": "End-of-block connecting bridge linking the south ends of Block B and Block C at the same position across all levels (Levels 1–4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_RW_END_L3",
+      "name": "Right Wing End Bridge (Block B - Block C End) (Level 3)",
+      "aliases": [
+        "Right Wing End Bridge",
+        "End Bridge Block B C",
+        "End of Block Bridge",
+        "Right Wing End Bridge (Block B - Block C End) Level 3"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 3"
+      ],
+      "building": "Block B",
+      "floor": 3,
+      "room_number": null,
+      "description": "End-of-block connecting bridge linking the south ends of Block B and Block C at the same position across all levels (Levels 1–4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
+      ],
+      "is_active": true
+    },
+    {
+      "id": "BRIDGE_RW_END_L4",
+      "name": "Right Wing End Bridge (Block B - Block C End) (Level 4)",
+      "aliases": [
+        "Right Wing End Bridge",
+        "End Bridge Block B C",
+        "End of Block Bridge",
+        "Right Wing End Bridge (Block B - Block C End) Level 4"
+      ],
+      "category": "bridge",
+      "purposes": [
+        "cross block",
+        "bridge",
+        "skybridge",
+        "walkway"
+      ],
+      "keywords": [
+        "bridge",
+        "skybridge",
+        "jambatan",
+        "jejantas",
+        "walkway",
+        "level 4"
+      ],
+      "building": "Block B",
+      "floor": 4,
+      "room_number": null,
+      "description": "End-of-block connecting bridge linking the south ends of Block B and Block C at the same position across all levels (Levels 1–4).",
+      "opening_hours": {
+        "weekday": "24 hours",
+        "weekend": "24 hours"
+      },
+      "capacity": null,
+      "facilities": [
+        "Covered Inter-Block Bridge"
       ],
       "is_active": true
     }

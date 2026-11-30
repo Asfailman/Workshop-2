@@ -204,7 +204,9 @@
 </div>
 <!-- Quick Category Filter Chips (IOI Mall Style) -->
 <div class="flex gap-1.5 overflow-x-auto no-scrollbar pt-0.5" id="categoryChips">
-<button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-600 text-white" data-cat="ALL">All (74)</button>
+<button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-600 text-white" data-cat="ALL">All</button>
+<button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Surau">🕌 Surau</button>
+<button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Toilets">🚻 Toilets</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="AI &amp; Research">AI &amp; Research</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Software &amp; Network">Software &amp; Net</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Lecture Room">Lecture Rooms</button>
@@ -315,20 +317,26 @@
 <!-- Simulated Autonomous Service Robot Avatar -->
 <div class="absolute hidden pointer-events-none z-40" id="robotAvatar" style="left: 44.8%; top: 36.8%; transform-origin: 0 0;">
   <div class="w-7 h-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500 border-2 border-white shadow-xl flex items-center justify-center text-sm">🤖</div>
-  <div class="absolute left-0 -top-6 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 rounded bg-slate-900/95 text-emerald-300 font-extrabold text-[9px] border border-emerald-500/60 shadow">Distance</div>
+  <div id="robotAvatarBadge" class="absolute left-0 -top-6 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 rounded bg-slate-900/95 text-emerald-300 font-extrabold text-[9px] border border-emerald-500/60 shadow">Distance</div>
 </div>
 </div>
 <div class="absolute left-3 bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-[11px] font-semibold text-slate-700 shadow-lg" id="facilityLegend">
 <span class="text-slate-500 uppercase tracking-wide text-[10px]">Map key</span>
 <span class="inline-flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-sm bg-sky-600"></span> Rooms</span>
+<span class="inline-flex items-center gap-1.5"><span aria-hidden="true">🕌</span> Surau</span>
 <span class="inline-flex items-center gap-1.5"><span aria-hidden="true">🚻</span> Toilets</span>
-<span class="inline-flex items-center gap-1.5">🪜 Stairs</span>
+<span class="inline-flex items-center gap-1.5"><span aria-hidden="true">🪜</span> Stairs</span>
+<span class="inline-flex items-center gap-1.5"><span aria-hidden="true">🌉</span> Bridges</span>
 <span class="inline-flex items-center gap-1.5"><span aria-hidden="true">↕</span> Lift</span>
 </div></div>
 <!-- Bottom Wayfinding Step-by-Step & Robot Action Bar (IOI City Mall Style) -->
 <div id="bottomActionBar" class="bg-slate-900/95 border-t border-slate-800 px-3 py-2 z-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
 <div class="flex-1 text-xs text-slate-300 truncate" id="routeStepsBar"><span class="font-semibold text-sky-400">Wayfinding:</span> Select a room to highlight its location and corridor route.</div>
 <div class="flex items-center gap-2 shrink-0">
+<div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700" title="Choose multi-floor movement mode">
+<button class="px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 text-white transition" id="btnModeLift" type="button">↕ Lift</button>
+<button class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition" id="btnModeStairs" type="button">🪜 Stairs</button>
+</div>
 <button class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow transition" id="btnSimulateRobot" title="Animate Autonomous Service Robot Along Corridor Waypoints">
           ▶ Distance
         </button>
@@ -344,7 +352,7 @@
     <div class="px-4 py-3 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between">
       <div>
         <h2 class="text-xs font-extrabold text-white uppercase tracking-wider">ftmk_map.geojson — Complete 3D Indoor Map Dataset</h2>
-        <p class="text-[11px] text-slate-400" id="geoJsonSummaryText">220 3D Features across Aras 1–4 (Floor Slabs, Corridors, 86 Extruded Room/Wing Polygons, 32 3D Facility Blocks, POIs &amp; Graph)</p>
+        <p class="text-[11px] text-slate-400" id="geoJsonSummaryText">248 GeoJSON Features across Aras 1–4 (Floor Slabs, Corridors, 73 Rooms, 16 Wings, 21 Surau/Toilet 3D Blocks, POIs &amp; Graph)</p>
       </div>
       <div class="flex items-center gap-2">
         <button class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-[11px] font-bold text-white shadow" id="btnDownloadGeoJson">⬇ Download .geojson</button>
@@ -377,80 +385,126 @@
     const CORRIDOR_NODES = {
       // Central Block A nodes & main road exits
       "HUB_A_TOP":   { x: 45.0, y: 33.2, label: "Block A North" },
+      "HUB_A_SURAU": { x: 41.7, y: 35.8, label: "Block A Level 1 Surau" },
       "HUB_A_LOBBY": { x: 44.8, y: 36.8, label: "Block A Main Lobby" },
       "HUB_A_LIFT":  { x: 46.0, y: 37.8, label: "Block A Lift / Stairs" },
       "HUB_A_CACT":  { x: 40.5, y: 40.6, label: "Block A West Road Exit" },
       "HUB_A_CENTER":{ x: 44.8, y: 41.6, label: "Block A Central Road Exit" },
       "HUB_A_RIGHT": { x: 49.0, y: 41.2, label: "Block A East Road Exit" },
 
-      // Left Wing Road Spine (Strictly along the center of the beige corridor road between B1/C1 and B2/C2)
+      // Left Wing Road Spine (Outer C1/Block D vs Inner C2/Block E connected at real Bridges)
       "LW_J1":       { x: 37.2, y: 42.2, label: "Wing B Upper Road" },
       "LW_J2":       { x: 34.0, y: 46.1, label: "Wing B1/B2 Center Road" },
       "LW_J3":       { x: 30.8, y: 50.0, label: "Wing B/C Road Junction" },
-      "LW_J4":       { x: 27.6, y: 54.0, label: "Block C Upper Road (VR / e-Sport)" },
-      "LW_J5":       { x: 24.8, y: 57.6, label: "Block C Mid-Upper Road (BK 14)" },
-      "LW_J6":       { x: 22.0, y: 61.2, label: "Block C Mid Road (Common Rm / BK 13)" },
-      "LW_J7":       { x: 19.3, y: 64.8, label: "Block C Lower Road (BK 12 / MTDS)" },
-      "LW_J8":       { x: 16.8, y: 68.4, label: "Block C South Road (BK 9 & 10)" },
+      "LW_BRIDGE_UPPER": { x: 28.0, y: 54.4, label: "Left Wing Bridge (CLeaR / Cybersecurity / Multimedia 4)" },
+      "LW_J4":       { x: 26.2, y: 53.5, label: "Block D Outer Road (CLeaR / Multimedia 4 / VR)" },
+      "LW_J5":       { x: 23.4, y: 57.3, label: "Block D Outer Road (Games / BK 14)" },
+      "LW_J6":       { x: 20.6, y: 61.1, label: "Block D Outer Road (Multimedia 2-3 / Common Rm)" },
+      "LW_J7":       { x: 17.8, y: 65.0, label: "Block D Outer Road (Multimedia 1 / Shooting Studio / BK 11-12)" },
+      "LW_J8":       { x: 15.8, y: 68.4, label: "Block D Outer South Road (BK 9 & 10)" },
+      "LW_IN_5":     { x: 27.6, y: 58.2, label: "Block E Inner Road (Cybersecurity / Wireless / e-Sport)" },
+      "LW_IN_6":     { x: 24.8, y: 62.2, label: "Block E Inner Road (CCNA / Security 2 / BK 13)" },
+      "LW_IN_7":     { x: 22.0, y: 66.2, label: "Block E Inner Road (Fiber Optic / MTDS)" },
+      "LW_BRIDGE_END":   { x: 19.2, y: 70.6, label: "Left Wing End Bridge (Multimedia - Left Wing Toilet)" },
+      "LW_SOUTH_TOILET": { x: 21.4, y: 73.2, label: "Left Wing South Toilet & Stairs" },
 
-      // Right Wing Road Spine (Strictly along the center of the beige corridor road between D1/E1 and D2/E2)
+      // Right Wing Road Spine (Inner Block B/E2 vs Outer Block C/E1 connected by ONLY 2 Bridges: Upper & End)
       "RW_J1":       { x: 52.5, y: 42.5, label: "Wing D Upper Road" },
       "RW_J2":       { x: 56.3, y: 46.1, label: "Wing D1/D2 Center Road" },
       "RW_J3":       { x: 59.6, y: 50.2, label: "Wing D/E Road Junction" },
-      "RW_J4":       { x: 62.6, y: 54.0, label: "Block E Upper Road (SE Lab 1)" },
-      "RW_J5":       { x: 65.5, y: 57.8, label: "Block E Mid-Upper Road (SE Lab 2 / BK 6)" },
-      "RW_J6":       { x: 68.4, y: 61.5, label: "Block E Mid Road (SE Lab 3)" },
-      "RW_J7":       { x: 71.5, y: 65.6, label: "Block E Mid-Lower Road (BK 5 / Prog Lab 1)" },
-      "RW_J8":       { x: 74.8, y: 69.8, label: "Block E Lower Road (BK 3 / Prog Lab 2)" },
-      "RW_J9":       { x: 78.0, y: 74.0, label: "Block E South Road (BK 1 / BIOCORE)" },
-      "RW_J10":      { x: 80.2, y: 76.8, label: "Block E Road End (OPTIMASS)" },
+      "RW_J4":       { x: 61.8, y: 54.4, label: "Right Wing Upper Junction" },
+      "RW_BRIDGE_UPPER": { x: 62.9, y: 55.2, label: "Right Wing Upper Bridge (AI Lab 3 ↔ Database Lab 3)" },
+      "RW_J5":       { x: 62.6, y: 57.8, label: "Block B Inner Road (AI Lab 3 / SKK / AdViT / BK 6-8)" },
+      "RW_J6":       { x: 65.2, y: 61.5, label: "Block B Inner Mid Road" },
+      "RW_MID_WC_B": { x: 64.2, y: 63.0, label: "Block B Mid Toilet & Stairs" },
+      "RW_J7":       { x: 68.2, y: 65.8, label: "Block B Inner Road (AI Lab 1 / Robotics / Prog Lab 1 / INFORSNET)" },
+      "RW_J8":       { x: 71.2, y: 70.0, label: "Block B Inner Road (AI Lab 2 / BITI / Prog Lab 2)" },
+      "RW_J9":       { x: 74.2, y: 74.2, label: "Block B Inner Road (ReCap / IDEAL / BIOCORE)" },
+      "RW_J10":      { x: 76.8, y: 77.8, label: "Block B Inner South Road (AI Lab 4 / IS3 / OPTIMASS)" },
+      "RW_BRIDGE_END":   { x: 79.0, y: 76.8, label: "Right Wing End Bridge (Block B ↔ Block C)" },
+      "RW_SOUTH_TOILET": { x: 77.5, y: 81.8, label: "Block B South-End Toilet & Stairs" },
 
-      // Dedicated E1-side corridor branch. This follows the beige walkway
-      // between the purple E1 rooms and the brown E2 rooms on the Level 1 plan.
-      "E1_CORRIDOR_1": { x: 68.0, y: 58.5, label: "E1/E2 Corridor — Upper" },
-      "E1_CORRIDOR_2": { x: 71.5, y: 62.0, label: "E1/E2 Corridor — Upper-Middle" },
-      "E1_CORRIDOR_3": { x: 75.0, y: 66.0, label: "E1/E2 Corridor — Middle" },
-      "E1_CORRIDOR_4": { x: 78.0, y: 70.0, label: "E1 Corridor — Lower" },
-      "E1_LR1_DOOR":   { x: 80.0, y: 73.5, label: "Block E1 — Lecture Room 1 Entrance" }
+      // Block C / E1 outer corridor branch (connected to Block B ONLY via Upper Bridge & End Bridge)
+      "E1_CORRIDOR_1": { x: 65.6, y: 56.2, label: "Block C Outer Road (Database 3-2 / SE 1-2 / Systems / Prog 3-4)" },
+      "E1_CORRIDOR_2": { x: 70.2, y: 61.8, label: "Block C Outer Mid Road (Database 1 / SE 3 / Network 1 / BITD / WC)" },
+      "E1_CORRIDOR_3": { x: 74.8, y: 65.2, label: "Block C Outer Road (Network 2 / Executive / BK 5)" },
+      "E1_CORRIDOR_4": { x: 78.2, y: 70.0, label: "Block C Outer Road (PET Lab / Workshop / BK 2-4)" },
+      "E1_LR1_DOOR":   { x: 80.6, y: 73.6, label: "Block C Outer Lower Stairs & BK 1" }
     };
 
     const CORRIDOR_EDGES = [
       // Block A internal to main corridor road
       ["HUB_A_TOP", "HUB_A_LOBBY"],
+      ["HUB_A_LOBBY", "HUB_A_SURAU"],
+      ["HUB_A_SURAU", "HUB_A_CACT"],
       ["HUB_A_LOBBY", "HUB_A_LIFT"],
       ["HUB_A_LOBBY", "HUB_A_CENTER"],
       ["HUB_A_LIFT", "HUB_A_CENTER"],
       ["HUB_A_CENTER", "HUB_A_CACT"],
       ["HUB_A_CENTER", "HUB_A_RIGHT"],
 
-      // Left Wing Corridor Road Spine
+      // Left Wing Corridors + 2 Real Bridges (Upper CLeaR/Cyber/MM4 Bridge & End Bridge)
       ["HUB_A_CACT", "LW_J1"],
       ["LW_J1", "LW_J2"],
       ["LW_J2", "LW_J3"],
       ["LW_J3", "LW_J4"],
+      ["LW_J3", "LW_BRIDGE_UPPER"],
+      ["LW_J4", "LW_BRIDGE_UPPER"],
+      ["LW_BRIDGE_UPPER", "LW_IN_5"],
       ["LW_J4", "LW_J5"],
       ["LW_J5", "LW_J6"],
       ["LW_J6", "LW_J7"],
       ["LW_J7", "LW_J8"],
+      ["LW_IN_5", "LW_IN_6"],
+      ["LW_IN_6", "LW_IN_7"],
+      ["LW_IN_7", "LW_SOUTH_TOILET"],
+      ["LW_IN_7", "LW_BRIDGE_END"],
+      ["LW_J7", "LW_BRIDGE_END"],
+      ["LW_J8", "LW_BRIDGE_END"],
+      ["LW_BRIDGE_END", "LW_SOUTH_TOILET"],
 
-      // Right Wing Corridor Road Spine
+      // Right Wing Corridors + ONLY 2 Real Bridges (Upper Bridge at AI Lab 3/DB 3 & End Bridge; NO middle bridge!)
       ["HUB_A_RIGHT", "RW_J1"],
       ["RW_J1", "RW_J2"],
       ["RW_J2", "RW_J3"],
       ["RW_J3", "RW_J4"],
+      ["RW_J4", "RW_BRIDGE_UPPER"],
       ["RW_J4", "RW_J5"],
+      ["RW_BRIDGE_UPPER", "RW_J5"],
+      ["RW_BRIDGE_UPPER", "E1_CORRIDOR_1"],
       ["RW_J5", "RW_J6"],
+      ["RW_J6", "RW_MID_WC_B"],
+      ["RW_MID_WC_B", "RW_J7"],
       ["RW_J6", "RW_J7"],
       ["RW_J7", "RW_J8"],
       ["RW_J8", "RW_J9"],
       ["RW_J9", "RW_J10"],
+      ["RW_J10", "RW_BRIDGE_END"],
+      ["RW_J10", "RW_SOUTH_TOILET"],
+      ["RW_BRIDGE_END", "RW_SOUTH_TOILET"],
 
-      // E1-specific route branch: do not send Lecture Room 1 through E2.
-      ["RW_J4", "E1_CORRIDOR_1"],
+      // Block C / E1 outer corridor chain connecting ONLY via Upper Bridge & End Bridge
       ["E1_CORRIDOR_1", "E1_CORRIDOR_2"],
       ["E1_CORRIDOR_2", "E1_CORRIDOR_3"],
       ["E1_CORRIDOR_3", "E1_CORRIDOR_4"],
-      ["E1_CORRIDOR_4", "E1_LR1_DOOR"]
+      ["E1_CORRIDOR_4", "E1_LR1_DOOR"],
+      ["E1_LR1_DOOR", "RW_BRIDGE_END"]
+    ];
+
+    // 15 Stairwell waypoints used when multi-floor mode uses Stairs (moving path only, no 3D box)
+    const STAIRWAY_NODES = [
+      { node: "HUB_A_LIFT",      label: "Block A Central Stairs" },
+      { node: "LW_J1",           label: "Block B2 / E Upper Stairs" },
+      { node: "LW_J3",           label: "Left Wing Upper Stairs" },
+      { node: "LW_J6",           label: "Block D Mid Stairs" },
+      { node: "LW_SOUTH_TOILET", label: "Left Wing South Stairs" },
+      { node: "RW_J1",           label: "Block B Upper Stairs" },
+      { node: "RW_J3",           label: "Block C Upper Stairs" },
+      { node: "RW_J4",           label: "Block B Upper Stairs (AI Lab 3)" },
+      { node: "RW_MID_WC_B",     label: "Block B Mid Stairs" },
+      { node: "E1_CORRIDOR_2",   label: "Block C Mid Stairs" },
+      { node: "E1_LR1_DOOR",     label: "Block C Lower Stairs" },
+      { node: "RW_SOUTH_TOILET", label: "Block B South-End Stairs" }
     ];
 
     const START_POINTS = {
@@ -475,16 +529,16 @@
       { id: "A1_C1_4", floor: 1, block: "Block C1", roomNo: "4", name: "Lecture Room 12", malay: "Bilik Kuliah 12", cat: "Lecture Room", x: 16.55, y: 64.78, wp: "LW_J7" },
       { id: "A1_C1_5", floor: 1, block: "Block C1", roomNo: "5", name: "Lecture Room 11", malay: "Bilik Kuliah 11", cat: "Lecture Room", x: 14.79, y: 64.69, wp: "LW_J7" },
       { id: "A1_C1_6", floor: 1, block: "Block C1", roomNo: "6", name: "Lecture Room 9 & 10", malay: "Bilik Kuliah 9 & 10", cat: "Lecture Room", x: 15.8, y: 71.31, wp: "LW_J8" },
-      { id: "A1_C2_1", floor: 1, block: "Block C2", roomNo: "1", name: "e-Sport Lab", malay: "Makmal e-Sport", cat: "Multimedia & VR", x: 28.08, y: 58.93, wp: "LW_J5" },
-      { id: "A1_C2_2", floor: 1, block: "Block C2", roomNo: "2", name: "Lecture Room 13", malay: "Bilik Kuliah 13", cat: "Lecture Room", x: 25.3, y: 62.88, wp: "LW_J6" },
-      { id: "A1_C2_3", floor: 1, block: "Block C2", roomNo: "3", name: "MTDS Lab", malay: "Makmal MTDS", cat: "Software & Network", x: 22.57, y: 66.73, wp: "LW_J7" },
-      { id: "A1_E1_1", floor: 1, block: "Block E1", roomNo: "1", name: "Software Engineering Lab 1", malay: "Makmal Kejuruteraan Perisian 1", cat: "Software & Network", x: 63.98, y: 53.67, wp: "RW_J4" },
-      { id: "A1_E1_2", floor: 1, block: "Block E1", roomNo: "2", name: "Software Engineering Lab 2", malay: "Makmal Kejuruteraan Perisian 2", cat: "Software & Network", x: 67.02, y: 57.96, wp: "RW_J5" },
-      { id: "A1_E1_3", floor: 1, block: "Block E1", roomNo: "3", name: "Software Engineering Lab 3", malay: "Makmal Kejuruteraan Perisian 3", cat: "Software & Network", x: 69.97, y: 62.12, wp: "RW_J6" },
-      { id: "A1_E1_4", floor: 1, block: "Block E1", roomNo: "4", name: "Lecture Room 5", malay: "Bilik Kuliah 5", cat: "Lecture Room", x: 75.09, y: 66.92, wp: "RW_J7" },
-      { id: "A1_E1_5", floor: 1, block: "Block E1", roomNo: "5", name: "Lecture Room 4", malay: "Bilik Kuliah 4", cat: "Lecture Room", x: 76.81, y: 69.35, wp: "RW_J8" },
-      { id: "A1_E1_6", floor: 1, block: "Block E1", roomNo: "6", name: "Lecture Room 3", malay: "Bilik Kuliah 3", cat: "Lecture Room", x: 78.62, y: 69.05, wp: "RW_J8" },
-      { id: "A1_E1_7", floor: 1, block: "Block E1", roomNo: "7", name: "Lecture Room 2", malay: "Bilik Kuliah 2", cat: "Lecture Room", x: 80.03, y: 73.9, wp: "RW_J9" },
+      { id: "A1_C2_1", floor: 1, block: "Block C2", roomNo: "1", name: "e-Sport Lab", malay: "Makmal e-Sport", cat: "Multimedia & VR", x: 28.08, y: 58.93, wp: "LW_IN_5" },
+      { id: "A1_C2_2", floor: 1, block: "Block C2", roomNo: "2", name: "Lecture Room 13", malay: "Bilik Kuliah 13", cat: "Lecture Room", x: 25.3, y: 62.88, wp: "LW_IN_6" },
+      { id: "A1_C2_3", floor: 1, block: "Block C2", roomNo: "3", name: "MTDS Lab", malay: "Makmal MTDS", cat: "Software & Network", x: 22.57, y: 66.73, wp: "LW_IN_7" },
+      { id: "A1_E1_1", floor: 1, block: "Block E1", roomNo: "1", name: "Software Engineering Lab 1", malay: "Makmal Kejuruteraan Perisian 1", cat: "Software & Network", x: 63.98, y: 53.67, wp: "E1_CORRIDOR_1" },
+      { id: "A1_E1_2", floor: 1, block: "Block E1", roomNo: "2", name: "Software Engineering Lab 2", malay: "Makmal Kejuruteraan Perisian 2", cat: "Software & Network", x: 67.02, y: 57.96, wp: "E1_CORRIDOR_1" },
+      { id: "A1_E1_3", floor: 1, block: "Block E1", roomNo: "3", name: "Software Engineering Lab 3", malay: "Makmal Kejuruteraan Perisian 3", cat: "Software & Network", x: 69.97, y: 62.12, wp: "E1_CORRIDOR_2" },
+      { id: "A1_E1_4", floor: 1, block: "Block E1", roomNo: "4", name: "Lecture Room 5", malay: "Bilik Kuliah 5", cat: "Lecture Room", x: 75.09, y: 66.92, wp: "E1_CORRIDOR_3" },
+      { id: "A1_E1_5", floor: 1, block: "Block E1", roomNo: "5", name: "Lecture Room 4", malay: "Bilik Kuliah 4", cat: "Lecture Room", x: 76.81, y: 69.35, wp: "E1_CORRIDOR_3" },
+      { id: "A1_E1_6", floor: 1, block: "Block E1", roomNo: "6", name: "Lecture Room 3", malay: "Bilik Kuliah 3", cat: "Lecture Room", x: 78.62, y: 69.05, wp: "E1_CORRIDOR_4" },
+      { id: "A1_E1_7", floor: 1, block: "Block E1", roomNo: "7", name: "Lecture Room 2", malay: "Bilik Kuliah 2", cat: "Lecture Room", x: 80.03, y: 73.9, wp: "E1_LR1_DOOR" },
       { id: "A1_E1_8", floor: 1, block: "Block E1", roomNo: "8", name: "Lecture Room 1", malay: "Bilik Kuliah 1", cat: "Lecture Room", x: 82.44, y: 74.44, wp: "E1_LR1_DOOR" },
       { id: "A1_E2_1", floor: 1, block: "Block E2", roomNo: "1", name: "Lecture Room 6", malay: "Bilik Kuliah 6", cat: "Lecture Room", x: 61.72, y: 58.47, wp: "RW_J5" },
       { id: "A1_E2_2", floor: 1, block: "Block E2", roomNo: "2", name: "Lecture Room 7", malay: "Bilik Kuliah 7", cat: "Lecture Room", x: 60.53, y: 62.06, wp: "RW_J5" },
@@ -500,14 +554,14 @@
       { id: "A2_C1_2", floor: 2, block: "Block C1", roomNo: "2", name: "Computer Games Lab", malay: "Makmal Permainan Komputer", cat: "Multimedia & VR", x: 22.39, y: 56.69, wp: "LW_J5" },
       { id: "A2_C1_3", floor: 2, block: "Block C1", roomNo: "3", name: "Multimedia Lab 2", malay: "Makmal Multimedia 2", cat: "Multimedia & VR", x: 19.61, y: 60.62, wp: "LW_J6" },
       { id: "A2_C1_4", floor: 2, block: "Block C1", roomNo: "4", name: "Multimedia Lab 1", malay: "Makmal Multimedia 1", cat: "Multimedia & VR", x: 15.68, y: 66.2, wp: "LW_J7" },
-      { id: "A2_C2_1", floor: 2, block: "Block C2", roomNo: "1", name: "Cybersecurity Competence Center", malay: "Cybersecurity Competence Center", cat: "Software & Network", x: 28.14, y: 59.06, wp: "LW_J5" },
-      { id: "A2_C2_2", floor: 2, block: "Block C2", roomNo: "2", name: "CCNA & CCNP Lab", malay: "Makmal CCNA & CCNP", cat: "Software & Network", x: 25.34, y: 63.02, wp: "LW_J6" },
-      { id: "A2_C2_3", floor: 2, block: "Block C2", roomNo: "3", name: "Fiber Optic Lab", malay: "Makmal Fiber Optic", cat: "Software & Network", x: 22.62, y: 66.87, wp: "LW_J7" },
-      { id: "A2_E1_1", floor: 2, block: "Block E1", roomNo: "1", name: "Database Lab 3", malay: "Makmal Pangkalan Data 3", cat: "Software & Network", x: 64.02, y: 53.78, wp: "RW_J4" },
-      { id: "A2_E1_2", floor: 2, block: "Block E1", roomNo: "2", name: "Database Lab 2", malay: "Makmal Pangkalan Data 2", cat: "Software & Network", x: 67.05, y: 58.08, wp: "RW_J5" },
-      { id: "A2_E1_3", floor: 2, block: "Block E1", roomNo: "3", name: "Database Lab 1", malay: "Makmal Pangkalan Data 1", cat: "Software & Network", x: 70.0, y: 62.23, wp: "RW_J6" },
-      { id: "A2_E1_4", floor: 2, block: "Block E1", roomNo: "4", name: "Network Lab 2", malay: "Makmal Rangkaian 2", cat: "Software & Network", x: 75.59, y: 63.61, wp: "RW_J7" },
-      { id: "A2_E1_5", floor: 2, block: "Block E1", roomNo: "5", name: "PET Research Lab", malay: "Makmal Penyelidikan PET", cat: "AI & Research", x: 76.5, y: 67.61, wp: "RW_J8" },
+      { id: "A2_C2_1", floor: 2, block: "Block C2", roomNo: "1", name: "Cybersecurity Competence Center", malay: "Cybersecurity Competence Center", cat: "Software & Network", x: 28.14, y: 59.06, wp: "LW_IN_5" },
+      { id: "A2_C2_2", floor: 2, block: "Block C2", roomNo: "2", name: "CCNA & CCNP Lab", malay: "Makmal CCNA & CCNP", cat: "Software & Network", x: 25.34, y: 63.02, wp: "LW_IN_6" },
+      { id: "A2_C2_3", floor: 2, block: "Block C2", roomNo: "3", name: "Fiber Optic Lab", malay: "Makmal Fiber Optic", cat: "Software & Network", x: 22.62, y: 66.87, wp: "LW_IN_7" },
+      { id: "A2_E1_1", floor: 2, block: "Block E1", roomNo: "1", name: "Database Lab 3", malay: "Makmal Pangkalan Data 3", cat: "Software & Network", x: 64.02, y: 53.78, wp: "E1_CORRIDOR_1" },
+      { id: "A2_E1_2", floor: 2, block: "Block E1", roomNo: "2", name: "Database Lab 2", malay: "Makmal Pangkalan Data 2", cat: "Software & Network", x: 67.05, y: 58.08, wp: "E1_CORRIDOR_1" },
+      { id: "A2_E1_3", floor: 2, block: "Block E1", roomNo: "3", name: "Database Lab 1", malay: "Makmal Pangkalan Data 1", cat: "Software & Network", x: 70.0, y: 62.23, wp: "E1_CORRIDOR_2" },
+      { id: "A2_E1_4", floor: 2, block: "Block E1", roomNo: "4", name: "Network Lab 2", malay: "Makmal Rangkaian 2", cat: "Software & Network", x: 75.59, y: 63.61, wp: "E1_CORRIDOR_3" },
+      { id: "A2_E1_5", floor: 2, block: "Block E1", roomNo: "5", name: "PET Research Lab", malay: "Makmal Penyelidikan PET", cat: "AI & Research", x: 79.25, y: 73.36, wp: "E1_CORRIDOR_4" },
       { id: "A2_E2_1", floor: 2, block: "Block E2", roomNo: "1", name: "Artificial Intelligence Lab 3", malay: "Makmal Kepintaran Buatan 3", cat: "AI & Research", x: 61.7, y: 58.48, wp: "RW_J5" },
       { id: "A2_E2_2", floor: 2, block: "Block E2", roomNo: "2", name: "Artificial Intelligence Lab 1", malay: "Makmal Kepintaran Buatan 1", cat: "AI & Research", x: 67.12, y: 66.2, wp: "RW_J7" },
       { id: "A2_E2_3", floor: 2, block: "Block E2", roomNo: "3", name: "Artificial Intelligence Lab 2", malay: "Makmal Kepintaran Buatan 2", cat: "AI & Research", x: 70.06, y: 70.36, wp: "RW_J8" },
@@ -519,19 +573,18 @@
       { id: "A3_C1_1", floor: 3, block: "Block C1", roomNo: "1", name: "Multimedia Lab 4", malay: "Makmal Multimedia 4", cat: "Multimedia & VR", x: 25.35, y: 52.52, wp: "LW_J4" },
       { id: "A3_C1_2", floor: 3, block: "Block C1", roomNo: "2", name: "Virtual Reality Lab", malay: "Makmal Realiti Maya", cat: "Multimedia & VR", x: 22.39, y: 56.69, wp: "LW_J5" },
       { id: "A3_C1_3", floor: 3, block: "Block C1", roomNo: "3", name: "Multimedia Lab 3", malay: "Makmal Multimedia 3", cat: "Multimedia & VR", x: 19.61, y: 60.62, wp: "LW_J6" },
-      { id: "A3_C1_4", floor: 3, block: "Block C1", roomNo: "4", name: "Multimedia Studio", malay: "Studio Multimedia", cat: "Multimedia & VR", x: 15.74, y: 66.19, wp: "LW_J7" },
       { id: "A3_C1_4i", floor: 3, block: "Block C1", roomNo: "4(i)", name: "Mini Theatre", malay: "Teater Mini", cat: "Multimedia & VR", x: 14.29, y: 61.52, wp: "LW_J7" },
-      { id: "A3_C1_4ii", floor: 3, block: "Block C1", roomNo: "4(ii)", name: "Audio Recording Room 1", malay: "Bilik Rakaman Audio 1", cat: "Multimedia & VR", x: 12.07, y: 63.23, wp: "LW_J7" },
-      { id: "A3_C1_4iii", floor: 3, block: "Block C1", roomNo: "4(iii)", name: "Audio Recording Room 2", malay: "Bilik Rakaman Audio 2", cat: "Multimedia & VR", x: 13.29, y: 62.47, wp: "LW_J7" },
-      { id: "A3_C1_4iv", floor: 3, block: "Block C1", roomNo: "4(iv)", name: "Shooting Studio", malay: "Studio Pengambaran", cat: "Multimedia & VR", x: 15.74, y: 66.19, wp: "LW_J7" },
-      { id: "A3_C2_1", floor: 3, block: "Block C2", roomNo: "1", name: "Huawei Lab", malay: "Makmal Huawei", cat: "Software & Network", x: 28.14, y: 59.06, wp: "LW_J5" },
-      { id: "A3_C2_2", floor: 3, block: "Block C2", roomNo: "2", name: "Security Lab 2", malay: "Makmal Keselamatan 2", cat: "Software & Network", x: 25.34, y: 63.02, wp: "LW_J6" },
-      { id: "A3_C2_3", floor: 3, block: "Block C2", roomNo: "3", name: "Wireless Lab", malay: "Makmal Tanpa Wayar", cat: "Software & Network", x: 22.62, y: 66.87, wp: "LW_J7" },
-      { id: "A3_E1_1", floor: 3, block: "Block E1", roomNo: "1", name: "Systems and Hardware Lab", malay: "Makmal Sistem dan Perkakasan", cat: "Software & Network", x: 64.02, y: 53.78, wp: "RW_J4" },
-      { id: "A3_E1_2", floor: 3, block: "Block E1", roomNo: "2", name: "Systems Lab", malay: "Makmal Sistem", cat: "Software & Network", x: 67.05, y: 58.08, wp: "RW_J5" },
-      { id: "A3_E1_3", floor: 3, block: "Block E1", roomNo: "3", name: "Network Lab 1", malay: "Makmal Rangkaian 1", cat: "Software & Network", x: 70.0, y: 62.23, wp: "RW_J6" },
-      { id: "A3_E1_4", floor: 3, block: "Block E1", roomNo: "4", name: "Executive Lab", malay: "Makmal Eksekutif", cat: "Software & Network", x: 75.59, y: 63.61, wp: "RW_J7" },
-      { id: "A3_E1_5", floor: 3, block: "Block E1", roomNo: "5", name: "Students' Workshop", malay: "Bengkel Pelajar", cat: "Software & Network", x: 78.23, y: 69.77, wp: "RW_J8" },
+      { id: "A3_C1_4ii", floor: 3, block: "Block C1", roomNo: "4(ii)", name: "Audio Recording Room 1", malay: "Bilik Rakaman Audio 1", cat: "Multimedia & VR", x: 12.46, y: 62.86, wp: "LW_J7" },
+      { id: "A3_C1_4iii", floor: 3, block: "Block C1", roomNo: "4(iii)", name: "Audio Recording Room 2", malay: "Bilik Rakaman Audio 2", cat: "Multimedia & VR", x: 11.26, y: 64.38, wp: "LW_J7" },
+      { id: "A3_C1_4iv", floor: 3, block: "Block C1", roomNo: "4(iv)", name: "Shooting Studio", malay: "Studio Pengambaran", cat: "Multimedia & VR", x: 15.75, y: 66.26, wp: "LW_J7" },
+      { id: "A3_C2_1", floor: 3, block: "Block C2", roomNo: "1", name: "Huawei Lab", malay: "Makmal Huawei", cat: "Software & Network", x: 28.14, y: 59.06, wp: "LW_IN_5" },
+      { id: "A3_C2_2", floor: 3, block: "Block C2", roomNo: "2", name: "Security Lab 2", malay: "Makmal Keselamatan 2", cat: "Software & Network", x: 25.34, y: 63.02, wp: "LW_IN_6" },
+      { id: "A3_C2_3", floor: 3, block: "Block C2", roomNo: "3", name: "Wireless Lab", malay: "Makmal Tanpa Wayar", cat: "Software & Network", x: 22.62, y: 66.87, wp: "LW_IN_7" },
+      { id: "A3_E1_1", floor: 3, block: "Block E1", roomNo: "1", name: "Systems and Hardware Lab", malay: "Makmal Sistem dan Perkakasan", cat: "Software & Network", x: 64.02, y: 53.78, wp: "E1_CORRIDOR_1" },
+      { id: "A3_E1_2", floor: 3, block: "Block E1", roomNo: "2", name: "Systems Lab", malay: "Makmal Sistem", cat: "Software & Network", x: 67.05, y: 58.08, wp: "E1_CORRIDOR_1" },
+      { id: "A3_E1_3", floor: 3, block: "Block E1", roomNo: "3", name: "Network Lab 1", malay: "Makmal Rangkaian 1", cat: "Software & Network", x: 70.0, y: 62.23, wp: "E1_CORRIDOR_2" },
+      { id: "A3_E1_4", floor: 3, block: "Block E1", roomNo: "4", name: "Executive Lab", malay: "Makmal Eksekutif", cat: "Software & Network", x: 75.59, y: 63.61, wp: "E1_CORRIDOR_3" },
+      { id: "A3_E1_5", floor: 3, block: "Block E1", roomNo: "5", name: "Students' Workshop", malay: "Bengkel Pelajar", cat: "Software & Network", x: 79.2, y: 73.2, wp: "E1_CORRIDOR_4" },
       { id: "A3_E2_1", floor: 3, block: "Block E2", roomNo: "1", name: "SKK Lab", malay: "Bengkel SKK", cat: "Software & Network", x: 61.7, y: 58.48, wp: "RW_J5" },
       { id: "A3_E2_2", floor: 3, block: "Block E2", roomNo: "2", name: "Robotics Lab", malay: "Makmal Robotik", cat: "AI & Research", x: 67.12, y: 66.2, wp: "RW_J7" },
       { id: "A3_E2_3", floor: 3, block: "Block E2", roomNo: "3", name: "BITI Workshop", malay: "Bengkel BITI", cat: "AI & Research", x: 70.06, y: 70.36, wp: "RW_J8" },
@@ -542,9 +595,9 @@
       // ---------------- ARAS 4 (LEVEL 4) ----------------
       { id: "A4_A_1", floor: 4, block: "Block A", roomNo: "1", name: "Seminar Hall", malay: "Dewan Seminar", cat: "Lobby & Admin", x: 44.88, y: 30.79, wp: "HUB_A_TOP" },
       { id: "A4_A_2", floor: 4, block: "Block A", roomNo: "2", name: "Main Meeting Room", malay: "Bilik Mesyuarat Utama", cat: "Lobby & Admin", x: 41.87, y: 40.58, wp: "HUB_A_CACT" },
-      { id: "A4_E1_1", floor: 4, block: "Block E1", roomNo: "1", name: "Programming Lab 3", malay: "Makmal Pengaturcaraan 3", cat: "Software & Network", x: 63.95, y: 53.77, wp: "RW_J4" },
-      { id: "A4_E1_2", floor: 4, block: "Block E1", roomNo: "2", name: "Programming Lab 4", malay: "Makmal Pengaturcaraan 4", cat: "Software & Network", x: 66.99, y: 58.06, wp: "RW_J5" },
-      { id: "A4_E1_3", floor: 4, block: "Block E1", roomNo: "3", name: "BITD Workshop", malay: "Bengkel BITD", cat: "Software & Network", x: 69.94, y: 62.23, wp: "RW_J6" },
+      { id: "A4_E1_1", floor: 4, block: "Block E1", roomNo: "1", name: "Programming Lab 3", malay: "Makmal Pengaturcaraan 3", cat: "Software & Network", x: 63.95, y: 53.77, wp: "E1_CORRIDOR_1" },
+      { id: "A4_E1_2", floor: 4, block: "Block E1", roomNo: "2", name: "Programming Lab 4", malay: "Makmal Pengaturcaraan 4", cat: "Software & Network", x: 66.99, y: 58.06, wp: "E1_CORRIDOR_1" },
+      { id: "A4_E1_3", floor: 4, block: "Block E1", roomNo: "3", name: "BITD Workshop", malay: "Bengkel BITD", cat: "Software & Network", x: 69.94, y: 62.23, wp: "E1_CORRIDOR_2" },
       { id: "A4_E2_1", floor: 4, block: "Block E2", roomNo: "1", name: "AdViT Research Lab", malay: "Makmal Penyelidikan AdViT", cat: "AI & Research", x: 61.61, y: 58.52, wp: "RW_J5" },
       { id: "A4_E2_2", floor: 4, block: "Block E2", roomNo: "2", name: "INFORSNET Research Lab", malay: "Makmal Penyelidikan INFORSNET", cat: "AI & Research", x: 67.06, y: 66.22, wp: "RW_J7" }
     ];
@@ -631,7 +684,119 @@
           geometry: { type: "Polygon", coordinates: [WALK_PCT.map(p => toLL(p[0], p[1]))] }
         });
       }
-      const COMPACT_BLOCKS = [{"id":"A1_A_1","ft":"room","n":"C-ACT","m":"C-ACT","b":"Block A","rn":"1","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":41.73,"cy":38.87,"w":2.1,"hp":3.26,"ang":0,"p":[[40.68,37.24],[42.78,37.24],[42.78,40.5],[40.68,40.5],[40.68,37.24]],"dx":41.73,"dy":40.5,"wp":"HUB_A_CACT","lid":"A1_CACT"},{"id":"A1_A_2","ft":"room","n":"Lobby","m":"Lobi","b":"Block A","rn":"2","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":44.9,"cy":34.6,"w":5.2,"hp":3.8,"ang":0,"p":[[42.3,32.7],[47.5,32.7],[47.5,36.5],[42.3,36.5],[42.3,32.7]],"dx":44.9,"dy":36.5,"wp":"HUB_A_CENTER","lid":"A1_LOBBY"},{"id":"A1_B_1","ft":"structural_wing","n":"Block B1 Wing","m":"Blok B1","b":"Block B1","rn":"B1","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#4fc3dc","wc":"#2c8da3","rc":"#6fd4ea","cx":32.02,"cy":42.13,"w":3.85,"hp":14.68,"ang":42,"p":[[34.59,35.2],[37.17,39.25],[29.45,49.07],[26.87,45.02],[34.59,35.2]],"dx":33.31,"dy":44.16,"wp":"LW_J2"},{"id":"A1_B_2","ft":"structural_wing","n":"Block B2 Wing","m":"Blok B2","b":"Block B2","rn":"B2","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#ff6c37","wc":"#c44518","rc":"#ff8559","cx":35.37,"cy":50.86,"w":3.99,"hp":17.04,"ang":42,"p":[[38.52,43.06],[41.19,47.25],[32.22,58.65],[29.55,54.46],[38.52,43.06]],"dx":34.04,"dy":48.76,"wp":"LW_J2"},{"id":"A1_D_1","ft":"structural_wing","n":"Block D1 Wing","m":"Blok D1","b":"Block D1","rn":"D1","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#00a86b","wc":"#006e46","rc":"#14c484","cx":58.45,"cy":42.77,"w":3.99,"hp":16.26,"ang":-42,"p":[[52.84,39.42],[55.51,35.24],[64.06,46.11],[61.39,50.3],[52.84,39.42]],"dx":57.12,"dy":44.86,"wp":"RW_J2"},{"id":"A1_D_2","ft":"structural_wing","n":"Block D2 Wing","m":"Blok D2","b":"Block D2","rn":"D2","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#ff66a3","wc":"#c23b71","rc":"#ff85b5","cx":54.29,"cy":50.24,"w":4.0,"hp":17.51,"ang":-42,"p":[[48.35,46.48],[51.03,42.28],[60.24,54.0],[57.56,58.2],[48.35,46.48]],"dx":55.64,"dy":48.14,"wp":"RW_J2"},{"id":"A1_C1_1","ft":"room","n":"Virtual Reality Studio","m":"Studio Realiti Maya","b":"Block C1","rn":"1","cat":"Multimedia & VR","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":23.49,"cy":49.59,"w":5.57,"hp":5.97,"ang":42,"p":[[23.2,44.67],[26.92,50.52],[23.78,54.51],[20.06,48.67],[23.2,44.67]],"dx":25.35,"dy":52.52,"wp":"LW_J4"},{"id":"A1_C1_2","ft":"room","n":"Lecture Room 14","m":"Bilik Kuliah 14","b":"Block C1","rn":"2","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":20.51,"cy":53.65,"w":5.55,"hp":5.72,"ang":42,"p":[[20.16,48.82],[23.87,54.65],[20.86,58.48],[17.15,52.65],[20.16,48.82]],"dx":22.37,"dy":56.56,"wp":"LW_J5"},{"id":"A1_C1_3","ft":"room","n":"Students' Common Room","m":"Bilik Umum Pelajar","b":"Block C1","rn":"3","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":17.7,"cy":57.62,"w":5.55,"hp":5.42,"ang":42,"p":[[17.27,52.9],[20.98,58.73],[18.14,62.35],[14.42,56.52],[17.27,52.9]],"dx":19.56,"dy":60.54,"wp":"LW_J6"},{"id":"A1_C1_4","ft":"room","n":"Lecture Room 12","m":"Bilik Kuliah 12","b":"Block C1","rn":"4","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":15.64,"cy":63.35,"w":2.73,"hp":3.37,"ang":42,"p":[[15.61,60.79],[17.44,63.65],[15.67,65.91],[13.84,63.04],[15.61,60.79]],"dx":16.55,"dy":64.78,"wp":"LW_J7"},{"id":"A1_C1_5","ft":"room","n":"Lecture Room 11","m":"Bilik Kuliah 11","b":"Block C1","rn":"5","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":13.9,"cy":65.81,"w":2.74,"hp":3.34,"ang":42,"p":[[13.87,63.26],[15.7,66.13],[13.94,68.36],[12.11,65.49],[13.87,63.26]],"dx":14.79,"dy":64.69,"wp":"LW_J7"},{"id":"A1_C1_6","ft":"room","n":"Lecture Room 9 & 10","m":"Bilik Kuliah 9 & 10","b":"Block C1","rn":"6","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":14.61,"cy":72.83,"w":4.59,"hp":4.55,"ang":42,"p":[[14.27,68.9],[17.34,73.72],[14.95,76.76],[11.88,71.94],[14.27,68.9]],"dx":15.8,"dy":71.31,"wp":"LW_J8"},{"id":"A1_C2_1","ft":"room","n":"e-Sport Lab","m":"Makmal e-Sport","b":"Block C2","rn":"1","cat":"Multimedia & VR","lvl":1,"bh":0.0,"h":3.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":29.94,"cy":61.85,"w":5.56,"hp":5.81,"ang":42,"p":[[29.61,56.99],[33.33,62.82],[30.27,66.71],[26.55,60.87],[29.61,56.99]],"dx":28.08,"dy":58.93,"wp":"LW_J5"},{"id":"A1_C2_2","ft":"room","n":"Lecture Room 13","m":"Bilik Kuliah 13","b":"Block C2","rn":"2","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":27.16,"cy":65.79,"w":5.55,"hp":5.32,"ang":42,"p":[[26.7,61.1],[30.41,66.92],[27.61,70.48],[23.9,64.65],[26.7,61.1]],"dx":25.3,"dy":62.88,"wp":"LW_J6"},{"id":"A1_C2_3","ft":"room","n":"MTDS Lab","m":"Makmal MTDS","b":"Block C2","rn":"3","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":24.43,"cy":69.65,"w":5.55,"hp":5.52,"ang":42,"p":[[24.02,64.89],[27.73,70.71],[24.83,74.41],[21.12,68.58],[24.02,64.89]],"dx":22.57,"dy":66.73,"wp":"LW_J7"},{"id":"A1_E1_1","ft":"room","n":"Software Engineering Lab 1","m":"Makmal Kejuruteraan Perisian 1","b":"Block E1","rn":"1","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":66.25,"cy":50.11,"w":6.77,"hp":6.09,"ang":-42,"p":[[62.38,51.63],[66.91,44.52],[70.11,48.6],[65.58,55.71],[62.38,51.63]],"dx":63.98,"dy":53.67,"wp":"RW_J4"},{"id":"A1_E1_2","ft":"room","n":"Software Engineering Lab 2","m":"Makmal Kejuruteraan Perisian 2","b":"Block E1","rn":"2","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":69.28,"cy":54.41,"w":6.77,"hp":6.07,"ang":-42,"p":[[65.42,55.93],[69.95,48.82],[73.14,52.88],[68.62,59.99],[65.42,55.93]],"dx":67.02,"dy":57.96,"wp":"RW_J5"},{"id":"A1_E1_3","ft":"room","n":"Software Engineering Lab 3","m":"Makmal Kejuruteraan Perisian 3","b":"Block E1","rn":"3","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":72.23,"cy":58.57,"w":6.75,"hp":5.78,"ang":-42,"p":[[68.45,60.19],[72.97,53.09],[76.01,56.96],[71.49,64.06],[68.45,60.19]],"dx":69.97,"dy":62.12,"wp":"RW_J6"},{"id":"A1_E1_4","ft":"room","n":"Lecture Room 5","m":"Bilik Kuliah 5","b":"Block E1","rn":"4","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":76.09,"cy":65.35,"w":2.99,"hp":3.52,"ang":-42,"p":[[74.16,65.74],[76.16,62.61],[78.01,64.97],[76.02,68.1],[74.16,65.74]],"dx":75.09,"dy":66.92,"wp":"RW_J7"},{"id":"A1_E1_5","ft":"room","n":"Lecture Room 4","m":"Bilik Kuliah 4","b":"Block E1","rn":"5","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":77.81,"cy":67.79,"w":2.98,"hp":3.16,"ang":-42,"p":[[75.98,68.3],[77.98,65.16],[79.64,67.28],[77.64,70.41],[75.98,68.3]],"dx":76.81,"dy":69.35,"wp":"RW_J8"},{"id":"A1_E1_6","ft":"room","n":"Lecture Room 3","m":"Bilik Kuliah 3","b":"Block E1","rn":"6","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":79.43,"cy":70.08,"w":2.98,"hp":3.08,"ang":-42,"p":[[77.62,70.61],[79.62,67.48],[81.24,69.54],[79.24,72.68],[77.62,70.61]],"dx":78.62,"dy":69.05,"wp":"RW_J8"},{"id":"A1_E1_7","ft":"room","n":"Lecture Room 2","m":"Bilik Kuliah 2","b":"Block E1","rn":"7","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":81.03,"cy":72.34,"w":2.98,"hp":3.1,"ang":-42,"p":[[79.22,72.86],[81.21,69.74],[82.84,71.81],[80.85,74.94],[79.22,72.86]],"dx":80.03,"dy":73.9,"wp":"RW_J9"},{"id":"A1_E1_8","ft":"room","n":"Lecture Room 1","m":"Bilik Kuliah 1","b":"Block E1","rn":"8","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":83.32,"cy":75.57,"w":2.98,"hp":3.37,"ang":-42,"p":[[81.44,76.01],[83.43,72.88],[85.21,75.14],[83.21,78.27],[81.44,76.01]],"dx":82.44,"dy":74.44,"wp":"E1_LR1_DOOR","lid":"A3_LECTURE_1"},{"id":"A1_E2_1","ft":"room","n":"Lecture Room 6","m":"Bilik Kuliah 6","b":"Block E2","rn":"1","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":61.1,"cy":59.45,"w":1.88,"hp":5.57,"ang":-42,"p":[[59.0,58.57],[60.26,56.6],[63.19,60.33],[61.93,62.3],[59.0,58.57]],"dx":61.72,"dy":58.47,"wp":"RW_J5"},{"id":"A1_E2_2","ft":"room","n":"Lecture Room 7","m":"Bilik Kuliah 7","b":"Block E2","rn":"2","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":59.56,"cy":63.59,"w":2.92,"hp":2.9,"ang":-42,"p":[[57.82,64.15],[59.77,61.09],[61.29,63.03],[59.34,66.09],[57.82,64.15]],"dx":60.53,"dy":62.06,"wp":"RW_J5"},{"id":"A1_E2_3","ft":"room","n":"Lecture Room 8","m":"Bilik Kuliah 8","b":"Block E2","rn":"3","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":58.11,"cy":61.55,"w":2.91,"hp":2.69,"ang":-42,"p":[[56.43,62.18],[58.38,59.12],[59.79,60.92],[57.85,63.98],[56.43,62.18]],"dx":59.09,"dy":60.02,"wp":"RW_J5"},{"id":"A1_E2_4","ft":"room","n":"Programming Lab 1","m":"Makmal Pengaturcaraan 1","b":"Block E2","rn":"4","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":65.23,"cy":69.02,"w":5.53,"hp":5.67,"ang":-42,"p":[[61.89,70.02],[65.59,64.21],[68.57,68.01],[64.87,73.82],[61.89,70.02]],"dx":67.08,"dy":66.11,"wp":"RW_J7"},{"id":"A1_E2_5","ft":"room","n":"Programming Lab 2","m":"Makmal Pengaturcaraan 2","b":"Block E2","rn":"5","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":68.16,"cy":73.17,"w":5.56,"hp":5.97,"ang":-42,"p":[[64.74,74.09],[68.45,68.26],[71.59,72.25],[67.87,78.09],[64.74,74.09]],"dx":70.02,"dy":70.25,"wp":"RW_J8"},{"id":"A1_E2_6","ft":"room","n":"BIOCORE Research Lab","m":"Makmal Penyelidikan BIOCORE","b":"Block E2","rn":"6","cat":"AI & Research","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":72.69,"cy":78.88,"w":4.82,"hp":3.48,"ang":-42,"p":[[70.16,80.24],[73.39,75.18],[75.22,77.51],[71.99,82.57],[70.16,80.24]],"dx":74.31,"dy":76.34,"wp":"RW_J9"},{"id":"A1_E2_7","ft":"room","n":"OPTIMASS Research Lab","m":"Makmal Penyelidikan OPTIMASS","b":"Block E2","rn":"7","cat":"AI & Research","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":74.5,"cy":81.43,"w":4.82,"hp":3.68,"ang":-42,"p":[[71.92,82.73],[75.15,77.67],[77.08,80.13],[73.86,85.2],[71.92,82.73]],"dx":76.12,"dy":78.9,"wp":"RW_J10"},{"id":"A2_A_1","ft":"room","n":"Discussion Room","m":"Bilik Bincang","b":"Block A","rn":"1","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":44.9,"cy":33.1,"w":7.2,"hp":3.2,"ang":0,"p":[[41.3,31.5],[48.5,31.5],[48.5,34.7],[41.3,34.7],[41.3,31.5]],"dx":44.9,"dy":34.7,"wp":"HUB_A_TOP"},{"id":"A2_C1_1","ft":"room","n":"FTMK CLeaR Room","m":"Bilik CLeaR FTMK","b":"Block C1","rn":"1","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":23.49,"cy":49.59,"w":5.57,"hp":5.97,"ang":42,"p":[[23.2,44.67],[26.92,50.52],[23.78,54.51],[20.06,48.67],[23.2,44.67]],"dx":25.35,"dy":52.52,"wp":"LW_J4"},{"id":"A2_C1_2","ft":"room","n":"Computer Games Lab","m":"Makmal Permainan Komputer","b":"Block C1","rn":"2","cat":"Multimedia & VR","lvl":2,"bh":4.5,"h":8.3,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":20.54,"cy":53.76,"w":5.56,"hp":5.72,"ang":42,"p":[[20.18,48.93],[23.9,54.77],[20.89,58.6],[17.17,52.76],[20.18,48.93]],"dx":22.39,"dy":56.69,"wp":"LW_J5"},{"id":"A2_C1_3","ft":"room","n":"Multimedia Lab 2","m":"Makmal Multimedia 2","b":"Block C1","rn":"3","cat":"Multimedia & VR","lvl":2,"bh":4.5,"h":8.3,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":17.75,"cy":57.71,"w":5.55,"hp":5.38,"ang":42,"p":[[17.3,53.0],[21.02,58.83],[18.19,62.42],[14.48,56.59],[17.3,53.0]],"dx":19.61,"dy":60.62,"wp":"LW_J6"},{"id":"A2_C1_4","ft":"room","n":"Multimedia Lab 1","m":"Makmal Multimedia 1","b":"Block C1","rn":"4","cat":"Multimedia & VR","lvl":2,"bh":4.5,"h":8.3,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":13.85,"cy":63.35,"w":5.45,"hp":6.89,"ang":42,"p":[[13.84,58.18],[17.49,63.9],[13.87,68.51],[10.22,62.79],[13.84,58.18]],"dx":15.68,"dy":66.2,"wp":"LW_J7"},{"id":"A2_C2_1","ft":"room","n":"Cybersecurity Competence Center","m":"Cybersecurity Competence Center","b":"Block C2","rn":"1","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#094752","wc":"#052930","rc":"#116270","cx":29.99,"cy":61.96,"w":5.53,"hp":5.77,"ang":42,"p":[[29.66,57.13],[33.35,62.93],[30.32,66.8],[26.62,60.99],[29.66,57.13]],"dx":28.14,"dy":59.06,"wp":"LW_J5"},{"id":"A2_C2_2","ft":"room","n":"CCNA & CCNP Lab","m":"Makmal CCNA & CCNP","b":"Block C2","rn":"2","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#094752","wc":"#052930","rc":"#116270","cx":27.19,"cy":65.91,"w":5.52,"hp":5.31,"ang":42,"p":[[26.74,61.24],[30.43,67.03],[27.64,70.59],[23.95,64.79],[26.74,61.24]],"dx":25.34,"dy":63.02,"wp":"LW_J6","lid":"A2_NETWORKING"},{"id":"A2_C2_3","ft":"room","n":"Fiber Optic Lab","m":"Makmal Fiber Optic","b":"Block C2","rn":"3","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#094752","wc":"#052930","rc":"#116270","cx":24.47,"cy":69.77,"w":5.53,"hp":5.54,"ang":42,"p":[[24.08,65.01],[27.78,70.82],[24.87,74.53],[21.16,68.72],[24.08,65.01]],"dx":22.62,"dy":66.87,"wp":"LW_J7"},{"id":"A2_E1_1","ft":"room","n":"Database Lab 3","m":"Makmal Pangkalan Data 3","b":"Block E1","rn":"1","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":66.28,"cy":50.23,"w":6.77,"hp":6.14,"ang":-42,"p":[[62.41,51.73],[66.93,44.63],[70.16,48.73],[65.63,55.84],[62.41,51.73]],"dx":64.02,"dy":53.78,"wp":"RW_J4"},{"id":"A2_E1_2","ft":"room","n":"Database Lab 2","m":"Makmal Pangkalan Data 2","b":"Block E1","rn":"2","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":69.32,"cy":54.53,"w":6.77,"hp":6.09,"ang":-42,"p":[[65.45,56.04],[69.98,48.93],[73.18,53.01],[68.65,60.12],[65.45,56.04]],"dx":67.05,"dy":58.08,"wp":"RW_J5"},{"id":"A2_E1_3","ft":"room","n":"Database Lab 1","m":"Makmal Pangkalan Data 1","b":"Block E1","rn":"3","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":72.26,"cy":58.68,"w":6.76,"hp":5.79,"ang":-42,"p":[[68.47,60.29],[73.0,53.19],[76.04,57.06],[71.52,64.17],[68.47,60.29]],"dx":70.0,"dy":62.23,"wp":"RW_J6"},{"id":"A2_E1_4","ft":"room","n":"Network Lab 2","m":"Makmal Rangkaian 2","b":"Block E1","rn":"4","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":77.41,"cy":65.93,"w":6.75,"hp":6.91,"ang":-42,"p":[[73.34,67.16],[77.85,60.07],[81.49,64.7],[76.97,71.79],[73.34,67.16]],"dx":75.59,"dy":63.61,"wp":"RW_J7"},{"id":"A2_E1_5","ft":"room","n":"PET Research Lab","m":"Makmal Penyelidikan PET","b":"Block E1","rn":"5","cat":"AI & Research","lvl":2,"bh":4.5,"h":8.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":80.03,"cy":72.11,"w":4.19,"hp":13.45,"ang":-42,"p":[[75.1,69.81],[77.9,65.41],[84.97,74.42],[82.17,78.82],[75.1,69.81]],"dx":76.5,"dy":67.61,"wp":"RW_J8"},{"id":"A2_E2_1","ft":"room","n":"Artificial Intelligence Lab 3","m":"Makmal Kepintaran Buatan 3","b":"Block E2","rn":"1","cat":"AI & Research","lvl":2,"bh":4.5,"h":8.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":59.86,"cy":61.37,"w":5.49,"hp":5.72,"ang":-42,"p":[[56.52,62.33],[60.19,56.57],[63.2,60.4],[59.53,66.16],[56.52,62.33]],"dx":61.7,"dy":58.48,"wp":"RW_J5"},{"id":"A2_E2_2","ft":"room","n":"Artificial Intelligence Lab 1","m":"Makmal Kepintaran Buatan 1","b":"Block E2","rn":"2","cat":"AI & Research","lvl":2,"bh":4.5,"h":8.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":65.27,"cy":69.11,"w":5.54,"hp":5.67,"ang":-42,"p":[[61.92,70.12],[65.63,64.3],[68.61,68.1],[64.91,73.92],[61.92,70.12]],"dx":67.12,"dy":66.2,"wp":"RW_J7","lid":"A2_ROBOTICS"},{"id":"A2_E2_3","ft":"room","n":"Artificial Intelligence Lab 2","m":"Makmal Kepintaran Buatan 2","b":"Block E2","rn":"3","cat":"AI & Research","lvl":2,"bh":4.5,"h":8.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":68.2,"cy":73.27,"w":5.54,"hp":5.98,"ang":-42,"p":[[64.78,74.18],[68.49,68.36],[71.63,72.36],[67.92,78.18],[64.78,74.18]],"dx":70.06,"dy":70.36,"wp":"RW_J8"},{"id":"A2_E2_4","ft":"room","n":"ReCap Room","m":"Bilik ReCap","b":"Block E2","rn":"4","cat":"Multimedia & VR","lvl":2,"bh":4.5,"h":8.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":71.31,"cy":76.97,"w":4.86,"hp":5.43,"ang":-42,"p":[[68.26,77.7],[71.51,72.6],[74.36,76.23],[71.11,81.33],[68.26,77.7]],"dx":72.94,"dy":74.41,"wp":"RW_J9"},{"id":"A2_E2_5","ft":"room","n":"Artificial Intelligence Lab 4","m":"Makmal Kepintaran Buatan 4","b":"Block E2","rn":"5","cat":"AI & Research","lvl":2,"bh":4.5,"h":8.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":74.08,"cy":80.91,"w":4.86,"hp":5.44,"ang":-42,"p":[[71.03,81.64],[74.28,76.54],[77.14,80.18],[73.89,85.28],[71.03,81.64]],"dx":75.71,"dy":78.36,"wp":"RW_J10"},{"id":"A3_A_1","ft":"room","n":"Administrative Discussion Room","m":"Bilik Bincang Pentadbiran","b":"Block A","rn":"1","cat":"Lobby & Admin","lvl":3,"bh":9.0,"h":12.8,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":44.9,"cy":33.1,"w":7.2,"hp":3.2,"ang":0,"p":[[41.3,31.5],[48.5,31.5],[48.5,34.7],[41.3,34.7],[41.3,31.5]],"dx":44.9,"dy":34.7,"wp":"HUB_A_TOP"},{"id":"A3_C1_1","ft":"room","n":"Multimedia Lab 4","m":"Makmal Multimedia 4","b":"Block C1","rn":"1","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":23.49,"cy":49.59,"w":5.56,"hp":5.97,"ang":42,"p":[[23.2,44.67],[26.92,50.52],[23.78,54.51],[20.06,48.67],[23.2,44.67]],"dx":25.35,"dy":52.52,"wp":"LW_J4"},{"id":"A3_C1_2","ft":"room","n":"Virtual Reality Lab","m":"Makmal Realiti Maya","b":"Block C1","rn":"2","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":20.54,"cy":53.76,"w":5.56,"hp":5.72,"ang":42,"p":[[20.18,48.93],[23.9,54.77],[20.89,58.6],[17.17,52.76],[20.18,48.93]],"dx":22.39,"dy":56.69,"wp":"LW_J5","lid":"A4_VR_LAB"},{"id":"A3_C1_3","ft":"room","n":"Multimedia Lab 3","m":"Makmal Multimedia 3","b":"Block C1","rn":"3","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":17.75,"cy":57.71,"w":5.55,"hp":5.38,"ang":42,"p":[[17.3,53.0],[21.02,58.83],[18.19,62.42],[14.48,56.6],[17.3,53.0]],"dx":19.61,"dy":60.62,"wp":"LW_J6"},{"id":"A3_C1_4","ft":"room","n":"Multimedia Studio","m":"Studio Multimedia","b":"Block C1","rn":"4","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":14.65,"cy":64.47,"w":3.27,"hp":6.8,"ang":42,"p":[[15.34,60.47],[17.53,63.91],[13.95,68.46],[11.76,65.02],[15.34,60.47]],"dx":15.74,"dy":66.19,"wp":"LW_J7"},{"id":"A3_C1_4i","ft":"room","n":"Mini Theatre","m":"Teater Mini","b":"Block C1","rn":"4(i)","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":13.58,"cy":60.41,"w":2.11,"hp":3.18,"ang":42,"p":[[13.72,58.23],[15.13,60.45],[13.45,62.58],[12.04,60.36],[13.72,58.23]],"dx":14.29,"dy":61.52,"wp":"LW_J7"},{"id":"A3_C1_4ii","ft":"room","n":"Audio Recording Room 1","m":"Bilik Rakaman Audio 1","b":"Block C1","rn":"4(ii)","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":11.6,"cy":62.5,"w":1.4,"hp":3.46,"ang":42,"p":[[12.04,60.61],[12.98,62.07],[11.16,64.39],[10.22,62.92],[12.04,60.61]],"dx":12.07,"dy":63.23,"wp":"LW_J7"},{"id":"A3_C1_4iii","ft":"room","n":"Audio Recording Room 2","m":"Bilik Rakaman Audio 2","b":"Block C1","rn":"4(iii)","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":12.39,"cy":63.62,"w":0.67,"hp":3.42,"ang":42,"p":[[13.06,62.12],[13.51,62.82],[11.71,65.11],[11.26,64.41],[13.06,62.12]],"dx":13.29,"dy":62.47,"wp":"LW_J7"},{"id":"A3_C1_4iv","ft":"room","n":"Shooting Studio","m":"Studio Pengambaran","b":"Block C1","rn":"4(iv)","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":14.65,"cy":64.47,"w":3.27,"hp":6.8,"ang":42,"p":[[15.34,60.47],[17.53,63.91],[13.95,68.46],[11.76,65.02],[15.34,60.47]],"dx":15.74,"dy":66.19,"wp":"LW_J7"},{"id":"A3_C2_1","ft":"room","n":"Huawei Lab","m":"Makmal Huawei","b":"Block C2","rn":"1","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":29.99,"cy":61.96,"w":5.53,"hp":5.77,"ang":42,"p":[[29.66,57.13],[33.35,62.93],[30.32,66.8],[26.62,60.99],[29.66,57.13]],"dx":28.14,"dy":59.06,"wp":"LW_J5"},{"id":"A3_C2_2","ft":"room","n":"Security Lab 2","m":"Makmal Keselamatan 2","b":"Block C2","rn":"2","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":27.19,"cy":65.91,"w":5.52,"hp":5.31,"ang":42,"p":[[26.74,61.24],[30.43,67.03],[27.64,70.59],[23.95,64.79],[26.74,61.24]],"dx":25.34,"dy":63.02,"wp":"LW_J6"},{"id":"A3_C2_3","ft":"room","n":"Wireless Lab","m":"Makmal Tanpa Wayar","b":"Block C2","rn":"3","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":24.47,"cy":69.77,"w":5.53,"hp":5.54,"ang":42,"p":[[24.08,65.01],[27.78,70.82],[24.87,74.53],[21.16,68.72],[24.08,65.01]],"dx":22.62,"dy":66.87,"wp":"LW_J7"},{"id":"A3_E1_1","ft":"room","n":"Systems and Hardware Lab","m":"Makmal Sistem dan Perkakasan","b":"Block E1","rn":"1","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":66.28,"cy":50.23,"w":6.77,"hp":6.14,"ang":-42,"p":[[62.41,51.73],[66.93,44.63],[70.16,48.73],[65.63,55.84],[62.41,51.73]],"dx":64.02,"dy":53.78,"wp":"RW_J4"},{"id":"A3_E1_2","ft":"room","n":"Systems Lab","m":"Makmal Sistem","b":"Block E1","rn":"2","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":69.32,"cy":54.53,"w":6.77,"hp":6.09,"ang":-42,"p":[[65.45,56.04],[69.98,48.93],[73.18,53.01],[68.65,60.12],[65.45,56.04]],"dx":67.05,"dy":58.08,"wp":"RW_J5"},{"id":"A3_E1_3","ft":"room","n":"Network Lab 1","m":"Makmal Rangkaian 1","b":"Block E1","rn":"3","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":72.26,"cy":58.68,"w":6.76,"hp":5.79,"ang":-42,"p":[[68.47,60.29],[73.0,53.19],[76.04,57.06],[71.52,64.17],[68.47,60.29]],"dx":70.0,"dy":62.23,"wp":"RW_J6"},{"id":"A3_E1_4","ft":"room","n":"Executive Lab","m":"Makmal Eksekutif","b":"Block E1","rn":"4","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":77.41,"cy":65.93,"w":6.75,"hp":6.91,"ang":-42,"p":[[73.34,67.16],[77.85,60.07],[81.49,64.7],[76.97,71.79],[73.34,67.16]],"dx":75.59,"dy":63.61,"wp":"RW_J7"},{"id":"A3_E1_5","ft":"room","n":"Students' Workshop","m":"Bengkel Pelajar","b":"Block E1","rn":"5","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":79.88,"cy":71.87,"w":4.2,"hp":6.28,"ang":-42,"p":[[76.82,71.97],[79.64,67.56],[82.94,71.76],[80.13,76.18],[76.82,71.97]],"dx":78.23,"dy":69.77,"wp":"RW_J8"},{"id":"A3_E2_1","ft":"room","n":"SKK Lab","m":"Bengkel SKK","b":"Block E2","rn":"1","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":59.86,"cy":61.37,"w":5.49,"hp":5.72,"ang":-42,"p":[[56.52,62.33],[60.19,56.57],[63.2,60.4],[59.53,66.16],[56.52,62.33]],"dx":61.7,"dy":58.48,"wp":"RW_J5"},{"id":"A3_E2_2","ft":"room","n":"Robotics Lab","m":"Makmal Robotik","b":"Block E2","rn":"2","cat":"AI & Research","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":65.27,"cy":69.11,"w":5.54,"hp":5.67,"ang":-42,"p":[[61.92,70.12],[65.63,64.3],[68.61,68.1],[64.91,73.92],[61.92,70.12]],"dx":67.12,"dy":66.2,"wp":"RW_J7"},{"id":"A3_E2_3","ft":"room","n":"BITI Workshop","m":"Bengkel BITI","b":"Block E2","rn":"3","cat":"AI & Research","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":68.21,"cy":73.27,"w":5.54,"hp":5.98,"ang":-42,"p":[[64.78,74.18],[68.49,68.36],[71.63,72.36],[67.92,78.18],[64.78,74.18]],"dx":70.06,"dy":70.36,"wp":"RW_J8"},{"id":"A3_E2_4","ft":"room","n":"CMERP Lab","m":"Makmal CMERP","b":"Block E2","rn":"4","cat":"AI & Research","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":70.9,"cy":76.4,"w":4.85,"hp":3.84,"ang":-42,"p":[[68.27,77.66],[71.52,72.56],[73.54,75.13],[70.29,80.23],[68.27,77.66]],"dx":72.53,"dy":73.84,"wp":"RW_J9"},{"id":"A3_E2_5","ft":"room","n":"IDEAL Research Lab","m":"Makmal Penyelidikan IDEAL","b":"Block E2","rn":"5","cat":"AI & Research","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":72.72,"cy":78.98,"w":4.84,"hp":3.49,"ang":-42,"p":[[70.19,80.35],[73.43,75.27],[75.26,77.6],[72.02,82.68],[70.19,80.35]],"dx":74.34,"dy":76.44,"wp":"RW_J9"},{"id":"A3_E2_6","ft":"room","n":"IS3 Research Lab","m":"Makmal Penyelidikan IS3","b":"Block E2","rn":"6","cat":"AI & Research","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":74.53,"cy":81.54,"w":4.84,"hp":3.69,"ang":-42,"p":[[71.94,82.85],[75.18,77.76],[77.12,80.23],[73.88,85.31],[71.94,82.85]],"dx":76.15,"dy":79.0,"wp":"RW_J10"},{"id":"A4_A_1","ft":"room","n":"Seminar Hall","m":"Dewan Seminar","b":"Block A","rn":"1","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":44.9,"cy":33.1,"w":7.2,"hp":3.2,"ang":0,"p":[[41.3,31.5],[48.5,31.5],[48.5,34.7],[41.3,34.7],[41.3,31.5]],"dx":44.9,"dy":34.7,"wp":"HUB_A_TOP"},{"id":"A4_A_2","ft":"room","n":"Main Meeting Room","m":"Bilik Mesyuarat Utama","b":"Block A","rn":"2","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":41.86,"cy":38.28,"w":2.47,"hp":4.6,"ang":0,"p":[[40.63,35.98],[43.1,35.98],[43.1,40.58],[40.63,40.58],[40.63,35.98]],"dx":41.87,"dy":40.58,"wp":"HUB_A_CACT"},{"id":"A4_E1_1","ft":"room","n":"Programming Lab 3","m":"Makmal Pengaturcaraan 3","b":"Block E1","rn":"1","cat":"Software & Network","lvl":4,"bh":13.5,"h":17.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":66.22,"cy":50.22,"w":6.77,"hp":6.1,"ang":-42,"p":[[62.35,51.73],[66.87,44.62],[70.08,48.71],[65.56,55.81],[62.35,51.73]],"dx":63.95,"dy":53.77,"wp":"RW_J4"},{"id":"A4_E1_2","ft":"room","n":"Programming Lab 4","m":"Makmal Pengaturcaraan 4","b":"Block E1","rn":"2","cat":"Software & Network","lvl":4,"bh":13.5,"h":17.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":69.25,"cy":54.51,"w":6.77,"hp":6.05,"ang":-42,"p":[[65.4,56.04],[69.93,48.93],[73.11,52.97],[68.58,60.09],[65.4,56.04]],"dx":66.99,"dy":58.06,"wp":"RW_J5"},{"id":"A4_E1_3","ft":"room","n":"BITD Workshop","m":"Bengkel BITD","b":"Block E1","rn":"3","cat":"Software & Network","lvl":4,"bh":13.5,"h":17.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":72.2,"cy":58.68,"w":6.76,"hp":5.79,"ang":-42,"p":[[68.42,60.29],[72.94,53.19],[75.99,57.07],[71.46,64.17],[68.42,60.29]],"dx":69.94,"dy":62.23,"wp":"RW_J6"},{"id":"A4_E2_1","ft":"room","n":"AdViT Research Lab","m":"Makmal Penyelidikan AdViT","b":"Block E2","rn":"1","cat":"AI & Research","lvl":4,"bh":13.5,"h":17.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":59.78,"cy":61.38,"w":5.45,"hp":5.75,"ang":-42,"p":[[56.45,62.32],[60.09,56.59],[63.12,60.44],[59.47,66.16],[56.45,62.32]],"dx":61.61,"dy":58.52,"wp":"RW_J5"},{"id":"A4_E2_2","ft":"room","n":"INFORSNET Research Lab","m":"Makmal Penyelidikan INFORSNET","b":"Block E2","rn":"2","cat":"AI & Research","lvl":4,"bh":13.5,"h":17.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":65.21,"cy":69.13,"w":5.53,"hp":5.67,"ang":-42,"p":[[61.86,70.14],[65.57,64.32],[68.55,68.12],[64.85,73.93],[61.86,70.14]],"dx":67.06,"dy":66.22,"wp":"RW_J7"},{"id":"A2_B_1","ft":"structural_wing","n":"Block B1 Wing","m":"Blok B1","b":"Block B1","rn":"B1","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#4fc3dc","wc":"#2c8da3","rc":"#6fd4ea","cx":32.08,"cy":42.26,"w":3.84,"hp":14.63,"ang":42,"p":[[34.65,35.35],[37.22,39.38],[29.52,49.17],[26.95,45.14],[34.65,35.35]],"dx":33.37,"dy":44.28,"wp":"LW_J2"},{"id":"A2_B_2","ft":"structural_wing","n":"Block B2 Wing","m":"Blok B2","b":"Block B2","rn":"B2","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#ff6c37","wc":"#c44518","rc":"#ff8559","cx":35.42,"cy":50.97,"w":3.99,"hp":17.05,"ang":42,"p":[[38.57,43.17],[41.24,47.36],[32.28,58.76],[29.61,54.58],[38.57,43.17]],"dx":34.09,"dy":48.88,"wp":"LW_J2"},{"id":"A2_D_1","ft":"structural_wing","n":"Block D1 Wing","m":"Blok D1","b":"Block D1","rn":"D1","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#00a86b","wc":"#006e46","rc":"#14c484","cx":58.51,"cy":42.87,"w":4.0,"hp":16.29,"ang":-42,"p":[[52.89,39.52],[55.56,35.32],[64.13,46.22],[61.45,50.42],[52.89,39.52]],"dx":57.17,"dy":44.97,"wp":"RW_J2"},{"id":"A2_D_2","ft":"structural_wing","n":"Block D2 Wing","m":"Blok D2","b":"Block D2","rn":"D2","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#ff66a3","wc":"#c23b71","rc":"#ff85b5","cx":54.34,"cy":50.34,"w":4.01,"hp":17.5,"ang":-42,"p":[[48.4,46.6],[51.08,42.38],[60.28,54.09],[57.6,58.3],[48.4,46.6]],"dx":55.68,"dy":48.23,"wp":"RW_J2"},{"id":"A3_B_1","ft":"structural_wing","n":"Block B1 Wing","m":"Blok B1","b":"Block B1","rn":"B1","cat":"Lobby & Admin","lvl":3,"bh":9.0,"h":12.8,"c":"#4fc3dc","wc":"#2c8da3","rc":"#6fd4ea","cx":32.08,"cy":42.26,"w":3.84,"hp":14.63,"ang":42,"p":[[34.65,35.35],[37.22,39.38],[29.52,49.17],[26.95,45.14],[34.65,35.35]],"dx":33.37,"dy":44.28,"wp":"LW_J2"},{"id":"A3_B_2","ft":"structural_wing","n":"Block B2 Wing","m":"Blok B2","b":"Block B2","rn":"B2","cat":"Lobby & Admin","lvl":3,"bh":9.0,"h":12.8,"c":"#ff6c37","wc":"#c44518","rc":"#ff8559","cx":35.43,"cy":50.97,"w":4.01,"hp":17.08,"ang":42,"p":[[38.58,43.15],[41.26,47.36],[32.28,58.79],[29.59,54.58],[38.58,43.15]],"dx":34.09,"dy":48.86,"wp":"LW_J2"},{"id":"A3_D_1","ft":"structural_wing","n":"Block D1 Wing","m":"Blok D1","b":"Block D1","rn":"D1","cat":"Lobby & Admin","lvl":3,"bh":9.0,"h":12.8,"c":"#00a86b","wc":"#006e46","rc":"#14c484","cx":58.51,"cy":42.87,"w":4.0,"hp":16.29,"ang":-42,"p":[[52.89,39.52],[55.56,35.32],[64.13,46.22],[61.45,50.42],[52.89,39.52]],"dx":57.17,"dy":44.97,"wp":"RW_J2"},{"id":"A3_D_2","ft":"structural_wing","n":"Block D2 Wing","m":"Blok D2","b":"Block D2","rn":"D2","cat":"Lobby & Admin","lvl":3,"bh":9.0,"h":12.8,"c":"#ff66a3","wc":"#c23b71","rc":"#ff85b5","cx":54.34,"cy":50.34,"w":4.01,"hp":17.5,"ang":-42,"p":[[48.4,46.6],[51.08,42.38],[60.28,54.09],[57.6,58.3],[48.4,46.6]],"dx":55.68,"dy":48.23,"wp":"RW_J2"},{"id":"A4_B_1","ft":"structural_wing","n":"Block B1 Wing","m":"Blok B1","b":"Block B1","rn":"B1","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#4fc3dc","wc":"#2c8da3","rc":"#6fd4ea","cx":32.0,"cy":42.24,"w":3.86,"hp":14.68,"ang":42,"p":[[34.57,35.31],[37.15,39.36],[29.43,49.18],[26.85,45.13],[34.57,35.31]],"dx":33.29,"dy":44.27,"wp":"LW_J2"},{"id":"A4_B_2","ft":"structural_wing","n":"Block B2 Wing","m":"Blok B2","b":"Block B2","rn":"B2","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#ff6c37","wc":"#c44518","rc":"#ff8559","cx":35.35,"cy":50.97,"w":3.98,"hp":17.06,"ang":42,"p":[[38.5,43.17],[41.16,47.35],[32.19,58.77],[29.53,54.58],[38.5,43.17]],"dx":34.02,"dy":48.88,"wp":"LW_J2"},{"id":"A4_D_1","ft":"structural_wing","n":"Block D1 Wing","m":"Blok D1","b":"Block D1","rn":"D1","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#00a86b","wc":"#006e46","rc":"#14c484","cx":58.43,"cy":42.87,"w":3.98,"hp":16.25,"ang":-42,"p":[[52.83,39.52],[55.49,35.34],[64.04,46.22],[61.37,50.4],[52.83,39.52]],"dx":57.1,"dy":44.96,"wp":"RW_J2"},{"id":"A4_D_2","ft":"structural_wing","n":"Block D2 Wing","m":"Blok D2","b":"Block D2","rn":"D2","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#ff66a3","wc":"#c23b71","rc":"#ff85b5","cx":54.27,"cy":50.35,"w":4.01,"hp":17.52,"ang":-42,"p":[[48.32,46.59],[51.0,42.39],[60.22,54.11],[57.54,58.32],[48.32,46.59]],"dx":55.61,"dy":48.25,"wp":"RW_J2"},{"id":"L1_FAC_LIFT_A","ft":"facility_block","n":"Block A Main Lift Core","m":"Block A Main Lift Core","b":"Lift","rn":"↕","cat":"Lift","lvl":1,"bh":0.0,"h":3.2,"c":"#0284c7","wc":"#0369a1","rc":"#38bdf8","cx":46.2,"cy":37.5,"w":2.2,"hp":2.2,"ang":0,"p":[[45.1,36.4],[47.3,36.4],[47.3,38.6],[45.1,38.6],[45.1,36.4]],"ic":"↕"},{"id":"L1_FAC_STAIRS_A","ft":"facility_block","n":"Block A Central Stairs","m":"Block A Central Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":1,"bh":0.0,"h":3.2,"c":"#475569","wc":"#334155","rc":"#64748b","cx":43.2,"cy":37.5,"w":2.0,"hp":2.0,"ang":0,"p":[[42.2,36.5],[44.2,36.5],[44.2,38.5],[42.2,38.5],[42.2,36.5]],"ic":"🪜"},{"id":"L1_FAC_TOILET_A","ft":"facility_block","n":"Block A Washrooms","m":"Block A Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":1,"bh":0.0,"h":3.2,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":48.4,"cy":38.6,"w":2.6,"hp":2.4,"ang":0,"p":[[47.1,37.4],[49.7,37.4],[49.7,39.8],[47.1,39.8],[47.1,37.4]],"ic":"🚻"},{"id":"L1_FAC_STAIRS_B1","ft":"facility_block","n":"Wing B1 North Stairs","m":"Wing B1 North Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":1,"bh":0.0,"h":3.2,"c":"#475569","wc":"#334155","rc":"#64748b","cx":35.0,"cy":34.8,"w":2.4,"hp":2.2,"ang":42,"p":[[34.63,32.85],[36.41,35.12],[35.37,36.75],[33.59,34.48],[34.63,32.85]],"ic":"🪜"},{"id":"L1_FAC_STAIRS_D1","ft":"facility_block","n":"Wing D1 North Stairs","m":"Wing D1 North Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":1,"bh":0.0,"h":3.2,"c":"#475569","wc":"#334155","rc":"#64748b","cx":54.8,"cy":34.8,"w":2.4,"hp":2.2,"ang":-42,"p":[[53.39,35.12],[55.17,32.85],[56.21,34.48],[54.43,36.75],[53.39,35.12]],"ic":"🪜"},{"id":"L1_FAC_TOILET_C","ft":"facility_block","n":"Wing C South Washrooms","m":"Wing C South Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":1,"bh":0.0,"h":3.2,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":20.5,"cy":74.5,"w":3.4,"hp":2.8,"ang":42,"p":[[19.9,71.85],[22.43,75.07],[21.1,77.15],[18.57,73.93],[19.9,71.85]],"ic":"🚻"},{"id":"L1_FAC_TOILET_E","ft":"facility_block","n":"Wing E Mid Washrooms","m":"Wing E Mid Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":1,"bh":0.0,"h":3.2,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":63.0,"cy":63.5,"w":2.8,"hp":2.6,"ang":-42,"p":[[61.34,63.86],[63.43,61.21],[64.66,63.14],[62.57,65.79],[61.34,63.86]],"ic":"🚻"},{"id":"L1_FAC_STAIRS_E","ft":"facility_block","n":"Wing E South Stairs & WC","m":"Wing E South Stairs & WC","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":1,"bh":0.0,"h":3.2,"c":"#475569","wc":"#334155","rc":"#64748b","cx":78.8,"cy":83.5,"w":3.4,"hp":2.8,"ang":-42,"p":[[76.87,84.07],[79.4,80.85],[80.73,82.93],[78.2,86.15],[76.87,84.07]],"ic":"🪜"},{"id":"L2_FAC_LIFT_A","ft":"facility_block","n":"Block A Main Lift Core","m":"Block A Main Lift Core","b":"Lift","rn":"↕","cat":"Lift","lvl":2,"bh":4.5,"h":7.7,"c":"#0284c7","wc":"#0369a1","rc":"#38bdf8","cx":46.2,"cy":37.5,"w":2.2,"hp":2.2,"ang":0,"p":[[45.1,36.4],[47.3,36.4],[47.3,38.6],[45.1,38.6],[45.1,36.4]],"ic":"↕"},{"id":"L2_FAC_STAIRS_A","ft":"facility_block","n":"Block A Central Stairs","m":"Block A Central Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":2,"bh":4.5,"h":7.7,"c":"#475569","wc":"#334155","rc":"#64748b","cx":43.2,"cy":37.5,"w":2.0,"hp":2.0,"ang":0,"p":[[42.2,36.5],[44.2,36.5],[44.2,38.5],[42.2,38.5],[42.2,36.5]],"ic":"🪜"},{"id":"L2_FAC_TOILET_A","ft":"facility_block","n":"Block A Washrooms","m":"Block A Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":2,"bh":4.5,"h":7.7,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":48.4,"cy":38.6,"w":2.6,"hp":2.4,"ang":0,"p":[[47.1,37.4],[49.7,37.4],[49.7,39.8],[47.1,39.8],[47.1,37.4]],"ic":"🚻"},{"id":"L2_FAC_STAIRS_B1","ft":"facility_block","n":"Wing B1 North Stairs","m":"Wing B1 North Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":2,"bh":4.5,"h":7.7,"c":"#475569","wc":"#334155","rc":"#64748b","cx":35.0,"cy":34.8,"w":2.4,"hp":2.2,"ang":42,"p":[[34.63,32.85],[36.41,35.12],[35.37,36.75],[33.59,34.48],[34.63,32.85]],"ic":"🪜"},{"id":"L2_FAC_STAIRS_D1","ft":"facility_block","n":"Wing D1 North Stairs","m":"Wing D1 North Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":2,"bh":4.5,"h":7.7,"c":"#475569","wc":"#334155","rc":"#64748b","cx":54.8,"cy":34.8,"w":2.4,"hp":2.2,"ang":-42,"p":[[53.39,35.12],[55.17,32.85],[56.21,34.48],[54.43,36.75],[53.39,35.12]],"ic":"🪜"},{"id":"L2_FAC_TOILET_C","ft":"facility_block","n":"Wing C South Washrooms","m":"Wing C South Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":2,"bh":4.5,"h":7.7,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":20.5,"cy":74.5,"w":3.4,"hp":2.8,"ang":42,"p":[[19.9,71.85],[22.43,75.07],[21.1,77.15],[18.57,73.93],[19.9,71.85]],"ic":"🚻"},{"id":"L2_FAC_TOILET_E","ft":"facility_block","n":"Wing E Mid Washrooms","m":"Wing E Mid Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":2,"bh":4.5,"h":7.7,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":63.0,"cy":63.5,"w":2.8,"hp":2.6,"ang":-42,"p":[[61.34,63.86],[63.43,61.21],[64.66,63.14],[62.57,65.79],[61.34,63.86]],"ic":"🚻"},{"id":"L2_FAC_STAIRS_E","ft":"facility_block","n":"Wing E South Stairs & WC","m":"Wing E South Stairs & WC","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":2,"bh":4.5,"h":7.7,"c":"#475569","wc":"#334155","rc":"#64748b","cx":78.8,"cy":83.5,"w":3.4,"hp":2.8,"ang":-42,"p":[[76.87,84.07],[79.4,80.85],[80.73,82.93],[78.2,86.15],[76.87,84.07]],"ic":"🪜"},{"id":"L3_FAC_LIFT_A","ft":"facility_block","n":"Block A Main Lift Core","m":"Block A Main Lift Core","b":"Lift","rn":"↕","cat":"Lift","lvl":3,"bh":9.0,"h":12.2,"c":"#0284c7","wc":"#0369a1","rc":"#38bdf8","cx":46.2,"cy":37.5,"w":2.2,"hp":2.2,"ang":0,"p":[[45.1,36.4],[47.3,36.4],[47.3,38.6],[45.1,38.6],[45.1,36.4]],"ic":"↕"},{"id":"L3_FAC_STAIRS_A","ft":"facility_block","n":"Block A Central Stairs","m":"Block A Central Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":3,"bh":9.0,"h":12.2,"c":"#475569","wc":"#334155","rc":"#64748b","cx":43.2,"cy":37.5,"w":2.0,"hp":2.0,"ang":0,"p":[[42.2,36.5],[44.2,36.5],[44.2,38.5],[42.2,38.5],[42.2,36.5]],"ic":"🪜"},{"id":"L3_FAC_TOILET_A","ft":"facility_block","n":"Block A Washrooms","m":"Block A Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":3,"bh":9.0,"h":12.2,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":48.4,"cy":38.6,"w":2.6,"hp":2.4,"ang":0,"p":[[47.1,37.4],[49.7,37.4],[49.7,39.8],[47.1,39.8],[47.1,37.4]],"ic":"🚻"},{"id":"L3_FAC_STAIRS_B1","ft":"facility_block","n":"Wing B1 North Stairs","m":"Wing B1 North Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":3,"bh":9.0,"h":12.2,"c":"#475569","wc":"#334155","rc":"#64748b","cx":35.0,"cy":34.8,"w":2.4,"hp":2.2,"ang":42,"p":[[34.63,32.85],[36.41,35.12],[35.37,36.75],[33.59,34.48],[34.63,32.85]],"ic":"🪜"},{"id":"L3_FAC_STAIRS_D1","ft":"facility_block","n":"Wing D1 North Stairs","m":"Wing D1 North Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":3,"bh":9.0,"h":12.2,"c":"#475569","wc":"#334155","rc":"#64748b","cx":54.8,"cy":34.8,"w":2.4,"hp":2.2,"ang":-42,"p":[[53.39,35.12],[55.17,32.85],[56.21,34.48],[54.43,36.75],[53.39,35.12]],"ic":"🪜"},{"id":"L3_FAC_TOILET_C","ft":"facility_block","n":"Wing C South Washrooms","m":"Wing C South Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":3,"bh":9.0,"h":12.2,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":20.5,"cy":74.5,"w":3.4,"hp":2.8,"ang":42,"p":[[19.9,71.85],[22.43,75.07],[21.1,77.15],[18.57,73.93],[19.9,71.85]],"ic":"🚻"},{"id":"L3_FAC_TOILET_E","ft":"facility_block","n":"Wing E Mid Washrooms","m":"Wing E Mid Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":3,"bh":9.0,"h":12.2,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":63.0,"cy":63.5,"w":2.8,"hp":2.6,"ang":-42,"p":[[61.34,63.86],[63.43,61.21],[64.66,63.14],[62.57,65.79],[61.34,63.86]],"ic":"🚻"},{"id":"L3_FAC_STAIRS_E","ft":"facility_block","n":"Wing E South Stairs & WC","m":"Wing E South Stairs & WC","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":3,"bh":9.0,"h":12.2,"c":"#475569","wc":"#334155","rc":"#64748b","cx":78.8,"cy":83.5,"w":3.4,"hp":2.8,"ang":-42,"p":[[76.87,84.07],[79.4,80.85],[80.73,82.93],[78.2,86.15],[76.87,84.07]],"ic":"🪜"},{"id":"L4_FAC_LIFT_A","ft":"facility_block","n":"Block A Main Lift Core","m":"Block A Main Lift Core","b":"Lift","rn":"↕","cat":"Lift","lvl":4,"bh":13.5,"h":16.7,"c":"#0284c7","wc":"#0369a1","rc":"#38bdf8","cx":46.2,"cy":37.5,"w":2.2,"hp":2.2,"ang":0,"p":[[45.1,36.4],[47.3,36.4],[47.3,38.6],[45.1,38.6],[45.1,36.4]],"ic":"↕"},{"id":"L4_FAC_STAIRS_A","ft":"facility_block","n":"Block A Central Stairs","m":"Block A Central Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":4,"bh":13.5,"h":16.7,"c":"#475569","wc":"#334155","rc":"#64748b","cx":43.2,"cy":37.5,"w":2.0,"hp":2.0,"ang":0,"p":[[42.2,36.5],[44.2,36.5],[44.2,38.5],[42.2,38.5],[42.2,36.5]],"ic":"🪜"},{"id":"L4_FAC_TOILET_A","ft":"facility_block","n":"Block A Washrooms","m":"Block A Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":4,"bh":13.5,"h":16.7,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":48.4,"cy":38.6,"w":2.6,"hp":2.4,"ang":0,"p":[[47.1,37.4],[49.7,37.4],[49.7,39.8],[47.1,39.8],[47.1,37.4]],"ic":"🚻"},{"id":"L4_FAC_STAIRS_B1","ft":"facility_block","n":"Wing B1 North Stairs","m":"Wing B1 North Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":4,"bh":13.5,"h":16.7,"c":"#475569","wc":"#334155","rc":"#64748b","cx":35.0,"cy":34.8,"w":2.4,"hp":2.2,"ang":42,"p":[[34.63,32.85],[36.41,35.12],[35.37,36.75],[33.59,34.48],[34.63,32.85]],"ic":"🪜"},{"id":"L4_FAC_STAIRS_D1","ft":"facility_block","n":"Wing D1 North Stairs","m":"Wing D1 North Stairs","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":4,"bh":13.5,"h":16.7,"c":"#475569","wc":"#334155","rc":"#64748b","cx":54.8,"cy":34.8,"w":2.4,"hp":2.2,"ang":-42,"p":[[53.39,35.12],[55.17,32.85],[56.21,34.48],[54.43,36.75],[53.39,35.12]],"ic":"🪜"},{"id":"L4_FAC_TOILET_C","ft":"facility_block","n":"Wing C South Washrooms","m":"Wing C South Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":4,"bh":13.5,"h":16.7,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":20.5,"cy":74.5,"w":3.4,"hp":2.8,"ang":42,"p":[[19.9,71.85],[22.43,75.07],[21.1,77.15],[18.57,73.93],[19.9,71.85]],"ic":"🚻"},{"id":"L4_FAC_TOILET_E","ft":"facility_block","n":"Wing E Mid Washrooms","m":"Wing E Mid Washrooms","b":"Toilets","rn":"🚻","cat":"Toilets","lvl":4,"bh":13.5,"h":16.7,"c":"#0d9488","wc":"#0f766e","rc":"#14b8a6","cx":63.0,"cy":63.5,"w":2.8,"hp":2.6,"ang":-42,"p":[[61.34,63.86],[63.43,61.21],[64.66,63.14],[62.57,65.79],[61.34,63.86]],"ic":"🚻"},{"id":"L4_FAC_STAIRS_E","ft":"facility_block","n":"Wing E South Stairs & WC","m":"Wing E South Stairs & WC","b":"Stairs","rn":"🪜","cat":"Stairs","lvl":4,"bh":13.5,"h":16.7,"c":"#475569","wc":"#334155","rc":"#64748b","cx":78.8,"cy":83.5,"w":3.4,"hp":2.8,"ang":-42,"p":[[76.87,84.07],[79.4,80.85],[80.73,82.93],[78.2,86.15],[76.87,84.07]],"ic":"🪜"}];
+      const COMPACT_BLOCKS = [{"id":"A1_A_1","ft":"room","n":"C-ACT","m":"C-ACT","b":"Block A","rn":"1","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":41.73,"cy":38.87,"w":2.1,"hp":3.26,"ang":0,"p":[[40.68,37.24],[42.78,37.24],[42.78,40.5],[40.68,40.5],[40.68,37.24]],"dx":41.73,"dy":40.5,"wp":"HUB_A_CACT","lid":"A1_CACT"},{"id":"A1_A_2","ft":"room","n":"Lobby","m":"Lobi","b":"Block A","rn":"2","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":44.9,"cy":34.6,"w":5.2,"hp":3.8,"ang":0,"p":[[42.3,32.7],[47.5,32.7],[47.5,36.5],[42.3,36.5],[42.3,32.7]],"dx":44.9,"dy":36.5,"wp":"HUB_A_CENTER","lid":"A1_LOBBY"},{"id":"A1_B_1","ft":"structural_wing","n":"Block B1 Wing","m":"Blok B1","b":"Block B1","rn":"B1","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#4fc3dc","wc":"#2c8da3","rc":"#6fd4ea","cx":32.02,"cy":42.13,"w":3.85,"hp":14.68,"ang":42,"p":[[34.59,35.2],[37.17,39.25],[29.45,49.07],[26.87,45.02],[34.59,35.2]],"dx":33.31,"dy":44.16,"wp":"LW_J2"},{"id":"A1_B_2","ft":"structural_wing","n":"Block B2 Wing","m":"Blok B2","b":"Block B2","rn":"B2","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#ff6c37","wc":"#c44518","rc":"#ff8559","cx":35.37,"cy":50.86,"w":3.99,"hp":17.04,"ang":42,"p":[[38.52,43.06],[41.19,47.25],[32.22,58.65],[29.55,54.46],[38.52,43.06]],"dx":34.04,"dy":48.76,"wp":"LW_J2"},{"id":"A1_D_1","ft":"structural_wing","n":"Block D1 Wing","m":"Blok D1","b":"Block D1","rn":"D1","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#00a86b","wc":"#006e46","rc":"#14c484","cx":58.45,"cy":42.77,"w":3.99,"hp":16.26,"ang":-42,"p":[[52.84,39.42],[55.51,35.24],[64.06,46.11],[61.39,50.3],[52.84,39.42]],"dx":57.12,"dy":44.86,"wp":"RW_J2"},{"id":"A1_D_2","ft":"structural_wing","n":"Block D2 Wing","m":"Blok D2","b":"Block D2","rn":"D2","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#ff66a3","wc":"#c23b71","rc":"#ff85b5","cx":54.29,"cy":50.24,"w":4.0,"hp":17.51,"ang":-42,"p":[[48.35,46.48],[51.03,42.28],[60.24,54.0],[57.56,58.2],[48.35,46.48]],"dx":55.64,"dy":48.14,"wp":"RW_J2"},{"id":"A1_C1_1","ft":"room","n":"Virtual Reality Studio","m":"Studio Realiti Maya","b":"Block C1","rn":"1","cat":"Multimedia & VR","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":23.49,"cy":49.59,"w":5.57,"hp":5.97,"ang":42,"p":[[23.2,44.67],[26.92,50.52],[23.78,54.51],[20.06,48.67],[23.2,44.67]],"dx":25.35,"dy":52.52,"wp":"LW_J4"},{"id":"A1_C1_2","ft":"room","n":"Lecture Room 14","m":"Bilik Kuliah 14","b":"Block C1","rn":"2","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":20.51,"cy":53.65,"w":5.55,"hp":5.72,"ang":42,"p":[[20.16,48.82],[23.87,54.65],[20.86,58.48],[17.15,52.65],[20.16,48.82]],"dx":22.37,"dy":56.56,"wp":"LW_J5"},{"id":"A1_C1_3","ft":"room","n":"Students' Common Room","m":"Bilik Umum Pelajar","b":"Block C1","rn":"3","cat":"Lobby & Admin","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":17.7,"cy":57.62,"w":5.55,"hp":5.42,"ang":42,"p":[[17.27,52.9],[20.98,58.73],[18.14,62.35],[14.42,56.52],[17.27,52.9]],"dx":19.56,"dy":60.54,"wp":"LW_J6"},{"id":"A1_C1_4","ft":"room","n":"Lecture Room 12","m":"Bilik Kuliah 12","b":"Block C1","rn":"4","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":15.64,"cy":63.35,"w":2.73,"hp":3.37,"ang":42,"p":[[15.61,60.79],[17.44,63.65],[15.67,65.91],[13.84,63.04],[15.61,60.79]],"dx":16.55,"dy":64.78,"wp":"LW_J7"},{"id":"A1_C1_5","ft":"room","n":"Lecture Room 11","m":"Bilik Kuliah 11","b":"Block C1","rn":"5","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":13.9,"cy":65.81,"w":2.74,"hp":3.34,"ang":42,"p":[[13.87,63.26],[15.7,66.13],[13.94,68.36],[12.11,65.49],[13.87,63.26]],"dx":14.79,"dy":64.69,"wp":"LW_J7"},{"id":"A1_C1_6","ft":"room","n":"Lecture Room 9 & 10","m":"Bilik Kuliah 9 & 10","b":"Block C1","rn":"6","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":14.61,"cy":72.83,"w":4.59,"hp":4.55,"ang":42,"p":[[14.27,68.9],[17.34,73.72],[14.95,76.76],[11.88,71.94],[14.27,68.9]],"dx":15.8,"dy":71.31,"wp":"LW_J8"},{"id":"A1_C2_1","ft":"room","n":"e-Sport Lab","m":"Makmal e-Sport","b":"Block C2","rn":"1","cat":"Multimedia & VR","lvl":1,"bh":0.0,"h":3.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":29.94,"cy":61.85,"w":5.56,"hp":5.81,"ang":42,"p":[[29.61,56.99],[33.33,62.82],[30.27,66.71],[26.55,60.87],[29.61,56.99]],"dx":28.08,"dy":58.93,"wp":"LW_J5"},{"id":"A1_C2_2","ft":"room","n":"Lecture Room 13","m":"Bilik Kuliah 13","b":"Block C2","rn":"2","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":27.16,"cy":65.79,"w":5.55,"hp":5.32,"ang":42,"p":[[26.7,61.1],[30.41,66.92],[27.61,70.48],[23.9,64.65],[26.7,61.1]],"dx":25.3,"dy":62.88,"wp":"LW_J6"},{"id":"A1_C2_3","ft":"room","n":"MTDS Lab","m":"Makmal MTDS","b":"Block C2","rn":"3","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":24.43,"cy":69.65,"w":5.55,"hp":5.52,"ang":42,"p":[[24.02,64.89],[27.73,70.71],[24.83,74.41],[21.12,68.58],[24.02,64.89]],"dx":22.57,"dy":66.73,"wp":"LW_J7"},{"id":"A1_E1_1","ft":"room","n":"Software Engineering Lab 1","m":"Makmal Kejuruteraan Perisian 1","b":"Block E1","rn":"1","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":66.25,"cy":50.11,"w":6.77,"hp":6.09,"ang":-42,"p":[[62.38,51.63],[66.91,44.52],[70.11,48.6],[65.58,55.71],[62.38,51.63]],"dx":63.98,"dy":53.67,"wp":"RW_J4"},{"id":"A1_E1_2","ft":"room","n":"Software Engineering Lab 2","m":"Makmal Kejuruteraan Perisian 2","b":"Block E1","rn":"2","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":69.28,"cy":54.41,"w":6.77,"hp":6.07,"ang":-42,"p":[[65.42,55.93],[69.95,48.82],[73.14,52.88],[68.62,59.99],[65.42,55.93]],"dx":67.02,"dy":57.96,"wp":"RW_J5"},{"id":"A1_E1_3","ft":"room","n":"Software Engineering Lab 3","m":"Makmal Kejuruteraan Perisian 3","b":"Block E1","rn":"3","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":72.23,"cy":58.57,"w":6.75,"hp":5.78,"ang":-42,"p":[[68.45,60.19],[72.97,53.09],[76.01,56.96],[71.49,64.06],[68.45,60.19]],"dx":69.97,"dy":62.12,"wp":"RW_J6"},{"id":"A1_E1_4","ft":"room","n":"Lecture Room 5","m":"Bilik Kuliah 5","b":"Block E1","rn":"4","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":76.09,"cy":65.35,"w":2.99,"hp":3.52,"ang":-42,"p":[[74.16,65.74],[76.16,62.61],[78.01,64.97],[76.02,68.1],[74.16,65.74]],"dx":75.09,"dy":66.92,"wp":"RW_J7"},{"id":"A1_E1_5","ft":"room","n":"Lecture Room 4","m":"Bilik Kuliah 4","b":"Block E1","rn":"5","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":77.81,"cy":67.79,"w":2.98,"hp":3.16,"ang":-42,"p":[[75.98,68.3],[77.98,65.16],[79.64,67.28],[77.64,70.41],[75.98,68.3]],"dx":76.81,"dy":69.35,"wp":"RW_J8"},{"id":"A1_E1_6","ft":"room","n":"Lecture Room 3","m":"Bilik Kuliah 3","b":"Block E1","rn":"6","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":79.43,"cy":70.08,"w":2.98,"hp":3.08,"ang":-42,"p":[[77.62,70.61],[79.62,67.48],[81.24,69.54],[79.24,72.68],[77.62,70.61]],"dx":78.62,"dy":69.05,"wp":"RW_J8"},{"id":"A1_E1_7","ft":"room","n":"Lecture Room 2","m":"Bilik Kuliah 2","b":"Block E1","rn":"7","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":81.03,"cy":72.34,"w":2.98,"hp":3.1,"ang":-42,"p":[[79.22,72.86],[81.21,69.74],[82.84,71.81],[80.85,74.94],[79.22,72.86]],"dx":80.03,"dy":73.9,"wp":"RW_J9"},{"id":"A1_E1_8","ft":"room","n":"Lecture Room 1","m":"Bilik Kuliah 1","b":"Block E1","rn":"8","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":83.32,"cy":75.57,"w":2.98,"hp":3.37,"ang":-42,"p":[[81.44,76.01],[83.43,72.88],[85.21,75.14],[83.21,78.27],[81.44,76.01]],"dx":82.44,"dy":74.44,"wp":"E1_LR1_DOOR","lid":"A3_LECTURE_1"},{"id":"A1_E2_1","ft":"room","n":"Lecture Room 6","m":"Bilik Kuliah 6","b":"Block E2","rn":"1","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":61.1,"cy":59.45,"w":1.88,"hp":5.57,"ang":-42,"p":[[59.0,58.57],[60.26,56.6],[63.19,60.33],[61.93,62.3],[59.0,58.57]],"dx":61.72,"dy":58.47,"wp":"RW_J5"},{"id":"A1_E2_2","ft":"room","n":"Lecture Room 7","m":"Bilik Kuliah 7","b":"Block E2","rn":"2","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":59.56,"cy":63.59,"w":2.92,"hp":2.9,"ang":-42,"p":[[57.82,64.15],[59.77,61.09],[61.29,63.03],[59.34,66.09],[57.82,64.15]],"dx":60.53,"dy":62.06,"wp":"RW_J5"},{"id":"A1_E2_3","ft":"room","n":"Lecture Room 8","m":"Bilik Kuliah 8","b":"Block E2","rn":"3","cat":"Lecture Room","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":58.11,"cy":61.55,"w":2.91,"hp":2.69,"ang":-42,"p":[[56.43,62.18],[58.38,59.12],[59.79,60.92],[57.85,63.98],[56.43,62.18]],"dx":59.09,"dy":60.02,"wp":"RW_J5"},{"id":"A1_E2_4","ft":"room","n":"Programming Lab 1","m":"Makmal Pengaturcaraan 1","b":"Block E2","rn":"4","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":65.23,"cy":69.02,"w":5.53,"hp":5.67,"ang":-42,"p":[[61.89,70.02],[65.59,64.21],[68.57,68.01],[64.87,73.82],[61.89,70.02]],"dx":67.08,"dy":66.11,"wp":"RW_J7"},{"id":"A1_E2_5","ft":"room","n":"Programming Lab 2","m":"Makmal Pengaturcaraan 2","b":"Block E2","rn":"5","cat":"Software & Network","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":68.16,"cy":73.17,"w":5.56,"hp":5.97,"ang":-42,"p":[[64.74,74.09],[68.45,68.26],[71.59,72.25],[67.87,78.09],[64.74,74.09]],"dx":70.02,"dy":70.25,"wp":"RW_J8"},{"id":"A1_E2_6","ft":"room","n":"BIOCORE Research Lab","m":"Makmal Penyelidikan BIOCORE","b":"Block E2","rn":"6","cat":"AI & Research","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":72.69,"cy":78.88,"w":4.82,"hp":3.48,"ang":-42,"p":[[70.16,80.24],[73.39,75.18],[75.22,77.51],[71.99,82.57],[70.16,80.24]],"dx":74.31,"dy":76.34,"wp":"RW_J9"},{"id":"A1_E2_7","ft":"room","n":"OPTIMASS Research Lab","m":"Makmal Penyelidikan OPTIMASS","b":"Block E2","rn":"7","cat":"AI & Research","lvl":1,"bh":0.0,"h":3.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":74.5,"cy":81.43,"w":4.82,"hp":3.68,"ang":-42,"p":[[71.92,82.73],[75.15,77.67],[77.08,80.13],[73.86,85.2],[71.92,82.73]],"dx":76.12,"dy":78.9,"wp":"RW_J10"},{"id":"A2_A_1","ft":"room","n":"Discussion Room","m":"Bilik Bincang","b":"Block A","rn":"1","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":44.9,"cy":33.1,"w":7.2,"hp":3.2,"ang":0,"p":[[41.3,31.5],[48.5,31.5],[48.5,34.7],[41.3,34.7],[41.3,31.5]],"dx":44.9,"dy":34.7,"wp":"HUB_A_TOP"},{"id":"A2_C1_1","ft":"room","n":"FTMK CLeaR Room","m":"Bilik CLeaR FTMK","b":"Block C1","rn":"1","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":23.49,"cy":49.59,"w":5.57,"hp":5.97,"ang":42,"p":[[23.2,44.67],[26.92,50.52],[23.78,54.51],[20.06,48.67],[23.2,44.67]],"dx":25.35,"dy":52.52,"wp":"LW_J4"},{"id":"A2_C1_2","ft":"room","n":"Computer Games Lab","m":"Makmal Permainan Komputer","b":"Block C1","rn":"2","cat":"Multimedia & VR","lvl":2,"bh":4.5,"h":8.3,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":20.54,"cy":53.76,"w":5.56,"hp":5.72,"ang":42,"p":[[20.18,48.93],[23.9,54.77],[20.89,58.6],[17.17,52.76],[20.18,48.93]],"dx":22.39,"dy":56.69,"wp":"LW_J5"},{"id":"A2_C1_3","ft":"room","n":"Multimedia Lab 2","m":"Makmal Multimedia 2","b":"Block C1","rn":"3","cat":"Multimedia & VR","lvl":2,"bh":4.5,"h":8.3,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":17.75,"cy":57.71,"w":5.55,"hp":5.38,"ang":42,"p":[[17.3,53.0],[21.02,58.83],[18.19,62.42],[14.48,56.59],[17.3,53.0]],"dx":19.61,"dy":60.62,"wp":"LW_J6"},{"id":"A2_C1_4","ft":"room","n":"Multimedia Lab 1","m":"Makmal Multimedia 1","b":"Block C1","rn":"4","cat":"Multimedia & VR","lvl":2,"bh":4.5,"h":8.3,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":13.85,"cy":63.35,"w":5.45,"hp":6.89,"ang":42,"p":[[13.84,58.18],[17.49,63.9],[13.87,68.51],[10.22,62.79],[13.84,58.18]],"dx":15.68,"dy":66.2,"wp":"LW_J7"},{"id":"A2_C2_1","ft":"room","n":"Cybersecurity Competence Center","m":"Cybersecurity Competence Center","b":"Block C2","rn":"1","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#094752","wc":"#052930","rc":"#116270","cx":29.99,"cy":61.96,"w":5.53,"hp":5.77,"ang":42,"p":[[29.66,57.13],[33.35,62.93],[30.32,66.8],[26.62,60.99],[29.66,57.13]],"dx":28.14,"dy":59.06,"wp":"LW_J5"},{"id":"A2_C2_2","ft":"room","n":"CCNA & CCNP Lab","m":"Makmal CCNA & CCNP","b":"Block C2","rn":"2","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#094752","wc":"#052930","rc":"#116270","cx":27.19,"cy":65.91,"w":5.52,"hp":5.31,"ang":42,"p":[[26.74,61.24],[30.43,67.03],[27.64,70.59],[23.95,64.79],[26.74,61.24]],"dx":25.34,"dy":63.02,"wp":"LW_J6","lid":"A2_NETWORKING"},{"id":"A2_C2_3","ft":"room","n":"Fiber Optic Lab","m":"Makmal Fiber Optic","b":"Block C2","rn":"3","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#094752","wc":"#052930","rc":"#116270","cx":24.47,"cy":69.77,"w":5.53,"hp":5.54,"ang":42,"p":[[24.08,65.01],[27.78,70.82],[24.87,74.53],[21.16,68.72],[24.08,65.01]],"dx":22.62,"dy":66.87,"wp":"LW_J7"},{"id":"A2_E1_1","ft":"room","n":"Database Lab 3","m":"Makmal Pangkalan Data 3","b":"Block E1","rn":"1","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":66.28,"cy":50.23,"w":6.77,"hp":6.14,"ang":-42,"p":[[62.41,51.73],[66.93,44.63],[70.16,48.73],[65.63,55.84],[62.41,51.73]],"dx":64.02,"dy":53.78,"wp":"RW_J4"},{"id":"A2_E1_2","ft":"room","n":"Database Lab 2","m":"Makmal Pangkalan Data 2","b":"Block E1","rn":"2","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":69.25,"cy":54.44,"w":6.77,"hp":5.88,"ang":-42,"p":[[65.45,56.04],[69.98,48.93],[72.9,52.75],[68.38,59.86],[65.45,56.04]],"dx":67.05,"dy":58.08,"wp":"E1_CORRIDOR_1"},{"id":"A2_E1_3","ft":"room","n":"Database Lab 1","m":"Makmal Pangkalan Data 1","b":"Block E1","rn":"3","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":72.26,"cy":58.68,"w":6.76,"hp":5.79,"ang":-42,"p":[[68.47,60.29],[73.0,53.19],[76.04,57.06],[71.52,64.17],[68.47,60.29]],"dx":70.0,"dy":62.23,"wp":"E1_CORRIDOR_2"},{"id":"A2_E1_4","ft":"room","n":"Network Lab 2","m":"Makmal Rangkaian 2","b":"Block E1","rn":"4","cat":"Software & Network","lvl":2,"bh":4.5,"h":8.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":77.41,"cy":65.93,"w":6.75,"hp":6.91,"ang":-42,"p":[[73.34,67.16],[77.85,60.07],[81.49,64.7],[76.97,71.79],[73.34,67.16]],"dx":75.59,"dy":63.61,"wp":"E1_CORRIDOR_3"},{"id":"A2_E1_5","ft":"room","n":"PET Research Lab","m":"Makmal Penyelidikan PET","b":"Block E1","rn":"5","cat":"AI & Research","lvl":2,"bh":4.5,"h":8.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":80.6,"cy":71.32,"w":3.9,"hp":4.1,"ang":-42,"p":[[77.95,71.65],[80.55,67.55],[83.25,70.98],[80.65,75.08],[77.95,71.65]],"dx":79.25,"dy":73.36,"wp":"E1_CORRIDOR_4"},{"id":"A2_E2_1","ft":"room","n":"Artificial Intelligence Lab 3","m":"Makmal Kepintaran Buatan 3","b":"Block E2","rn":"1","cat":"AI & Research","lvl":2,"bh":4.5,"h":8.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":59.86,"cy":61.37,"w":5.49,"hp":5.72,"ang":-42,"p":[[56.52,62.33],[60.19,56.57],[63.2,60.4],[59.53,66.16],[56.52,62.33]],"dx":61.7,"dy":58.48,"wp":"RW_J5"},{"id":"A2_E2_2","ft":"room","n":"Artificial Intelligence Lab 1","m":"Makmal Kepintaran Buatan 1","b":"Block E2","rn":"2","cat":"AI & Research","lvl":2,"bh":4.5,"h":8.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":65.27,"cy":69.11,"w":5.54,"hp":5.67,"ang":-42,"p":[[61.92,70.12],[65.63,64.3],[68.61,68.1],[64.91,73.92],[61.92,70.12]],"dx":67.12,"dy":66.2,"wp":"RW_J7","lid":"A2_ROBOTICS"},{"id":"A2_E2_3","ft":"room","n":"Artificial Intelligence Lab 2","m":"Makmal Kepintaran Buatan 2","b":"Block E2","rn":"3","cat":"AI & Research","lvl":2,"bh":4.5,"h":8.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":68.2,"cy":73.27,"w":5.54,"hp":5.98,"ang":-42,"p":[[64.78,74.18],[68.49,68.36],[71.63,72.36],[67.92,78.18],[64.78,74.18]],"dx":70.06,"dy":70.36,"wp":"RW_J8"},{"id":"A2_E2_4","ft":"room","n":"ReCap Room","m":"Bilik ReCap","b":"Block E2","rn":"4","cat":"Multimedia & VR","lvl":2,"bh":4.5,"h":8.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":71.31,"cy":76.97,"w":4.86,"hp":5.43,"ang":-42,"p":[[68.26,77.7],[71.51,72.6],[74.36,76.23],[71.11,81.33],[68.26,77.7]],"dx":72.94,"dy":74.41,"wp":"RW_J9"},{"id":"A2_E2_5","ft":"room","n":"Artificial Intelligence Lab 4","m":"Makmal Kepintaran Buatan 4","b":"Block E2","rn":"5","cat":"AI & Research","lvl":2,"bh":4.5,"h":8.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":74.08,"cy":80.91,"w":4.86,"hp":5.44,"ang":-42,"p":[[71.03,81.64],[74.28,76.54],[77.14,80.18],[73.89,85.28],[71.03,81.64]],"dx":75.71,"dy":78.36,"wp":"RW_J10"},{"id":"A3_A_1","ft":"room","n":"Administrative Discussion Room","m":"Bilik Bincang Pentadbiran","b":"Block A","rn":"1","cat":"Lobby & Admin","lvl":3,"bh":9.0,"h":12.8,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":44.9,"cy":33.1,"w":7.2,"hp":3.2,"ang":0,"p":[[41.3,31.5],[48.5,31.5],[48.5,34.7],[41.3,34.7],[41.3,31.5]],"dx":44.9,"dy":34.7,"wp":"HUB_A_TOP"},{"id":"A3_C1_1","ft":"room","n":"Multimedia Lab 4","m":"Makmal Multimedia 4","b":"Block C1","rn":"1","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":23.49,"cy":49.59,"w":5.56,"hp":5.97,"ang":42,"p":[[23.2,44.67],[26.92,50.52],[23.78,54.51],[20.06,48.67],[23.2,44.67]],"dx":25.35,"dy":52.52,"wp":"LW_J4"},{"id":"A3_C1_2","ft":"room","n":"Virtual Reality Lab","m":"Makmal Realiti Maya","b":"Block C1","rn":"2","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":20.54,"cy":53.76,"w":5.56,"hp":5.72,"ang":42,"p":[[20.18,48.93],[23.9,54.77],[20.89,58.6],[17.17,52.76],[20.18,48.93]],"dx":22.39,"dy":56.69,"wp":"LW_J5","lid":"A4_VR_LAB"},{"id":"A3_C1_3","ft":"room","n":"Multimedia Lab 3","m":"Makmal Multimedia 3","b":"Block C1","rn":"3","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":17.75,"cy":57.71,"w":5.55,"hp":5.38,"ang":42,"p":[[17.3,53.0],[21.02,58.83],[18.19,62.42],[14.48,56.6],[17.3,53.0]],"dx":19.61,"dy":60.62,"wp":"LW_J6"},{"id":"A3_C1_4i","ft":"room","n":"Mini Theatre","m":"Teater Mini","b":"Block C1","rn":"4(i)","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":13.58,"cy":60.41,"w":2.11,"hp":3.18,"ang":42,"p":[[13.72,58.23],[15.13,60.45],[13.45,62.58],[12.04,60.36],[13.72,58.23]],"dx":14.29,"dy":61.52,"wp":"LW_J7"},{"id":"A3_C1_4ii","ft":"room","n":"Audio Recording Room 1","m":"Bilik Rakaman Audio 1","b":"Block C1","rn":"4(ii)","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":11.93,"cy":62.04,"w":1.5,"hp":2.0,"ang":42,"p":[[12.0,60.45],[13.06,62.1],[11.86,63.62],[10.8,61.97],[12.0,60.45]],"dx":12.46,"dy":62.86,"wp":"LW_J7"},{"id":"A3_C1_4iii","ft":"room","n":"Audio Recording Room 2","m":"Bilik Rakaman Audio 2","b":"Block C1","rn":"4(iii)","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":10.73,"cy":63.56,"w":1.45,"hp":1.9,"ang":42,"p":[[10.76,62.02],[11.82,63.67],[10.7,65.09],[9.64,63.44],[10.76,62.02]],"dx":11.26,"dy":64.38,"wp":"LW_J7"},{"id":"A3_C1_4iv","ft":"room","n":"Shooting Studio","m":"Studio Pengambaran","b":"Block C1","rn":"4(iv)","cat":"Multimedia & VR","lvl":3,"bh":9.0,"h":12.8,"c":"#b7270b","wc":"#7d1805","rc":"#d9381a","cx":14.63,"cy":64.52,"w":3.1,"hp":5.5,"ang":42,"p":[[15.18,60.65],[17.42,64.15],[14.08,68.38],[11.84,64.88],[15.18,60.65]],"dx":15.75,"dy":66.26,"wp":"LW_J7"},{"id":"A3_C2_1","ft":"room","n":"Huawei Lab","m":"Makmal Huawei","b":"Block C2","rn":"1","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":29.99,"cy":61.96,"w":5.53,"hp":5.77,"ang":42,"p":[[29.66,57.13],[33.35,62.93],[30.32,66.8],[26.62,60.99],[29.66,57.13]],"dx":28.14,"dy":59.06,"wp":"LW_J5"},{"id":"A3_C2_2","ft":"room","n":"Security Lab 2","m":"Makmal Keselamatan 2","b":"Block C2","rn":"2","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":27.19,"cy":65.91,"w":5.52,"hp":5.31,"ang":42,"p":[[26.74,61.24],[30.43,67.03],[27.64,70.59],[23.95,64.79],[26.74,61.24]],"dx":25.34,"dy":63.02,"wp":"LW_J6"},{"id":"A3_C2_3","ft":"room","n":"Wireless Lab","m":"Makmal Tanpa Wayar","b":"Block C2","rn":"3","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#094752","wc":"#052930","rc":"#116270","cx":24.47,"cy":69.77,"w":5.53,"hp":5.54,"ang":42,"p":[[24.08,65.01],[27.78,70.82],[24.87,74.53],[21.16,68.72],[24.08,65.01]],"dx":22.62,"dy":66.87,"wp":"LW_J7"},{"id":"A3_E1_1","ft":"room","n":"Systems and Hardware Lab","m":"Makmal Sistem dan Perkakasan","b":"Block E1","rn":"1","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":66.28,"cy":50.23,"w":6.77,"hp":6.14,"ang":-42,"p":[[62.41,51.73],[66.93,44.63],[70.16,48.73],[65.63,55.84],[62.41,51.73]],"dx":64.02,"dy":53.78,"wp":"RW_J4"},{"id":"A3_E1_2","ft":"room","n":"Systems Lab","m":"Makmal Sistem","b":"Block E1","rn":"2","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":69.25,"cy":54.44,"w":6.77,"hp":5.88,"ang":-42,"p":[[65.45,56.04],[69.98,48.93],[72.9,52.75],[68.38,59.86],[65.45,56.04]],"dx":67.05,"dy":58.08,"wp":"E1_CORRIDOR_1"},{"id":"A3_E1_3","ft":"room","n":"Network Lab 1","m":"Makmal Rangkaian 1","b":"Block E1","rn":"3","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":72.26,"cy":58.68,"w":6.76,"hp":5.79,"ang":-42,"p":[[68.47,60.29],[73.0,53.19],[76.04,57.06],[71.52,64.17],[68.47,60.29]],"dx":70.0,"dy":62.23,"wp":"E1_CORRIDOR_2"},{"id":"A3_E1_4","ft":"room","n":"Executive Lab","m":"Makmal Eksekutif","b":"Block E1","rn":"4","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":77.41,"cy":65.93,"w":6.75,"hp":6.91,"ang":-42,"p":[[73.34,67.16],[77.85,60.07],[81.49,64.7],[76.97,71.79],[73.34,67.16]],"dx":75.59,"dy":63.61,"wp":"E1_CORRIDOR_3"},{"id":"A3_E1_5","ft":"room","n":"Students' Workshop","m":"Bengkel Pelajar","b":"Block E1","rn":"5","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":80.2,"cy":72.06,"w":4.15,"hp":5.3,"ang":-42,"p":[[77.3,72.1],[79.95,67.95],[83.15,72.02],[80.5,76.17],[77.3,72.1]],"dx":79.2,"dy":73.2,"wp":"E1_CORRIDOR_4"},{"id":"A3_E2_1","ft":"room","n":"SKK Lab","m":"Bengkel SKK","b":"Block E2","rn":"1","cat":"Software & Network","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":59.86,"cy":61.37,"w":5.49,"hp":5.72,"ang":-42,"p":[[56.52,62.33],[60.19,56.57],[63.2,60.4],[59.53,66.16],[56.52,62.33]],"dx":61.7,"dy":58.48,"wp":"RW_J5"},{"id":"A3_E2_2","ft":"room","n":"Robotics Lab","m":"Makmal Robotik","b":"Block E2","rn":"2","cat":"AI & Research","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":65.27,"cy":69.11,"w":5.54,"hp":5.67,"ang":-42,"p":[[61.92,70.12],[65.63,64.3],[68.61,68.1],[64.91,73.92],[61.92,70.12]],"dx":67.12,"dy":66.2,"wp":"RW_J7"},{"id":"A3_E2_3","ft":"room","n":"BITI Workshop","m":"Bengkel BITI","b":"Block E2","rn":"3","cat":"AI & Research","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":68.21,"cy":73.27,"w":5.54,"hp":5.98,"ang":-42,"p":[[64.78,74.18],[68.49,68.36],[71.63,72.36],[67.92,78.18],[64.78,74.18]],"dx":70.06,"dy":70.36,"wp":"RW_J8"},{"id":"A3_E2_4","ft":"room","n":"CMERP Lab","m":"Makmal CMERP","b":"Block E2","rn":"4","cat":"AI & Research","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":70.9,"cy":76.4,"w":4.85,"hp":3.84,"ang":-42,"p":[[68.27,77.66],[71.52,72.56],[73.54,75.13],[70.29,80.23],[68.27,77.66]],"dx":72.53,"dy":73.84,"wp":"RW_J9"},{"id":"A3_E2_5","ft":"room","n":"IDEAL Research Lab","m":"Makmal Penyelidikan IDEAL","b":"Block E2","rn":"5","cat":"AI & Research","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":72.72,"cy":78.98,"w":4.84,"hp":3.49,"ang":-42,"p":[[70.19,80.35],[73.43,75.27],[75.26,77.6],[72.02,82.68],[70.19,80.35]],"dx":74.34,"dy":76.44,"wp":"RW_J9"},{"id":"A3_E2_6","ft":"room","n":"IS3 Research Lab","m":"Makmal Penyelidikan IS3","b":"Block E2","rn":"6","cat":"AI & Research","lvl":3,"bh":9.0,"h":12.8,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":74.53,"cy":81.54,"w":4.84,"hp":3.69,"ang":-42,"p":[[71.94,82.85],[75.18,77.76],[77.12,80.23],[73.88,85.31],[71.94,82.85]],"dx":76.15,"dy":79.0,"wp":"RW_J10"},{"id":"A4_A_1","ft":"room","n":"Seminar Hall","m":"Dewan Seminar","b":"Block A","rn":"1","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":44.9,"cy":33.1,"w":7.2,"hp":3.2,"ang":0,"p":[[41.3,31.5],[48.5,31.5],[48.5,34.7],[41.3,34.7],[41.3,31.5]],"dx":44.9,"dy":34.7,"wp":"HUB_A_TOP"},{"id":"A4_A_2","ft":"room","n":"Main Meeting Room","m":"Bilik Mesyuarat Utama","b":"Block A","rn":"2","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#13489c","wc":"#0c2e66","rc":"#1d5ec4","cx":41.86,"cy":38.28,"w":2.47,"hp":4.6,"ang":0,"p":[[40.63,35.98],[43.1,35.98],[43.1,40.58],[40.63,40.58],[40.63,35.98]],"dx":41.87,"dy":40.58,"wp":"HUB_A_CACT"},{"id":"A4_E1_1","ft":"room","n":"Programming Lab 3","m":"Makmal Pengaturcaraan 3","b":"Block E1","rn":"1","cat":"Software & Network","lvl":4,"bh":13.5,"h":17.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":66.22,"cy":50.22,"w":6.77,"hp":6.1,"ang":-42,"p":[[62.35,51.73],[66.87,44.62],[70.08,48.71],[65.56,55.81],[62.35,51.73]],"dx":63.95,"dy":53.77,"wp":"RW_J4"},{"id":"A4_E1_2","ft":"room","n":"Programming Lab 4","m":"Makmal Pengaturcaraan 4","b":"Block E1","rn":"2","cat":"Software & Network","lvl":4,"bh":13.5,"h":17.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":69.25,"cy":54.51,"w":6.77,"hp":6.05,"ang":-42,"p":[[65.4,56.04],[69.93,48.93],[73.11,52.97],[68.58,60.09],[65.4,56.04]],"dx":66.99,"dy":58.06,"wp":"RW_J5"},{"id":"A4_E1_3","ft":"room","n":"BITD Workshop","m":"Bengkel BITD","b":"Block E1","rn":"3","cat":"Software & Network","lvl":4,"bh":13.5,"h":17.3,"c":"#9211a9","wc":"#5e096e","rc":"#b022c9","cx":72.2,"cy":58.68,"w":6.76,"hp":5.79,"ang":-42,"p":[[68.42,60.29],[72.94,53.19],[75.99,57.07],[71.46,64.17],[68.42,60.29]],"dx":69.94,"dy":62.23,"wp":"RW_J6"},{"id":"A4_E2_1","ft":"room","n":"AdViT Research Lab","m":"Makmal Penyelidikan AdViT","b":"Block E2","rn":"1","cat":"AI & Research","lvl":4,"bh":13.5,"h":17.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":59.78,"cy":61.38,"w":5.45,"hp":5.75,"ang":-42,"p":[[56.45,62.32],[60.09,56.59],[63.12,60.44],[59.47,66.16],[56.45,62.32]],"dx":61.61,"dy":58.52,"wp":"RW_J5"},{"id":"A4_E2_2","ft":"room","n":"INFORSNET Research Lab","m":"Makmal Penyelidikan INFORSNET","b":"Block E2","rn":"2","cat":"AI & Research","lvl":4,"bh":13.5,"h":17.3,"c":"#806012","wc":"#523c09","rc":"#9e781b","cx":65.21,"cy":69.13,"w":5.53,"hp":5.67,"ang":-42,"p":[[61.86,70.14],[65.57,64.32],[68.55,68.12],[64.85,73.93],[61.86,70.14]],"dx":67.06,"dy":66.22,"wp":"RW_J7"},{"id":"A2_B_1","ft":"structural_wing","n":"Block B1 Wing","m":"Blok B1","b":"Block B1","rn":"B1","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#4fc3dc","wc":"#2c8da3","rc":"#6fd4ea","cx":32.08,"cy":42.26,"w":3.84,"hp":14.63,"ang":42,"p":[[34.65,35.35],[37.22,39.38],[29.52,49.17],[26.95,45.14],[34.65,35.35]],"dx":33.37,"dy":44.28,"wp":"LW_J2"},{"id":"A2_B_2","ft":"structural_wing","n":"Block B2 Wing","m":"Blok B2","b":"Block B2","rn":"B2","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#ff6c37","wc":"#c44518","rc":"#ff8559","cx":35.42,"cy":50.97,"w":3.99,"hp":17.05,"ang":42,"p":[[38.57,43.17],[41.24,47.36],[32.28,58.76],[29.61,54.58],[38.57,43.17]],"dx":34.09,"dy":48.88,"wp":"LW_J2"},{"id":"A2_D_1","ft":"structural_wing","n":"Block D1 Wing","m":"Blok D1","b":"Block D1","rn":"D1","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#00a86b","wc":"#006e46","rc":"#14c484","cx":58.51,"cy":42.87,"w":4.0,"hp":16.29,"ang":-42,"p":[[52.89,39.52],[55.56,35.32],[64.13,46.22],[61.45,50.42],[52.89,39.52]],"dx":57.17,"dy":44.97,"wp":"RW_J2"},{"id":"A2_D_2","ft":"structural_wing","n":"Block D2 Wing","m":"Blok D2","b":"Block D2","rn":"D2","cat":"Lobby & Admin","lvl":2,"bh":4.5,"h":8.3,"c":"#ff66a3","wc":"#c23b71","rc":"#ff85b5","cx":54.34,"cy":50.34,"w":4.01,"hp":17.5,"ang":-42,"p":[[48.4,46.6],[51.08,42.38],[60.28,54.09],[57.6,58.3],[48.4,46.6]],"dx":55.68,"dy":48.23,"wp":"RW_J2"},{"id":"A3_B_1","ft":"structural_wing","n":"Block B1 Wing","m":"Blok B1","b":"Block B1","rn":"B1","cat":"Lobby & Admin","lvl":3,"bh":9.0,"h":12.8,"c":"#4fc3dc","wc":"#2c8da3","rc":"#6fd4ea","cx":32.08,"cy":42.26,"w":3.84,"hp":14.63,"ang":42,"p":[[34.65,35.35],[37.22,39.38],[29.52,49.17],[26.95,45.14],[34.65,35.35]],"dx":33.37,"dy":44.28,"wp":"LW_J2"},{"id":"A3_B_2","ft":"structural_wing","n":"Block B2 Wing","m":"Blok B2","b":"Block B2","rn":"B2","cat":"Lobby & Admin","lvl":3,"bh":9.0,"h":12.8,"c":"#ff6c37","wc":"#c44518","rc":"#ff8559","cx":35.43,"cy":50.97,"w":4.01,"hp":17.08,"ang":42,"p":[[38.58,43.15],[41.26,47.36],[32.28,58.79],[29.59,54.58],[38.58,43.15]],"dx":34.09,"dy":48.86,"wp":"LW_J2"},{"id":"A3_D_1","ft":"structural_wing","n":"Block D1 Wing","m":"Blok D1","b":"Block D1","rn":"D1","cat":"Lobby & Admin","lvl":3,"bh":9.0,"h":12.8,"c":"#00a86b","wc":"#006e46","rc":"#14c484","cx":58.51,"cy":42.87,"w":4.0,"hp":16.29,"ang":-42,"p":[[52.89,39.52],[55.56,35.32],[64.13,46.22],[61.45,50.42],[52.89,39.52]],"dx":57.17,"dy":44.97,"wp":"RW_J2"},{"id":"A3_D_2","ft":"structural_wing","n":"Block D2 Wing","m":"Blok D2","b":"Block D2","rn":"D2","cat":"Lobby & Admin","lvl":3,"bh":9.0,"h":12.8,"c":"#ff66a3","wc":"#c23b71","rc":"#ff85b5","cx":54.34,"cy":50.34,"w":4.01,"hp":17.5,"ang":-42,"p":[[48.4,46.6],[51.08,42.38],[60.28,54.09],[57.6,58.3],[48.4,46.6]],"dx":55.68,"dy":48.23,"wp":"RW_J2"},{"id":"A4_B_1","ft":"structural_wing","n":"Block B1 Wing","m":"Blok B1","b":"Block B1","rn":"B1","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#4fc3dc","wc":"#2c8da3","rc":"#6fd4ea","cx":32.0,"cy":42.24,"w":3.86,"hp":14.68,"ang":42,"p":[[34.57,35.31],[37.15,39.36],[29.43,49.18],[26.85,45.13],[34.57,35.31]],"dx":33.29,"dy":44.27,"wp":"LW_J2"},{"id":"A4_B_2","ft":"structural_wing","n":"Block B2 Wing","m":"Blok B2","b":"Block B2","rn":"B2","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#ff6c37","wc":"#c44518","rc":"#ff8559","cx":35.35,"cy":50.97,"w":3.98,"hp":17.06,"ang":42,"p":[[38.5,43.17],[41.16,47.35],[32.19,58.77],[29.53,54.58],[38.5,43.17]],"dx":34.02,"dy":48.88,"wp":"LW_J2"},{"id":"A4_D_1","ft":"structural_wing","n":"Block D1 Wing","m":"Blok D1","b":"Block D1","rn":"D1","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#00a86b","wc":"#006e46","rc":"#14c484","cx":58.43,"cy":42.87,"w":3.98,"hp":16.25,"ang":-42,"p":[[52.83,39.52],[55.49,35.34],[64.04,46.22],[61.37,50.4],[52.83,39.52]],"dx":57.1,"dy":44.96,"wp":"RW_J2"},{"id":"A4_D_2","ft":"structural_wing","n":"Block D2 Wing","m":"Blok D2","b":"Block D2","rn":"D2","cat":"Lobby & Admin","lvl":4,"bh":13.5,"h":17.3,"c":"#ff66a3","wc":"#c23b71","rc":"#ff85b5","cx":54.27,"cy":50.35,"w":4.01,"hp":17.52,"ang":-42,"p":[[48.32,46.59],[51.0,42.39],[60.22,54.11],[57.54,58.32],[48.32,46.59]],"dx":55.61,"dy":48.25,"wp":"RW_J2"}];
+
+      // Parameterized facility & skybridge blueprints (identical (x,y) positions across levels)
+      const TOILET_SPECS = [
+        { code: "FAC_TOILET_A",     n: "Block A Lobby Restroom",                m: "Tandas Lobi Blok A",              b: "Block A",      cx: 48.4, cy: 38.6, w: 2.5, hp: 2.3, ang: 0,   dx: 47.4, dy: 38.6, wp: "HUB_A_LIFT" },
+        { code: "FAC_TOILET_E_SW",  n: "Left Wing South Restroom",              m: "Tandas Sayap Kiri (Blok E / B2)", b: "Block E / B2", cx: 20.5, cy: 74.5, w: 3.2, hp: 2.6, ang: 42,  dx: 21.3, dy: 73.2, wp: "LW_SOUTH_TOILET" },
+        { code: "FAC_TOILET_B_MID", n: "Block B Mid Restroom",                  m: "Tandas Tengah Blok B",            b: "Block B",      cx: 63.0, cy: 63.5, w: 2.8, hp: 2.5, ang: -42, dx: 63.9, dy: 62.6, wp: "RW_MID_WC_B" },
+        { code: "FAC_TOILET_C_MID", n: "Block C Mid Restroom",                  m: "Tandas Tengah Blok C",            b: "Block C",      cx: 73.9, cy: 62.9, w: 2.8, hp: 2.2, ang: -42, dx: 72.8, dy: 62.0, wp: "E1_CORRIDOR_2" },
+        { code: "FAC_TOILET_B_END", n: "Block B South-End Restroom",            m: "Tandas Hujung Blok B",            b: "Block B",      cx: 76.6, cy: 83.6, w: 2.6, hp: 2.4, ang: -42, dx: 77.3, dy: 82.1, wp: "RW_SOUTH_TOILET" }
+      ];
+      const STAIR_SPECS = [
+        { code: "FAC_STAIRS_A",     n: "Block A Central Stairs",                m: "Tangga Utama Blok A",             b: "Block A",      cx: 43.2, cy: 37.5, w: 2.0, hp: 2.0, ang: 0,   dx: 43.8, dy: 37.8, wp: "HUB_A_LIFT" },
+        { code: "FAC_STAIRS_D_N",   n: "Left Wing North Stairs (Block D / B1)", m: "Tangga Utara Blok D / B1",        b: "Block D / B1", cx: 35.0, cy: 34.8, w: 2.3, hp: 2.0, ang: 42,  dx: 36.2, dy: 36.0, wp: "HUB_A_CACT" },
+        { code: "FAC_STAIRS_D_S",   n: "Left Wing Upper Stairs (Block D / B1)", m: "Tangga Atas Blok D / B1",         b: "Block D / B1", cx: 29.8, cy: 47.4, w: 2.3, hp: 2.0, ang: 42,  dx: 30.8, dy: 48.6, wp: "LW_J3" },
+        { code: "FAC_STAIRS_E_N",   n: "Block B2 / E North Stairs",             m: "Tangga Utara Blok B2 / E",        b: "Block B2 / E", cx: 40.3, cy: 44.3, w: 2.3, hp: 2.0, ang: 42,  dx: 39.1, dy: 43.4, wp: "LW_J1" },
+        { code: "FAC_STAIRS_E_S",   n: "Block B2 / E Mid Stairs",               m: "Tangga Tengah Blok B2 / E",       b: "Block B2 / E", cx: 30.9, cy: 56.5, w: 2.3, hp: 2.0, ang: 42,  dx: 29.7, dy: 55.3, wp: "LW_J4" },
+        { code: "FAC_STAIRS_D_MID", n: "Block D Mid Stairs",                    m: "Tangga Tengah Blok D",            b: "Block D",      cx: 16.3, cy: 60.2, w: 2.2, hp: 1.9, ang: 42,  dx: 18.2, dy: 61.1, wp: "LW_J6" },
+        { code: "FAC_STAIRS_E_SW",  n: "Left Wing South Stairs (by Toilet)",    m: "Tangga Selatan Sayap Kiri",       b: "Block E / B2", cx: 22.4, cy: 71.8, w: 2.3, hp: 2.0, ang: 42,  dx: 21.8, dy: 72.5, wp: "LW_SOUTH_TOILET" },
+        { code: "FAC_STAIRS_C_N",   n: "Right Wing North Stairs (Block C / D1)",m: "Tangga Utara Blok C / D1",        b: "Block C / D1", cx: 54.8, cy: 34.8, w: 2.3, hp: 2.0, ang: -42, dx: 53.6, dy: 36.0, wp: "HUB_A_RIGHT" },
+        { code: "FAC_STAIRS_C_S",   n: "Right Wing Upper Stairs (Block C / D1)",m: "Tangga Atas Blok C / D1",         b: "Block C / D1", cx: 60.8, cy: 46.8, w: 2.3, hp: 2.0, ang: -42, dx: 59.8, dy: 48.2, wp: "RW_J3" },
+        { code: "FAC_STAIRS_B_N",   n: "Block B / D2 North Stairs",             m: "Tangga Utara Blok B / D2",        b: "Block B / D2", cx: 49.2, cy: 44.3, w: 2.3, hp: 2.0, ang: -42, dx: 50.6, dy: 43.4, wp: "RW_J1" },
+        { code: "FAC_STAIRS_B_S",   n: "Block B Upper Stairs (by AI Lab 3)",    m: "Tangga Atas Blok B (AI Lab 3)",   b: "Block B / D2", cx: 59.5, cy: 56.5, w: 2.3, hp: 2.0, ang: -42, dx: 60.8, dy: 55.4, wp: "RW_J4" },
+        { code: "FAC_STAIRS_B_MID", n: "Block B Mid Stairs (by Mid Toilet)",    m: "Tangga Tengah Blok B",            b: "Block B",      cx: 64.5, cy: 63.0, w: 2.2, hp: 2.0, ang: -42, dx: 64.4, dy: 62.6, wp: "RW_MID_WC_B" },
+        { code: "FAC_STAIRS_C_MID", n: "Block C Mid Stairs (by Mid Toilet)",    m: "Tangga Tengah Blok C",            b: "Block C",      cx: 72.3, cy: 61.4, w: 2.2, hp: 1.9, ang: -42, dx: 71.7, dy: 61.9, wp: "E1_CORRIDOR_2" },
+        { code: "FAC_STAIRS_C_LOW", n: "Block C Lower Stairs",                  m: "Tangga Bawah Blok C",             b: "Block C",      cx: 81.6, cy: 74.4, w: 2.2, hp: 1.9, ang: -42, dx: 80.3, dy: 73.6, wp: "E1_LR1_DOOR" },
+        { code: "FAC_STAIRS_B_END", n: "Block B South-End Stairs",              m: "Tangga Hujung Blok B",            b: "Block B",      cx: 78.8, cy: 83.5, w: 2.3, hp: 2.0, ang: -42, dx: 77.9, dy: 82.0, wp: "RW_SOUTH_TOILET" }
+      ];
+      const BRIDGE_SPECS = [
+        { code: "BRIDGE_LW_UPPER", levels: [2,3,4], b: "Block D & E", cx: 28.8, cy: 53.5, w: 6.2, hp: 2.3, ang: -48, dx: 28.8, dy: 53.5, wp: "LW_BRIDGE_UPPER",
+          names: { 2: "Bridge (CLeaR Room - Cybersecurity)", 3: "Bridge (Multimedia Lab 4 - Wireless)", 4: "Left Wing Upper Bridge" },
+          malays: { 2: "Jambatan Bilik CLeaR - Cybersecurity", 3: "Jambatan Makmal Multimedia 4", 4: "Jambatan Sayap Kiri Atas" } },
+        { code: "BRIDGE_RW_UPPER", levels: [2,3,4], b: "Block B & C", cx: 62.6, cy: 55.8, w: 6.2, hp: 2.3, ang: 48, dx: 62.6, dy: 55.8, wp: "RW_BRIDGE_UPPER",
+          names: { 2: "Bridge (AI Lab 3 - Database Lab 3)", 3: "Bridge (SKK - Systems & HW Lab)", 4: "Bridge (AdViT - Prog Lab 3)" },
+          malays: { 2: "Jambatan AI Lab 3 - Database 3", 3: "Jambatan SKK - Sistem", 4: "Jambatan AdViT - Prog Lab 3" } },
+        { code: "BRIDGE_LW_END", levels: [1,2,3,4], b: "Block D & E", cx: 17.5, cy: 70.5, w: 6.6, hp: 2.4, ang: -48, dx: 18.8, dy: 70.6, wp: "LW_BRIDGE_END",
+          names: { 1: "Left Wing End Bridge (Toilet Walkway)", 2: "Left Wing End Bridge (Multimedia - Toilet)", 3: "Left Wing End Bridge (Multimedia 4 - Toilet Wing)", 4: "Left Wing End Bridge (by Toilet)" },
+          malays: { 1: "Jambatan Hujung Sayap Kiri", 2: "Jambatan Hujung Multimedia - Tandas", 3: "Jambatan Hujung Multimedia - Tandas", 4: "Jambatan Hujung Sayap Kiri" } },
+        { code: "BRIDGE_RW_END", levels: [1,2,3,4], b: "Block B & C", cx: 78.8, cy: 78.8, w: 6.6, hp: 2.4, ang: 48, dx: 79.2, dy: 77.6, wp: "RW_BRIDGE_END",
+          names: { 1: "Right Wing End Bridge (Block B - C)", 2: "Right Wing End Bridge (Block B - C)", 3: "Right Wing End Bridge (Block B - C)", 4: "Right Wing End Bridge (Block B - C)" },
+          malays: { 1: "Jambatan Hujung Sayap Kanan", 2: "Jambatan Hujung Sayap Kanan", 3: "Jambatan Hujung Sayap Kanan", 4: "Jambatan Hujung Sayap Kanan" } }
+      ];
+
+      // Only Toilets and Surau are extruded as 3D facility blocks.
+      // Lift, Stairs, and Bridges serve as moving/path-routing elements without 3D block boxes.
+      const pathOnlyFacilities = [];
+
+      function pushGeneratedFacility(opts) {
+        if (opts.extrude3D !== false) {
+          const rect = makeRect(opts.cx, opts.cy, opts.w, opts.hp, opts.ang);
+          const bh = LVL_H[opts.lvl][0];
+          const block = {
+            id: opts.id, ft: opts.ft, n: opts.n, m: opts.m, b: opts.b, rn: opts.ic,
+            cat: opts.cat, lvl: opts.lvl, bh: bh, h: +(bh + opts.extH).toFixed(2),
+            c: opts.c, wc: opts.wc, rc: opts.rc,
+            cx: opts.cx, cy: opts.cy, w: opts.w, hp: opts.hp, ang: opts.ang,
+            p: rect.pct, dx: opts.dx, dy: opts.dy, wp: opts.wp, ic: opts.ic
+          };
+          COMPACT_BLOCKS.push(block);
+        }
+        const entry = {
+          id: opts.id, floor: opts.lvl, block: opts.b, roomNo: opts.ic,
+          name: opts.n, malay: opts.m, cat: opts.cat,
+          x: opts.dx !== undefined ? opts.dx : opts.cx,
+          y: opts.dy !== undefined ? opts.dy : opts.cy,
+          wp: opts.wp, isFacility: true, pathOnly: opts.extrude3D === false
+        };
+        if (opts.extrude3D === false) {
+          pathOnlyFacilities.push(entry);
+        } else if (opts.searchable !== false) {
+          FTMK_ROOMS.push(entry);
+        }
+      }
+
+      // Level 1 Main Lobby Surau (🕌) — 3D Block + Directory
+      pushGeneratedFacility({
+        id: "A1_FAC_SURAU_A", ft: "facility_block", n: "Surau / Prayer Room", m: "Surau Blok A (Lobi)",
+        b: "Block A", cat: "Surau", lvl: 1, extH: 3.3,
+        c: "#059669", wc: "#047857", rc: "#10b981",
+        cx: 41.1, cy: 34.4, w: 1.9, hp: 2.9, ang: 0, dx: 41.1, dy: 35.85, wp: "HUB_A_SURAU", ic: "🕌", extrude3D: true
+      });
+
+      for (let lvl = 1; lvl <= 4; lvl++) {
+        // Toilets (5 identical cores across L1-L4) — 3D Blocks + Directory
+        TOILET_SPECS.forEach(spec => pushGeneratedFacility({
+          id: `L${lvl}_${spec.code}`, ft: "facility_block", n: spec.n, m: spec.m,
+          b: spec.b, cat: "Toilets", lvl, extH: 3.1,
+          c: "#0d9488", wc: "#0f766e", rc: "#14b8a6",
+          cx: spec.cx, cy: spec.cy, w: spec.w, hp: spec.hp, ang: spec.ang, dx: spec.dx, dy: spec.dy, wp: spec.wp, ic: "🚻", extrude3D: true
+        }));
+        // Lift core — path waypoint only (no 3D prism block)
+        pushGeneratedFacility({
+          id: `L${lvl}_FAC_LIFT_A`, ft: "path_node", n: "Block A Main Lift", m: "Lif Utama Blok A",
+          b: "Block A", cat: "Lobby & Admin", lvl,
+          cx: 46.2, cy: 37.5, dx: 46.0, dy: 37.8, wp: "HUB_A_LIFT", ic: "↕", extrude3D: false
+        });
+        // Stairs (15 stairwells across L1-L4) — path waypoints only (no 3D prism block)
+        STAIR_SPECS.forEach(spec => pushGeneratedFacility({
+          id: `L${lvl}_${spec.code}`, ft: "path_node", n: spec.n, m: spec.m,
+          b: spec.b, cat: "Stairs", lvl,
+          cx: spec.cx, cy: spec.cy, dx: spec.dx, dy: spec.dy, wp: spec.wp, ic: "🪜", extrude3D: false
+        }));
+        // Bridges (Left Wing 2 + Right Wing 2 ONLY — NO middle bridge, no 3D box)
+        BRIDGE_SPECS.forEach(spec => {
+          if (!spec.levels.includes(lvl)) return;
+          pushGeneratedFacility({
+            id: `L${lvl}_${spec.code}`, ft: "path_node", n: spec.names[lvl], m: spec.malays[lvl],
+            b: spec.b, cat: "Bridges", lvl,
+            cx: spec.cx, cy: spec.cy, dx: spec.dx, dy: spec.dy, wp: spec.wp, ic: "🌉", extrude3D: false
+          });
+        });
+      }
+      window.FTMK_PATH_FACILITIES = pathOnlyFacilities;
+
       COMPACT_BLOCKS.forEach(r => {
         const g = { pct: r.p, ll: r.p.map(pt => toLL(pt[0], pt[1])) };
         const props = {
@@ -648,18 +813,22 @@
         features.push({ type: "Feature", properties: props, geometry: { type: "Polygon", coordinates: [g.ll] } });
       });
       const POIS = [
+        { id: "POI_SURAU_A", x: 41.1, y: 34.4, icon: "🕌", category: "Surau", title: "Block A Level 1 Surau", levels: [1] },
         { id: "POI_LIFT_A", x: 46.2, y: 37.5, icon: "↕", category: "Lift", title: "Block A Main Lift" },
         { id: "POI_INFO_A", x: 45.0, y: 36.2, icon: "ℹ️", category: "Lobby", title: "Block A Information / Robot Lobby" },
-        { id: "POI_TOILET_A", x: 48.2, y: 38.8, icon: "🚻", category: "Toilets", title: "Block A Washroom" },
-        { id: "POI_TOILET_C", x: 20.5, y: 74.5, icon: "🚻", category: "Toilets", title: "Wing C Washroom & Stairs" },
-        { id: "POI_TOILET_E", x: 63.0, y: 63.5, icon: "🚻", category: "Toilets", title: "Wing E Washroom" },
-        { id: "POI_STAIRS_B1", x: 35.0, y: 34.8, icon: "🪜", category: "Stairs", title: "Wing B1 North Stairs" },
-        { id: "POI_STAIRS_D1", x: 54.8, y: 34.8, icon: "🪜", category: "Stairs", title: "Wing D1 North Stairs" },
-        { id: "POI_STAIRS_E_S", x: 78.8, y: 83.5, icon: "🪜", category: "Stairs", title: "Wing E South Stairs & Washroom" }
+        { id: "POI_TOILET_A", x: 48.4, y: 38.6, icon: "🚻", category: "Toilets", title: "Block A Lobby Restroom" },
+        { id: "POI_TOILET_E_SW", x: 20.5, y: 74.5, icon: "🚻", category: "Toilets", title: "Left Wing South Restroom" },
+        { id: "POI_TOILET_B_MID", x: 63.0, y: 63.5, icon: "🚻", category: "Toilets", title: "Block B Mid Restroom" },
+        { id: "POI_TOILET_C_MID", x: 73.9, y: 62.9, icon: "🚻", category: "Toilets", title: "Block C Mid Restroom" },
+        { id: "POI_TOILET_B_END", x: 76.6, y: 83.6, icon: "🚻", category: "Toilets", title: "Block B South-End Restroom" },
+        { id: "POI_STAIRS_B1", x: 35.0, y: 34.8, icon: "🪜", category: "Stairs", title: "Left Wing North Stairs" },
+        { id: "POI_STAIRS_D1", x: 54.8, y: 34.8, icon: "🪜", category: "Stairs", title: "Right Wing North Stairs" },
+        { id: "POI_STAIRS_E_S", x: 78.8, y: 83.5, icon: "🪜", category: "Stairs", title: "Block B South-End Stairs" }
       ];
       for (let lvl = 1; lvl <= 4; lvl++) {
         const bh = LVL_H[lvl][0];
         POIS.forEach(poi => {
+          if (poi.levels && !poi.levels.includes(lvl)) return;
           features.push({
             type: "Feature",
             properties: { id: "L" + lvl + "_" + poi.id, feature_type: "facility_poi", name: poi.title, category: poi.category, icon: poi.icon, level: lvl, base_height: bh, height: +(bh + 2.2).toFixed(2), x_pct: poi.x, y_pct: poi.y },
@@ -723,7 +892,8 @@
       zoom: 1.12,
       panX: 0,
       panY: 0,
-      robotAnimTimer: null
+      robotAnimTimer: null,
+      robotTransitionTimer: null
     };
 
     const floorPlanImage = document.getElementById("floorPlanImage");
@@ -806,11 +976,12 @@
         }
       }
 
-      // 2. Collect rooms, structural wings, and 3D facility blocks on this floor
+      // 2. Collect rooms, structural wings, 3D facility blocks (Surau, Toilets, Stairs, Lift), and bridges
       const floorFeatures = window.FTMK_GEOJSON.features.filter(
         f => (f.properties.feature_type === "room" ||
               f.properties.feature_type === "structural_wing" ||
-              f.properties.feature_type === "facility_block") &&
+              f.properties.feature_type === "facility_block" ||
+              f.properties.feature_type === "bridge") &&
              f.properties.level === level &&
              Array.isArray(f.properties.pct_coordinates)
       );
@@ -829,13 +1000,15 @@
         const isHighlighted = isSelected || isStartSelected;
         const isWing = p.feature_type === "structural_wing";
         const isFac = p.feature_type === "facility_block";
-
-        // In Hybrid 3D mode, skip facility_block prisms so official floorplan symbols remain crisp
-        if (!isPureVector && !isStackMode && isFac) return;
+        const isBridge = p.feature_type === "bridge";
 
         const baseExtrude = isHighlighted
-          ? (isPureVector ? 2.4 : 1.55)
-          : (isPureVector ? (isWing ? 1.05 : 1.35) : (isWing ? 0.55 : 0.72));
+          ? (isPureVector ? 2.4 : 1.65)
+          : isBridge
+            ? (isPureVector ? 0.52 : 0.42)
+            : isFac
+              ? (isPureVector ? 1.18 : 0.86)
+              : (isPureVector ? (isWing ? 1.05 : 1.35) : (isWing ? 0.55 : 0.72));
         const hPct = (isStackMode ? baseExtrude * 0.72 : baseExtrude) * tiltFactor;
         const ex = -Math.sin(rad) * hPct * aspect;
         const ey = -Math.cos(rad) * hPct;
@@ -904,7 +1077,7 @@
         titleEl.textContent = `${p.name} (${p.malay_name}) • Aras ${p.level} • ${p.block} (${p.base_height}m–${p.height}m)`;
         roofPoly.appendChild(titleEl);
 
-        if (p.feature_type === "room") {
+        if (p.feature_type === "room" || isFac || isBridge) {
           roofPoly.addEventListener("click", (e) => {
             e.stopPropagation();
             enable3DView();
@@ -914,11 +1087,11 @@
         extrudeGroup.appendChild(roofPoly);
 
         // Doorway node dot
-        if (p.feature_type === "room" && p.door_x_pct && p.door_y_pct) {
+        if ((p.feature_type === "room" || isFac || isBridge) && p.door_x_pct && p.door_y_pct) {
           const doorDot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
           doorDot.setAttribute("cx", +(p.door_x_pct + stackShiftX + ex * 0.35).toFixed(2));
           doorDot.setAttribute("cy", +(p.door_y_pct + stackShiftY + ey * 0.35).toFixed(2));
-          doorDot.setAttribute("r", isSelected ? "0.55" : "0.28");
+          doorDot.setAttribute("r", isSelected ? "0.55" : "0.26");
           doorDot.setAttribute("fill", isSelected ? "#fde047" : "#ffffff");
           doorDot.setAttribute("stroke", "#0f172a");
           doorDot.setAttribute("stroke-width", "0.10");
@@ -926,7 +1099,7 @@
         }
 
         // Crisp Vector Roof Typography in ALL modes (replaces blurry JPEG room text when zoomed in!)
-        if ((!isStackMode || level === state.activeFloor || isSelected) && (!isFac || isPureVector)) {
+        if (!isStackMode || level === state.activeFloor || isSelected) {
           const rcx = +(p.center_x_pct + stackShiftX + ex).toFixed(2);
           const rcy = +(p.center_y_pct + stackShiftY + ey).toFixed(2);
           // Match exact label orientation on the official FTMK floorplan (-45 deg on Right Wing, +45 deg on Left Wing)
@@ -936,12 +1109,12 @@
           txt.setAttribute("y", rcy);
           txt.setAttribute("text-anchor", "middle");
           txt.setAttribute("dominant-baseline", "central");
-          if (svgRotAngle !== 0 && !isFac) {
+          if (svgRotAngle !== 0 && !isFac && !isBridge) {
             txt.setAttribute("transform", `rotate(${svgRotAngle}, ${rcx}, ${rcy})`);
           }
           txt.setAttribute("fill", isSelected ? "#fef08a" : "#ffffff");
           const isSmallRoom = (p.width_pct < 3.1 || p.height_pct < 3.6);
-          const fontSize = isSelected ? (isSmallRoom ? "0.62" : "0.78") : (isFac ? "0.95" : (isSmallRoom ? "0.48" : "0.64"));
+          const fontSize = isSelected ? (isSmallRoom ? "0.66" : "0.80") : ((isFac || isBridge) ? "0.85" : (isSmallRoom ? "0.48" : "0.64"));
           txt.setAttribute("font-size", fontSize);
           txt.setAttribute("font-weight", "800");
           txt.setAttribute("paint-order", "stroke");
@@ -949,8 +1122,8 @@
           txt.setAttribute("stroke-width", isSmallRoom ? "0.14" : "0.18");
           txt.style.pointerEvents = "none";
 
-          if (isFac) {
-            txt.textContent = p.icon;
+          if (isFac || isBridge) {
+            txt.textContent = p.icon || p.room_no;
           } else if (isWing) {
             txt.textContent = p.block.replace("Block ", "BLOK ");
           } else {
@@ -1107,25 +1280,52 @@
       }));
     }
 
+    function measureCorridorPct(nodeIds) {
+      let d = 0;
+      for (let i = 1; i < nodeIds.length; i++) {
+        const a = CORRIDOR_NODES[nodeIds[i - 1]];
+        const b = CORRIDOR_NODES[nodeIds[i]];
+        if (a && b) d += Math.hypot(b.x - a.x, b.y - a.y);
+      }
+      return d;
+    }
+
     function calculateFullRoute(room) {
       const customStart = state.startRoom;
-      const hubNode = (state.routeMode === "LIFT") ? "HUB_A_LIFT" : "HUB_A_CACT";
       const startInfo = customStart
         ? { floor: customStart.floor, node: customStart.wp, label: `${customStart.name} (Aras ${customStart.floor})`, room: customStart }
         : START_POINTS[state.startKey];
 
       const sameFloor = (startInfo.floor === room.floor);
+      let viaNode = "HUB_A_LIFT";
+      let viaLabel = "Block A Lift";
+      if (!sameFloor && state.routeMode === "STAIRS" && Array.isArray(STAIRWAY_NODES) && STAIRWAY_NODES.length > 0) {
+        let bestCost = Infinity;
+        for (const st of STAIRWAY_NODES) {
+          const leg1 = shortestCorridorPath(startInfo.node, st.node);
+          const leg2 = shortestCorridorPath(st.node, room.wp);
+          const cost = measureCorridorPct(leg1) + measureCorridorPct(leg2);
+          if (cost < bestCost) {
+            bestCost = cost;
+            viaNode = st.node;
+            viaLabel = st.label;
+          }
+        }
+      }
+
       const waypointsTelemetry = [];
-      let floorEntryNode = sameFloor ? startInfo.node : hubNode;
+      let floorEntryNode = sameFloor ? startInfo.node : viaNode;
       let startPts = null;
       let pts = [];
       let totalDistPct = 0;
+      let usedNodes = [];
 
       if (customStart && sameFloor) {
         if (customStart.id === room.id) {
           pts = [{ x: room.x, y: room.y, id: room.id, label: room.name }];
         } else {
           const nodeSequence = shortestCorridorPath(customStart.wp, room.wp);
+          usedNodes = nodeSequence;
           pts = [
             { x: customStart.x, y: customStart.y, id: customStart.id, label: customStart.name },
             ...nodesToRoutePts(nodeSequence),
@@ -1135,12 +1335,24 @@
         startPts = pts;
         totalDistPct = computePathSegmentTelemetry(pts, waypointsTelemetry);
       } else if (customStart && !sameFloor) {
-        const originNodes = shortestCorridorPath(customStart.wp, hubNode);
+        const originNodes = shortestCorridorPath(customStart.wp, viaNode);
         startPts = [
           { x: customStart.x, y: customStart.y, id: customStart.id, label: customStart.name },
           ...nodesToRoutePts(originNodes)
         ];
-        const destNodes = shortestCorridorPath(hubNode, room.wp);
+        const destNodes = shortestCorridorPath(viaNode, room.wp);
+        usedNodes = [...originNodes, ...destNodes];
+        pts = [
+          ...nodesToRoutePts(destNodes),
+          { x: room.x, y: room.y, id: room.id, label: room.name }
+        ];
+        totalDistPct = computePathSegmentTelemetry(startPts, waypointsTelemetry)
+                     + computePathSegmentTelemetry(pts, waypointsTelemetry);
+      } else if (!sameFloor) {
+        const originNodes = shortestCorridorPath(startInfo.node, viaNode);
+        startPts = nodesToRoutePts(originNodes);
+        const destNodes = shortestCorridorPath(viaNode, room.wp);
+        usedNodes = [...originNodes, ...destNodes];
         pts = [
           ...nodesToRoutePts(destNodes),
           { x: room.x, y: room.y, id: room.id, label: room.name }
@@ -1149,12 +1361,20 @@
                      + computePathSegmentTelemetry(pts, waypointsTelemetry);
       } else {
         const nodeSequence = shortestCorridorPath(floorEntryNode, room.wp);
+        usedNodes = nodeSequence;
         pts = [
           ...nodesToRoutePts(nodeSequence),
           { x: room.x, y: room.y, id: room.id, label: room.name }
         ];
         totalDistPct = computePathSegmentTelemetry(pts, waypointsTelemetry);
       }
+
+      const bridgeCrossings = [];
+      usedNodes.forEach(nid => {
+        if (nid.includes("_BRIDGE_") && CORRIDOR_NODES[nid] && !bridgeCrossings.includes(CORRIDOR_NODES[nid].label)) {
+          bridgeCrossings.push(CORRIDOR_NODES[nid].label);
+        }
+      });
 
       // Add vertical floor transition penalty if multi-floor
       const floorDiff = Math.abs(room.floor - startInfo.floor);
@@ -1169,6 +1389,9 @@
         customStart,
         startInfo,
         floorEntryNode,
+        viaNode,
+        viaLabel,
+        bridgeCrossings,
         startPts,
         pts,
         totalMeters,
@@ -1242,20 +1465,16 @@
         roomPinsLayer.appendChild(pin);
       });
 
-      // Add IOI-Mall-style floating circular facility icons (Lift, Info, Washroom, Stairs)
+      // Information lobby badge (3D facility blocks are strictly Surau & Toilets; Lift, Stairs & Bridges are path elements)
       const facilityPois = [
-        { x: 46.2, y: 37.5, icon: "🛗", title: "Block A Main Lift" },
-        { x: 45.0, y: 36.2, icon: "ℹ️", title: "Block A Information / Robot Lobby" },
-        { x: 48.2, y: 38.8, icon: "🚻", title: "Block A Washroom" },
-        { x: 20.5, y: 74.5, icon: "🚻", title: "Wing C Washroom & Stairs" },
-        { x: 63.0, y: 63.5, icon: "🚻", title: "Wing E Washroom" }
+        { x: 45.0, y: 36.2, icon: "ℹ️", title: "Block A Information / Robot Lobby" }
       ];
       facilityPois.forEach(poi => {
         const badge = document.createElement("div");
         badge.style.left = poi.x + "%";
         badge.style.top = poi.y + "%";
         badge.title = poi.title;
-        badge.className = "billboard-3d absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white text-slate-900 border-2 border-slate-700 shadow-lg flex items-center justify-center text-xs pointer-events-none z-10";
+        badge.className = "billboard-3d absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white text-slate-900 border border-slate-700 shadow-lg flex items-center justify-center text-[10px] pointer-events-none z-10";
         badge.textContent = poi.icon;
         roomPinsLayer.appendChild(badge);
       });
@@ -1299,13 +1518,7 @@
         ? `Aras ${routeData.customStart.floor} → Aras ${room.floor} • ${routeData.totalMeters} m • ~${routeData.estSeconds} sec`
         : `Aras ${room.floor} • ${room.block} • Room ${room.roomNo} • Category: ${room.cat}`;
 
-      const rad = (state.rotateZ * Math.PI) / 180;
-      const aspect = 778.0 / 1100.0;
-      const levelOffsets = { 1: -18.0, 2: -6.0, 3: 6.0, 4: 18.0 };
-      const getShift = (lvl) => {
-        const yOff = state.viewMode === "STACK_4F" ? (levelOffsets[lvl] || 0) : 0;
-        return { dx: -Math.sin(rad) * yOff * aspect, dy: -Math.cos(rad) * yOff };
-      };
+      const getShift = getStackShiftForFloor;
 
       if (state.viewMode === "STACK_4F") {
         btnSwitchDestFloor.classList.add("hidden");
@@ -1333,7 +1546,7 @@
         destFloatingLabel.textContent = `${room.name} (${room.block})`;
         destMarker.classList.remove("hidden");
       } else if (state.activeFloor === room.floor) {
-        if (!routeData.sameFloor && routeData.customStart) {
+        if (!routeData.sameFloor && routeData.startPts) {
           btnSwitchDestFloor.textContent = `View Start (Aras ${routeData.startInfo.floor})`;
           btnSwitchDestFloor.dataset.targetFloor = String(routeData.startInfo.floor);
           btnSwitchDestFloor.classList.remove("hidden");
@@ -1354,7 +1567,7 @@
         destMarker.style.top = +room.y.toFixed(2) + "%";
         destFloatingLabel.textContent = `${room.name} (${room.block})`;
         destMarker.classList.remove("hidden");
-      } else if (!routeData.sameFloor && routeData.customStart && state.activeFloor === routeData.startInfo.floor && routeData.startPts) {
+      } else if (!routeData.sameFloor && state.activeFloor === routeData.startInfo.floor && routeData.startPts) {
         btnSwitchDestFloor.textContent = `Switch to Aras ${room.floor} Map`;
         btnSwitchDestFloor.dataset.targetFloor = String(room.floor);
         btnSwitchDestFloor.classList.remove("hidden");
@@ -1380,13 +1593,15 @@
       }
 
       // Update Step-by-Step Instructions Bar
-      const viaText = state.routeMode === "LIFT" ? "Block A Lift" : "Block A Stairs";
+      const viaText = routeData.viaLabel || (state.routeMode === "LIFT" ? "Block A Lift" : "Nearest Stairs");
+      const bridgeNote = (routeData.bridgeCrossings && routeData.bridgeCrossings.length > 0)
+        ? ` (crossing Bridge)` : "";
       if (!routeData.sameFloor) {
-        stepsEl.innerHTML = `<span class="font-bold text-amber-400">Multi-Floor Route (${routeData.totalMeters}m):</span> Start at <strong>${routeData.startInfo.label}</strong> → Take <strong>${viaText}</strong> to <strong>Aras ${room.floor}</strong> → Follow corridor to <strong>${room.block} (${room.name})</strong>.`;
+        stepsEl.innerHTML = `<span class="font-bold text-amber-400">Multi-Floor Route (${routeData.totalMeters}m):</span> Start at <strong>${routeData.startInfo.label}</strong> → Take <strong>${viaText}</strong> to <strong>Aras ${room.floor}</strong> → Follow corridor${bridgeNote} to <strong>${room.block} (${room.name})</strong>.`;
       } else if (routeData.customStart && routeData.customStart.id === room.id) {
         stepsEl.innerHTML = `<span class="font-bold text-sky-400">Same Location (0m):</span> Start and destination are both <strong>${room.name} (Aras ${room.floor})</strong>.`;
       } else {
-        stepsEl.innerHTML = `<span class="font-bold text-emerald-400">Direct Floor Route (${routeData.totalMeters}m):</span> Start at <strong>${routeData.startInfo.label}</strong> → Follow corridor → Arrive at <strong>${room.name} (Room ${room.roomNo})</strong>.`;
+        stepsEl.innerHTML = `<span class="font-bold text-emerald-400">Direct Floor Route (${routeData.totalMeters}m):</span> Start at <strong>${routeData.startInfo.label}</strong> → Follow corridor${bridgeNote} → Arrive at <strong>${room.name} (Room ${room.roomNo})</strong>.`;
       }
 
       // Update Robot Telemetry JSON for Android Bridge
@@ -1447,7 +1662,34 @@
       });
     }
 
+    function getStackShiftForFloor(lvl) {
+      if (state.viewMode !== "STACK_4F") return { dx: 0, dy: 0 };
+      const rad = (state.rotateZ * Math.PI) / 180;
+      const aspect = 778.0 / 1100.0;
+      const levelOffsets = { 1: -18.0, 2: -6.0, 3: 6.0, 4: 18.0 };
+      const yOff = levelOffsets[lvl] || 0;
+      return { dx: -Math.sin(rad) * yOff * aspect, dy: -Math.cos(rad) * yOff };
+    }
+
+    function focusRouteLegOnFloor(pts) {
+      const vw = mapViewport.clientWidth || window.innerWidth || 390;
+      if (!pts || pts.length === 0) return;
+      const pFirst = pts[0];
+      const pLast = pts[pts.length - 1];
+      const focusX = (pFirst.x + pLast.x) * 0.5;
+      const focusY = (pFirst.y + pLast.y) * 0.5;
+      const defaultZoom = vw < 640 ? 1.35 : 1.15;
+      focusMapOnPct(focusX, focusY, Math.max(state.zoom, defaultZoom));
+    }
+
     function focusRoomViewport(room) {
+      if (state.startRoom && state.startRoom.floor !== room.floor && state.activeFloor === state.startRoom.floor) {
+        const routeData = calculateFullRoute(room);
+        if (routeData.startPts && routeData.startPts.length > 0) {
+          focusRouteLegOnFloor(routeData.startPts);
+          return;
+        }
+      }
       const vw = mapViewport.clientWidth || window.innerWidth || 390;
       let focusX = (46.0 + room.x) * 0.5;
       let focusY = (44.0 + room.y) * 0.5;
@@ -1459,8 +1701,13 @@
       focusMapOnPct(focusX, focusY, Math.max(state.zoom, defaultZoom));
     }
 
+    function findFacilityOrRoom(roomId) {
+      return FTMK_ROOMS.find(r => r.id === roomId)
+          || (Array.isArray(window.FTMK_PATH_FACILITIES) ? window.FTMK_PATH_FACILITIES.find(r => r.id === roomId) : null);
+    }
+
     function selectRoom(roomId, autoSwitchFloor = true) {
-      const room = FTMK_ROOMS.find(r => r.id === roomId);
+      const room = findFacilityOrRoom(roomId);
       if (!room) return;
       state.selectedRoom = room;
       if (autoSwitchFloor) {
@@ -1476,12 +1723,12 @@
       if (!roomId) {
         state.startRoom = null;
       } else {
-        const room = FTMK_ROOMS.find(r => r.id === roomId);
+        const room = findFacilityOrRoom(roomId);
         if (!room) return;
         state.startRoom = room;
         state.activeFloor = room.floor;
       }
-      if (autoSwitchToDest && state.selectedRoom) {
+      if (autoSwitchToDest && state.selectedRoom && !state.startRoom) {
         state.activeFloor = state.selectedRoom.floor;
       }
       enable3DView();
@@ -1510,10 +1757,10 @@
       if (!prevDest && !prevStart) return;
       state.startRoom = prevDest || null;
       state.selectedRoom = prevStart || null;
-      if (state.selectedRoom) {
-        state.activeFloor = state.selectedRoom.floor;
-      } else if (state.startRoom) {
+      if (state.startRoom) {
         state.activeFloor = state.startRoom.floor;
+      } else if (state.selectedRoom) {
+        state.activeFloor = state.selectedRoom.floor;
       }
       enable3DView();
       renderDirectoryList();
@@ -1523,6 +1770,54 @@
 
     function resolveFacilityByName(queryName) {
       if (!queryName) return null;
+      const rawStr = String(queryName).trim().toLowerCase();
+      const floorHintMatch = rawStr.match(/\b(?:level|aras|lv|floor|l)\s*([1-4])\b/i);
+      const floorHint = floorHintMatch ? parseInt(floorHintMatch[1], 10) : null;
+
+      // Direct facility keywords (Surau, Toilet, Stairs, Bridge) with optional block/level matching
+      if (/\b(surau|prayer|musolla|solat)\b/i.test(rawStr)) {
+        return FTMK_ROOMS.find(r => r.id === "A1_FAC_SURAU_A") || null;
+      }
+      if (/\b(bridge|skybridge|jambatan|jejantas|walkway)\b/i.test(rawStr)) {
+        const pathPool = Array.isArray(window.FTMK_PATH_FACILITIES) ? window.FTMK_PATH_FACILITIES : FTMK_ROOMS;
+        const f = floorHint && floorHint >= 2 ? floorHint : (floorHint === 1 ? 1 : 2);
+        const byFloor = (suffix) => pathPool.find(r => r.id === `L${f}_${suffix}`) || pathPool.find(r => r.id.endsWith(suffix));
+        if (/multimedia|clear|cyber/i.test(rawStr) && !/toilet|end/i.test(rawStr)) return byFloor("BRIDGE_LW_UPPER");
+        if (/ai\s*lab\s*3|database\s*3|db\s*3|skk|advit|prog\s*lab\s*3/i.test(rawStr)) return byFloor("BRIDGE_RW_UPPER");
+        if (/multimedia|left|block\s*d|block\s*e|toilet/i.test(rawStr) && /end|toilet|multimedia/i.test(rawStr)) {
+          return pathPool.find(r => r.id === `L${floorHint || 2}_BRIDGE_LW_END`) || byFloor("BRIDGE_LW_END");
+        }
+        if (/end|right|block\s*b|block\s*c/i.test(rawStr)) {
+          return pathPool.find(r => r.id === `L${floorHint || 1}_BRIDGE_RW_END`) || byFloor("BRIDGE_RW_END");
+        }
+        return byFloor("BRIDGE_LW_UPPER");
+      }
+      if (/\b(toilet|toilets|restroom|washroom|tandas|wc)\b/i.test(rawStr)) {
+        const f = floorHint || 1;
+        const pickToilet = (code) => FTMK_ROOMS.find(r => r.id === `L${f}_${code}`);
+        if (/block\s*a|lobby/i.test(rawStr)) return pickToilet("FAC_TOILET_A");
+        if (/block\s*d|block\s*e|left|multimedia|cyber/i.test(rawStr)) return pickToilet("FAC_TOILET_E_SW");
+        if (/block\s*c/i.test(rawStr)) return pickToilet("FAC_TOILET_C_MID");
+        if (/block\s*b2/i.test(rawStr)) return pickToilet("FAC_TOILET_E_SW");
+        if (/end|south|ai\s*lab\s*4|optimass/i.test(rawStr)) return pickToilet("FAC_TOILET_B_END");
+        if (/block\s*b/i.test(rawStr)) return pickToilet("FAC_TOILET_B_MID");
+        return pickToilet("FAC_TOILET_A");
+      }
+      if (/\b(stair|stairs|staircase|tangga)\b/i.test(rawStr)) {
+        const pathPool = Array.isArray(window.FTMK_PATH_FACILITIES) ? window.FTMK_PATH_FACILITIES : FTMK_ROOMS;
+        const f = floorHint || 1;
+        const pickStair = (code) => pathPool.find(r => r.id === `L${f}_${code}`);
+        if (/block\s*b2/i.test(rawStr)) return pickStair("FAC_STAIRS_E_S");
+        if (/block\s*b1/i.test(rawStr)) return pickStair("FAC_STAIRS_D_S");
+        if (/block\s*a|lobby|central/i.test(rawStr)) return pickStair("FAC_STAIRS_A");
+        if (/block\s*d/i.test(rawStr)) return pickStair("FAC_STAIRS_D_MID");
+        if (/block\s*e/i.test(rawStr)) return pickStair("FAC_STAIRS_E_SW");
+        if (/block\s*c/i.test(rawStr)) return pickStair("FAC_STAIRS_C_MID");
+        if (/end|south/i.test(rawStr)) return pickStair("FAC_STAIRS_B_END");
+        if (/block\s*b/i.test(rawStr)) return pickStair("FAC_STAIRS_B_MID");
+        return pickStair("FAC_STAIRS_A");
+      }
+
       const rawParts = String(queryName).split("/").map(p => p.trim().toLowerCase()).filter(Boolean);
       const expandAliases = (text) => {
         let s = text.trim().toLowerCase();
@@ -1535,6 +1830,8 @@
         s = s.replace(/\bbk\s*(\d+)\b/g, "bilik kuliah $1");
         s = s.replace(/\blr\s*(\d+)\b/g, "lecture room $1");
         if (s === "main entrance" || s === "lobi utama" || s === "entrance" || s === "main lobby") s = "lobby";
+        if (s === "multimedia studio" || s === "studio multimedia") s = "shooting studio";
+        if (/^pet\s*(?:lab(?:oratory)?)?$/i.test(s) || s.includes("pet lab")) s = "pet research lab";
         if (s.includes("clear room") || s.includes("bilik clear")) s = "ftmk clear room";
         if (s.includes("game arena") || s.includes("arena permainan")) s = "e-sport lab";
         return s;
@@ -1547,21 +1844,26 @@
         if (expanded !== p) candidates.push(expanded);
       });
 
+      const pool = floorHint ? FTMK_ROOMS.filter(r => r.floor === floorHint) : FTMK_ROOMS;
+      const searchPool = (pool.length > 0 ? pool : FTMK_ROOMS);
+
       // 1. Exact match on English or Malay name
       for (const c of candidates) {
-        const exact = FTMK_ROOMS.find(r => r.name.toLowerCase() === c || r.malay.toLowerCase() === c);
+        const exact = searchPool.find(r => r.name.toLowerCase() === c || r.malay.toLowerCase() === c)
+                   || FTMK_ROOMS.find(r => r.name.toLowerCase() === c || r.malay.toLowerCase() === c);
         if (exact) return exact;
       }
       // 2. Whole-word boundary match (prevents "lecture room 1" matching "lecture room 10/11")
       for (const c of candidates) {
         const escaped = c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const rx = new RegExp(`(?:^|\\b)${escaped}(?:\\b|$)`, "i");
-        const boundaryMatch = FTMK_ROOMS.find(r => rx.test(r.name) || rx.test(r.malay));
+        const boundaryMatch = searchPool.find(r => rx.test(r.name) || rx.test(r.malay))
+                           || FTMK_ROOMS.find(r => rx.test(r.name) || rx.test(r.malay));
         if (boundaryMatch) return boundaryMatch;
       }
       // 3. Substring fallback (shortest matching name wins)
       for (const c of candidates) {
-        const subs = FTMK_ROOMS.filter(
+        const subs = searchPool.filter(
           r => r.name.toLowerCase().includes(c) || r.malay.toLowerCase().includes(c) ||
                c.includes(r.name.toLowerCase()) || c.includes(r.malay.toLowerCase())
         );
@@ -1599,7 +1901,15 @@
       const destMatch = resolveFacilityByName(destQuery);
 
       state.startRoom = startMatch || null;
-      if (destMatch) {
+      if (startMatch && destMatch) {
+        window.__ANDROID_SELECTED_ROOM = true;
+        state.selectedRoom = destMatch;
+        state.activeFloor = startMatch.floor;
+        enable3DView();
+        renderDirectoryList();
+        renderMapAndRoute();
+        focusRoomViewport(destMatch);
+      } else if (destMatch) {
         window.__ANDROID_SELECTED_ROOM = true;
         selectRoom(destMatch.id, true);
       } else if (startMatch) {
@@ -2066,49 +2376,162 @@
     function startRobotSimulation() {
       if (!state.selectedRoom) return;
       const room = state.selectedRoom;
-      if (state.activeFloor !== room.floor) {
-        state.activeFloor = room.floor;
-        renderMapAndRoute();
-      }
       const routeData = calculateFullRoute(room);
-      const pts = routeData.pts;
-      if (!pts || pts.length < 2) return;
-
       const robotEl = document.getElementById("robotAvatar");
+      const badgeEl = document.getElementById("robotAvatarBadge");
+      const stepsEl = document.getElementById("routeStepsBar");
       if (!robotEl) return;
+
       if (state.robotAnimTimer) cancelAnimationFrame(state.robotAnimTimer);
+      if (state.robotTransitionTimer) {
+        clearTimeout(state.robotTransitionTimer);
+        state.robotTransitionTimer = null;
+      }
+
+      const viaShort = state.routeMode === "LIFT" ? "Lift" : "Stairs";
+      const viaLong = routeData.viaLabel || (state.routeMode === "LIFT" ? "Block A Lift" : "Nearest Stairs");
+      const legs = [];
+
+      if (!routeData.sameFloor && routeData.startPts && routeData.startPts.length > 0) {
+        legs.push({
+          floor: routeData.startInfo.floor,
+          pts: routeData.startPts,
+          badge: `Aras ${routeData.startInfo.floor} → ${viaShort}`,
+          stepHtml: `<span class="font-bold text-sky-400">Step 1 (Aras ${routeData.startInfo.floor}):</span> Starting from <strong>${routeData.startInfo.label}</strong> → Walking to <strong>${viaLong}</strong>...`
+        });
+      }
+      if (routeData.pts && routeData.pts.length > 0) {
+        legs.push({
+          floor: room.floor,
+          pts: routeData.pts,
+          badge: `Aras ${room.floor} → ${room.name}`,
+          stepHtml: !routeData.sameFloor
+            ? `<span class="font-bold text-amber-400">Step 2 (Aras ${room.floor}):</span> Exiting <strong>${viaLong}</strong> → Walking to <strong>${room.name}</strong>...`
+            : `<span class="font-bold text-emerald-400">Escorting (${routeData.totalMeters}m):</span> Walking from <strong>${routeData.startInfo.label}</strong> → <strong>${room.name}</strong>...`
+        });
+      }
+      if (legs.length === 0) return;
 
       robotEl.classList.remove("hidden");
-      let segIndex = 0;
-      let segProgress = 0;
       const speedPctPerFrame = 0.28;
 
-      function stepRobot() {
-        const p0 = pts[segIndex];
-        const p1 = pts[segIndex + 1];
-        const segLen = Math.max(0.01, Math.hypot(p1.x - p0.x, p1.y - p0.y));
-        segProgress += speedPctPerFrame / segLen;
+      function runLeg(legIndex) {
+        const leg = legs[legIndex];
+        const pts = leg.pts;
 
-        if (segProgress >= 1.0) {
-          segIndex++;
-          segProgress = 0;
-          if (segIndex >= pts.length - 1) {
-            robotEl.style.left = pts[pts.length - 1].x + "%";
-            robotEl.style.top = pts[pts.length - 1].y + "%";
-            return;
+        if (state.viewMode !== "STACK_4F") {
+          if (state.activeFloor !== leg.floor) {
+            state.activeFloor = leg.floor;
+          }
+          renderMapAndRoute();
+          focusRouteLegOnFloor(pts);
+        }
+
+        const shift = getStackShiftForFloor(leg.floor);
+        const setAvatarPos = (p) => {
+          robotEl.style.left = +(p.x + shift.dx).toFixed(2) + "%";
+          robotEl.style.top = +(p.y + shift.dy).toFixed(2) + "%";
+        };
+
+        setAvatarPos(pts[0]);
+        if (badgeEl) badgeEl.textContent = leg.badge;
+        if (stepsEl) stepsEl.innerHTML = leg.stepHtml;
+        window.__SIMULATION_STATE = {
+          active: true,
+          routeMode: state.routeMode,
+          viaLabel: viaLong,
+          legIndex,
+          totalLegs: legs.length,
+          currentFloor: leg.floor,
+          activeFloor: state.activeFloor
+        };
+
+        function finishLeg() {
+          setAvatarPos(pts[pts.length - 1]);
+          if (legIndex + 1 < legs.length) {
+            const nextLeg = legs[legIndex + 1];
+            const viaIcon = state.routeMode === "LIFT" ? "↕" : "🪜";
+            if (badgeEl) badgeEl.textContent = `${viaIcon} ${viaShort} → Aras ${nextLeg.floor}`;
+            if (stepsEl) {
+              stepsEl.innerHTML = `<span class="font-bold text-amber-400">Changing Floor:</span> Taking <strong>${viaLong}</strong> from <strong>Aras ${leg.floor}</strong> to <strong>Aras ${nextLeg.floor}</strong>...`;
+            }
+            state.robotTransitionTimer = setTimeout(() => {
+              state.robotTransitionTimer = null;
+              runLeg(legIndex + 1);
+            }, 550);
+          } else {
+            if (badgeEl) badgeEl.textContent = `✓ Arrived (${routeData.totalMeters}m)`;
+            if (stepsEl) {
+              stepsEl.innerHTML = `<span class="font-bold text-emerald-400">Arrived (${routeData.totalMeters}m):</span> Reached <strong>${room.name} (Aras ${room.floor}, ${room.block})</strong> from <strong>${routeData.startInfo.label}</strong>.`;
+            }
+            window.__SIMULATION_STATE = {
+              active: false,
+              arrived: true,
+              routeMode: state.routeMode,
+              viaLabel: viaLong,
+              legIndex,
+              totalLegs: legs.length,
+              currentFloor: leg.floor,
+              activeFloor: state.activeFloor
+            };
           }
         }
-        const curP0 = pts[segIndex];
-        const curP1 = pts[segIndex + 1];
-        const cx = curP0.x + (curP1.x - curP0.x) * segProgress;
-        const cy = curP0.y + (curP1.y - curP0.y) * segProgress;
-        robotEl.style.left = cx.toFixed(2) + "%";
-        robotEl.style.top = cy.toFixed(2) + "%";
+
+        if (pts.length < 2) {
+          finishLeg();
+          return;
+        }
+
+        let segIndex = 0;
+        let segProgress = 0;
+
+        function stepRobot() {
+          const p0 = pts[segIndex];
+          const p1 = pts[segIndex + 1];
+          const segLen = Math.max(0.01, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+          segProgress += speedPctPerFrame / segLen;
+
+          if (segProgress >= 1.0) {
+            segIndex++;
+            segProgress = 0;
+            if (segIndex >= pts.length - 1) {
+              finishLeg();
+              return;
+            }
+          }
+          const curP0 = pts[segIndex];
+          const curP1 = pts[segIndex + 1];
+          if (badgeEl) {
+            const onBridge = (curP0.id && curP0.id.includes("_BRIDGE_")) || (curP1.id && curP1.id.includes("_BRIDGE_"));
+            badgeEl.textContent = onBridge ? "🌉 Crossing Bridge" : leg.badge;
+          }
+          setAvatarPos({
+            x: curP0.x + (curP1.x - curP0.x) * segProgress,
+            y: curP0.y + (curP1.y - curP0.y) * segProgress
+          });
+          state.robotAnimTimer = requestAnimationFrame(stepRobot);
+        }
         state.robotAnimTimer = requestAnimationFrame(stepRobot);
       }
-      stepRobot();
+
+      runLeg(0);
     }
 
+    function setRouteMode(mode) {
+      state.routeMode = (mode === "STAIRS") ? "STAIRS" : "LIFT";
+      const btnLift = document.getElementById("btnModeLift");
+      const btnStairs = document.getElementById("btnModeStairs");
+      if (btnLift && btnStairs) {
+        const activeCls = "px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 text-white transition";
+        const idleCls = "px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition";
+        btnLift.className = state.routeMode === "LIFT" ? activeCls : idleCls;
+        btnStairs.className = state.routeMode === "STAIRS" ? activeCls : idleCls;
+      }
+      renderMapAndRoute();
+    }
+
+    document.getElementById("btnModeLift")?.addEventListener("click", () => setRouteMode("LIFT"));
+    document.getElementById("btnModeStairs")?.addEventListener("click", () => setRouteMode("STAIRS"));
     document.getElementById("btnSimulateRobot").addEventListener("click", startRobotSimulation);
 
     // View Mode Switcher (Hybrid 3D | GeoJSON 3D | 4F Stack | 2D Plan)

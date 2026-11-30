@@ -170,6 +170,8 @@ uvicorn.log
 # ==========================================
 # Temporary Files & Scratch
 # ==========================================
+scratch/
+**/scratch/
 tmp/
 temp/
 *.tmp

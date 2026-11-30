@@ -22,6 +22,13 @@ class ApiService {
         .callTimeout(70, TimeUnit.SECONDS)
         .build()
 
+    private val previewClient = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .writeTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
+        .build()
+
     private val gson = Gson()
 
     private val apiUrl =
@@ -77,6 +84,31 @@ class ApiService {
         audioFile: File,
         transcribeOnly: Boolean = true
     ): AssistantVoiceResponse =
+        sendVoiceRequestBody(
+            filename = audioFile.name,
+            fileBody = audioFile.asRequestBody("audio/wav".toMediaType()),
+            transcribeOnly = transcribeOnly,
+            isPreview = false
+        )
+
+    suspend fun sendVoiceBytes(
+        wavBytes: ByteArray,
+        transcribeOnly: Boolean = true,
+        isPreview: Boolean = true
+    ): AssistantVoiceResponse =
+        sendVoiceRequestBody(
+            filename = if (isPreview) "preview.wav" else "recording.wav",
+            fileBody = wavBytes.toRequestBody("audio/wav".toMediaType()),
+            transcribeOnly = transcribeOnly,
+            isPreview = isPreview
+        )
+
+    private suspend fun sendVoiceRequestBody(
+        filename: String,
+        fileBody: okhttp3.RequestBody,
+        transcribeOnly: Boolean,
+        isPreview: Boolean
+    ): AssistantVoiceResponse =
         withContext(Dispatchers.IO) {
             try {
                 val voiceUrl = apiUrl.replace("/assistant/query", "/assistant/chat/voice")
@@ -86,11 +118,8 @@ class ApiService {
                     .addFormDataPart("current_location_id", "MAIN_ENTRANCE")
                     .addFormDataPart("language", "auto")
                     .addFormDataPart("transcribe_only", transcribeOnly.toString())
-                    .addFormDataPart(
-                        "file",
-                        audioFile.name,
-                        audioFile.asRequestBody("audio/wav".toMediaType())
-                    )
+                    .addFormDataPart("is_preview", isPreview.toString())
+                    .addFormDataPart("file", filename, fileBody)
                     .build()
 
                 val request = Request.Builder()
@@ -99,7 +128,8 @@ class ApiService {
                     .post(requestBody)
                     .build()
 
-                client.newCall(request).execute().use { response ->
+                val activeClient = if (isPreview) previewClient else client
+                activeClient.newCall(request).execute().use { response ->
                     val responseBody = response.body?.string()
                         ?: throw IOException("Empty response body from voice STT")
                     if (!response.isSuccessful) {
@@ -119,6 +149,7 @@ class ApiService {
 data class AssistantVoiceResponse(
     val reply: String,
     val transcribed_text: String? = null,
+    val raw_transcript: String? = null,
     val destination_id: String? = null,
     val error: String? = null,
     val stt_engine: String? = null,

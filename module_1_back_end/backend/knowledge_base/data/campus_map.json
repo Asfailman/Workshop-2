@@ -665,6 +665,300 @@
       "name": "Block E Level 2 Restroom",
       "building": "Block E",
       "floor": 2
+    },
+    {
+      "id": "CORRIDOR_D_L4",
+      "name": "Block D Level 4 Corridor",
+      "building": "Block D",
+      "floor": 4
+    },
+    {
+      "id": "STAIRS_D_L3_L4",
+      "name": "Block D Stairs (L3 to L4)",
+      "building": "Block D",
+      "floor": 3
+    },
+    {
+      "id": "CORRIDOR_E_L4",
+      "name": "Block E Level 4 Corridor",
+      "building": "Block E",
+      "floor": 4
+    },
+    {
+      "id": "STAIRS_E_L3_L4",
+      "name": "Block E Stairs (L3 to L4)",
+      "building": "Block E",
+      "floor": 3
+    },
+    {
+      "id": "SURAU_BLOCK_A_L1",
+      "name": "Block A Level 1 Surau",
+      "building": "Block A",
+      "floor": 1
+    },
+    {
+      "id": "TOILET_BLOCK_A_L3",
+      "name": "Block A Level 3 Restroom",
+      "building": "Block A",
+      "floor": 3
+    },
+    {
+      "id": "TOILET_BLOCK_A_L4",
+      "name": "Block A Level 4 Restroom",
+      "building": "Block A",
+      "floor": 4
+    },
+    {
+      "id": "TOILET_BLOCK_B_L3",
+      "name": "Block B Level 3 Restroom",
+      "building": "Block B",
+      "floor": 3
+    },
+    {
+      "id": "TOILET_BLOCK_B_L4",
+      "name": "Block B Level 4 Restroom",
+      "building": "Block B",
+      "floor": 4
+    },
+    {
+      "id": "TOILET_BLOCK_C_L3",
+      "name": "Block C Level 3 Restroom",
+      "building": "Block C",
+      "floor": 3
+    },
+    {
+      "id": "TOILET_BLOCK_C_L4",
+      "name": "Block C Level 4 Restroom",
+      "building": "Block C",
+      "floor": 4
+    },
+    {
+      "id": "TOILET_BLOCK_D_L2",
+      "name": "Block D Level 2 Restroom",
+      "building": "Block D",
+      "floor": 2
+    },
+    {
+      "id": "TOILET_BLOCK_D_L4",
+      "name": "Block D Level 4 Restroom",
+      "building": "Block D",
+      "floor": 4
+    },
+    {
+      "id": "TOILET_BLOCK_E_L3",
+      "name": "Block E Level 3 Restroom",
+      "building": "Block E",
+      "floor": 3
+    },
+    {
+      "id": "TOILET_BLOCK_E_L4",
+      "name": "Block E Level 4 Restroom",
+      "building": "Block E",
+      "floor": 4
+    },
+    {
+      "id": "STAIRS_BLOCK_A_L1",
+      "name": "Block A Level 1 Stairs",
+      "building": "Block A",
+      "floor": 1
+    },
+    {
+      "id": "STAIRS_BLOCK_A_L2",
+      "name": "Block A Level 2 Stairs",
+      "building": "Block A",
+      "floor": 2
+    },
+    {
+      "id": "STAIRS_BLOCK_A_L3",
+      "name": "Block A Level 3 Stairs",
+      "building": "Block A",
+      "floor": 3
+    },
+    {
+      "id": "STAIRS_BLOCK_A_L4",
+      "name": "Block A Level 4 Stairs",
+      "building": "Block A",
+      "floor": 4
+    },
+    {
+      "id": "STAIRS_BLOCK_B_L1",
+      "name": "Block B Level 1 Stairs",
+      "building": "Block B",
+      "floor": 1
+    },
+    {
+      "id": "STAIRS_BLOCK_B_L2",
+      "name": "Block B Level 2 Stairs",
+      "building": "Block B",
+      "floor": 2
+    },
+    {
+      "id": "STAIRS_BLOCK_B_L3",
+      "name": "Block B Level 3 Stairs",
+      "building": "Block B",
+      "floor": 3
+    },
+    {
+      "id": "STAIRS_BLOCK_B_L4",
+      "name": "Block B Level 4 Stairs",
+      "building": "Block B",
+      "floor": 4
+    },
+    {
+      "id": "STAIRS_BLOCK_C_L1",
+      "name": "Block C Level 1 Stairs",
+      "building": "Block C",
+      "floor": 1
+    },
+    {
+      "id": "STAIRS_BLOCK_C_L2",
+      "name": "Block C Level 2 Stairs",
+      "building": "Block C",
+      "floor": 2
+    },
+    {
+      "id": "STAIRS_BLOCK_C_L3",
+      "name": "Block C Level 3 Stairs",
+      "building": "Block C",
+      "floor": 3
+    },
+    {
+      "id": "STAIRS_BLOCK_C_L4",
+      "name": "Block C Level 4 Stairs",
+      "building": "Block C",
+      "floor": 4
+    },
+    {
+      "id": "STAIRS_BLOCK_D_L1",
+      "name": "Block D Level 1 Stairs",
+      "building": "Block D",
+      "floor": 1
+    },
+    {
+      "id": "STAIRS_BLOCK_D_L2",
+      "name": "Block D Level 2 Stairs",
+      "building": "Block D",
+      "floor": 2
+    },
+    {
+      "id": "STAIRS_BLOCK_D_L3",
+      "name": "Block D Level 3 Stairs",
+      "building": "Block D",
+      "floor": 3
+    },
+    {
+      "id": "STAIRS_BLOCK_D_L4",
+      "name": "Block D Level 4 Stairs",
+      "building": "Block D",
+      "floor": 4
+    },
+    {
+      "id": "STAIRS_BLOCK_E_L1",
+      "name": "Block E Level 1 Stairs",
+      "building": "Block E",
+      "floor": 1
+    },
+    {
+      "id": "STAIRS_BLOCK_E_L2",
+      "name": "Block E Level 2 Stairs",
+      "building": "Block E",
+      "floor": 2
+    },
+    {
+      "id": "STAIRS_BLOCK_E_L3",
+      "name": "Block E Level 3 Stairs",
+      "building": "Block E",
+      "floor": 3
+    },
+    {
+      "id": "STAIRS_BLOCK_E_L4",
+      "name": "Block E Level 4 Stairs",
+      "building": "Block E",
+      "floor": 4
+    },
+    {
+      "id": "BRIDGE_CYBER_CLEAR_L2",
+      "name": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (L2)",
+      "building": "Block D",
+      "floor": 2
+    },
+    {
+      "id": "BRIDGE_CYBER_CLEAR_L3",
+      "name": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (L3)",
+      "building": "Block D",
+      "floor": 3
+    },
+    {
+      "id": "BRIDGE_CYBER_CLEAR_L4",
+      "name": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (L4)",
+      "building": "Block D",
+      "floor": 4
+    },
+    {
+      "id": "BRIDGE_AI3_DB3_L2",
+      "name": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (L2)",
+      "building": "Block B",
+      "floor": 2
+    },
+    {
+      "id": "BRIDGE_AI3_DB3_L3",
+      "name": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (L3)",
+      "building": "Block B",
+      "floor": 3
+    },
+    {
+      "id": "BRIDGE_AI3_DB3_L4",
+      "name": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (L4)",
+      "building": "Block B",
+      "floor": 4
+    },
+    {
+      "id": "BRIDGE_LW_END_L1",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L1)",
+      "building": "Block E",
+      "floor": 1
+    },
+    {
+      "id": "BRIDGE_LW_END_L2",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L2)",
+      "building": "Block E",
+      "floor": 2
+    },
+    {
+      "id": "BRIDGE_LW_END_L3",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L3)",
+      "building": "Block E",
+      "floor": 3
+    },
+    {
+      "id": "BRIDGE_LW_END_L4",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L4)",
+      "building": "Block E",
+      "floor": 4
+    },
+    {
+      "id": "BRIDGE_RW_END_L1",
+      "name": "Right Wing End Bridge (Block B - Block C End) (L1)",
+      "building": "Block B",
+      "floor": 1
+    },
+    {
+      "id": "BRIDGE_RW_END_L2",
+      "name": "Right Wing End Bridge (Block B - Block C End) (L2)",
+      "building": "Block B",
+      "floor": 2
+    },
+    {
+      "id": "BRIDGE_RW_END_L3",
+      "name": "Right Wing End Bridge (Block B - Block C End) (L3)",
+      "building": "Block B",
+      "floor": 3
+    },
+    {
+      "id": "BRIDGE_RW_END_L4",
+      "name": "Right Wing End Bridge (Block B - Block C End) (L4)",
+      "building": "Block B",
+      "floor": 4
     }
   ],
   "edges": [
@@ -2047,6 +2341,396 @@
       "target": "TOILET_BLOCK_E_L2",
       "distance": 5,
       "instruction": "The restrooms are near the Cybersecurity Center on Level 2 of Block E."
+    },
+    {
+      "source": "CORRIDOR_D_L3",
+      "target": "STAIRS_D_L3_L4",
+      "distance": 12,
+      "instruction": "Walk to the stairwell for Level 4."
+    },
+    {
+      "source": "STAIRS_D_L3_L4",
+      "target": "CORRIDOR_D_L4",
+      "distance": 10,
+      "instruction": "Take the stairs up to Level 4."
+    },
+    {
+      "source": "CORRIDOR_E_L3",
+      "target": "STAIRS_E_L3_L4",
+      "distance": 12,
+      "instruction": "Walk to the stairwell for Level 4."
+    },
+    {
+      "source": "STAIRS_E_L3_L4",
+      "target": "CORRIDOR_E_L4",
+      "distance": 10,
+      "instruction": "Take the stairs up to Level 4."
+    },
+    {
+      "source": "CORRIDOR_A_L4",
+      "target": "CORRIDOR_D_L4",
+      "distance": 18,
+      "instruction": "Walk from Block A Level 4 corridor into Block D Level 4."
+    },
+    {
+      "source": "CORRIDOR_A_L4",
+      "target": "CORRIDOR_E_L4",
+      "distance": 18,
+      "instruction": "Walk from Block A Level 4 corridor into Block E Level 4."
+    },
+    {
+      "source": "MAIN_ENTRANCE",
+      "target": "SURAU_BLOCK_A_L1",
+      "distance": 8,
+      "instruction": "Walk past the Main Lobby reception towards the left side near C-ACT to enter the Surau."
+    },
+    {
+      "source": "CORRIDOR_A_L3",
+      "target": "TOILET_BLOCK_A_L3",
+      "distance": 5,
+      "instruction": "Walk along Block A Level 3 corridor to the restrooms (same position on all levels)."
+    },
+    {
+      "source": "CORRIDOR_A_L4",
+      "target": "TOILET_BLOCK_A_L4",
+      "distance": 5,
+      "instruction": "Walk along Block A Level 4 corridor to the restrooms (same position on all levels)."
+    },
+    {
+      "source": "CORRIDOR_B_L3",
+      "target": "TOILET_BLOCK_B_L3",
+      "distance": 5,
+      "instruction": "Walk along Block B Level 3 corridor to the restrooms (same position on all levels)."
+    },
+    {
+      "source": "CORRIDOR_B_L4",
+      "target": "TOILET_BLOCK_B_L4",
+      "distance": 5,
+      "instruction": "Walk along Block B Level 4 corridor to the restrooms (same position on all levels)."
+    },
+    {
+      "source": "CORRIDOR_C_L3",
+      "target": "TOILET_BLOCK_C_L3",
+      "distance": 5,
+      "instruction": "Walk along Block C Level 3 corridor to the restrooms (same position on all levels)."
+    },
+    {
+      "source": "CORRIDOR_C_L4",
+      "target": "TOILET_BLOCK_C_L4",
+      "distance": 5,
+      "instruction": "Walk along Block C Level 4 corridor to the restrooms (same position on all levels)."
+    },
+    {
+      "source": "CORRIDOR_D_L2",
+      "target": "TOILET_BLOCK_D_L2",
+      "distance": 5,
+      "instruction": "Walk along Block D Level 2 corridor to the restrooms (same position on all levels)."
+    },
+    {
+      "source": "CORRIDOR_D_L4",
+      "target": "TOILET_BLOCK_D_L4",
+      "distance": 5,
+      "instruction": "Walk along Block D Level 4 corridor to the restrooms (same position on all levels)."
+    },
+    {
+      "source": "CORRIDOR_E_L3",
+      "target": "TOILET_BLOCK_E_L3",
+      "distance": 5,
+      "instruction": "Walk along Block E Level 3 corridor to the restrooms (same position on all levels)."
+    },
+    {
+      "source": "CORRIDOR_E_L4",
+      "target": "TOILET_BLOCK_E_L4",
+      "distance": 5,
+      "instruction": "Walk along Block E Level 4 corridor to the restrooms (same position on all levels)."
+    },
+    {
+      "source": "MAIN_ENTRANCE",
+      "target": "STAIRS_BLOCK_A_L1",
+      "distance": 4,
+      "instruction": "Walk along Block A Level 1 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_A_L2",
+      "target": "STAIRS_BLOCK_A_L2",
+      "distance": 4,
+      "instruction": "Walk along Block A Level 2 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_A_L3",
+      "target": "STAIRS_BLOCK_A_L3",
+      "distance": 4,
+      "instruction": "Walk along Block A Level 3 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_A_L4",
+      "target": "STAIRS_BLOCK_A_L4",
+      "distance": 4,
+      "instruction": "Walk along Block A Level 4 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_B_L1",
+      "target": "STAIRS_BLOCK_B_L1",
+      "distance": 4,
+      "instruction": "Walk along Block B Level 1 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_B_L2",
+      "target": "STAIRS_BLOCK_B_L2",
+      "distance": 4,
+      "instruction": "Walk along Block B Level 2 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_B_L3",
+      "target": "STAIRS_BLOCK_B_L3",
+      "distance": 4,
+      "instruction": "Walk along Block B Level 3 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_B_L4",
+      "target": "STAIRS_BLOCK_B_L4",
+      "distance": 4,
+      "instruction": "Walk along Block B Level 4 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_C_L1",
+      "target": "STAIRS_BLOCK_C_L1",
+      "distance": 4,
+      "instruction": "Walk along Block C Level 1 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_C_L2",
+      "target": "STAIRS_BLOCK_C_L2",
+      "distance": 4,
+      "instruction": "Walk along Block C Level 2 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_C_L3",
+      "target": "STAIRS_BLOCK_C_L3",
+      "distance": 4,
+      "instruction": "Walk along Block C Level 3 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_C_L4",
+      "target": "STAIRS_BLOCK_C_L4",
+      "distance": 4,
+      "instruction": "Walk along Block C Level 4 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_D_L1",
+      "target": "STAIRS_BLOCK_D_L1",
+      "distance": 4,
+      "instruction": "Walk along Block D Level 1 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_D_L2",
+      "target": "STAIRS_BLOCK_D_L2",
+      "distance": 4,
+      "instruction": "Walk along Block D Level 2 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_D_L3",
+      "target": "STAIRS_BLOCK_D_L3",
+      "distance": 4,
+      "instruction": "Walk along Block D Level 3 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_D_L4",
+      "target": "STAIRS_BLOCK_D_L4",
+      "distance": 4,
+      "instruction": "Walk along Block D Level 4 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_E_L1",
+      "target": "STAIRS_BLOCK_E_L1",
+      "distance": 4,
+      "instruction": "Walk along Block E Level 1 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_E_L2",
+      "target": "STAIRS_BLOCK_E_L2",
+      "distance": 4,
+      "instruction": "Walk along Block E Level 2 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_E_L3",
+      "target": "STAIRS_BLOCK_E_L3",
+      "distance": 4,
+      "instruction": "Walk along Block E Level 3 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_E_L4",
+      "target": "STAIRS_BLOCK_E_L4",
+      "distance": 4,
+      "instruction": "Walk along Block E Level 4 corridor to the stairwell (identical position on Levels 1–4)."
+    },
+    {
+      "source": "CORRIDOR_D_L2",
+      "target": "BRIDGE_CYBER_CLEAR_L2",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (Level 2)."
+    },
+    {
+      "source": "BRIDGE_CYBER_CLEAR_L2",
+      "target": "CORRIDOR_E_L2",
+      "distance": 8,
+      "instruction": "Cross Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (Level 2) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_D_L3",
+      "target": "BRIDGE_CYBER_CLEAR_L3",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (Level 3)."
+    },
+    {
+      "source": "BRIDGE_CYBER_CLEAR_L3",
+      "target": "CORRIDOR_E_L3",
+      "distance": 8,
+      "instruction": "Cross Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (Level 3) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_D_L4",
+      "target": "BRIDGE_CYBER_CLEAR_L4",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (Level 4)."
+    },
+    {
+      "source": "BRIDGE_CYBER_CLEAR_L4",
+      "target": "CORRIDOR_E_L4",
+      "distance": 8,
+      "instruction": "Cross Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (Level 4) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_B_L2",
+      "target": "BRIDGE_AI3_DB3_L2",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (Level 2)."
+    },
+    {
+      "source": "BRIDGE_AI3_DB3_L2",
+      "target": "CORRIDOR_C_L2",
+      "distance": 8,
+      "instruction": "Cross Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (Level 2) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_B_L3",
+      "target": "BRIDGE_AI3_DB3_L3",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (Level 3)."
+    },
+    {
+      "source": "BRIDGE_AI3_DB3_L3",
+      "target": "CORRIDOR_C_L3",
+      "distance": 8,
+      "instruction": "Cross Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (Level 3) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_B_L4",
+      "target": "BRIDGE_AI3_DB3_L4",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (Level 4)."
+    },
+    {
+      "source": "BRIDGE_AI3_DB3_L4",
+      "target": "CORRIDOR_C_L4",
+      "distance": 8,
+      "instruction": "Cross Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (Level 4) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_D_L1",
+      "target": "BRIDGE_LW_END_L1",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 1)."
+    },
+    {
+      "source": "BRIDGE_LW_END_L1",
+      "target": "CORRIDOR_E_L1",
+      "distance": 8,
+      "instruction": "Cross Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 1) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_D_L2",
+      "target": "BRIDGE_LW_END_L2",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 2)."
+    },
+    {
+      "source": "BRIDGE_LW_END_L2",
+      "target": "CORRIDOR_E_L2",
+      "distance": 8,
+      "instruction": "Cross Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 2) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_D_L3",
+      "target": "BRIDGE_LW_END_L3",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 3)."
+    },
+    {
+      "source": "BRIDGE_LW_END_L3",
+      "target": "CORRIDOR_E_L3",
+      "distance": 8,
+      "instruction": "Cross Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 3) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_D_L4",
+      "target": "BRIDGE_LW_END_L4",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 4)."
+    },
+    {
+      "source": "BRIDGE_LW_END_L4",
+      "target": "CORRIDOR_E_L4",
+      "distance": 8,
+      "instruction": "Cross Left Wing End Bridge (Multimedia - Left Wing Toilet) (Level 4) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_B_L1",
+      "target": "BRIDGE_RW_END_L1",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Right Wing End Bridge (Block B - Block C End) (Level 1)."
+    },
+    {
+      "source": "BRIDGE_RW_END_L1",
+      "target": "CORRIDOR_C_L1",
+      "distance": 8,
+      "instruction": "Cross Right Wing End Bridge (Block B - Block C End) (Level 1) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_B_L2",
+      "target": "BRIDGE_RW_END_L2",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Right Wing End Bridge (Block B - Block C End) (Level 2)."
+    },
+    {
+      "source": "BRIDGE_RW_END_L2",
+      "target": "CORRIDOR_C_L2",
+      "distance": 8,
+      "instruction": "Cross Right Wing End Bridge (Block B - Block C End) (Level 2) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_B_L3",
+      "target": "BRIDGE_RW_END_L3",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Right Wing End Bridge (Block B - Block C End) (Level 3)."
+    },
+    {
+      "source": "BRIDGE_RW_END_L3",
+      "target": "CORRIDOR_C_L3",
+      "distance": 8,
+      "instruction": "Cross Right Wing End Bridge (Block B - Block C End) (Level 3) into the opposite block."
+    },
+    {
+      "source": "CORRIDOR_B_L4",
+      "target": "BRIDGE_RW_END_L4",
+      "distance": 8,
+      "instruction": "Walk along the corridor onto Right Wing End Bridge (Block B - Block C End) (Level 4)."
+    },
+    {
+      "source": "BRIDGE_RW_END_L4",
+      "target": "CORRIDOR_C_L4",
+      "distance": 8,
+      "instruction": "Cross Right Wing End Bridge (Block B - Block C End) (Level 4) into the opposite block."
     }
   ]
 }

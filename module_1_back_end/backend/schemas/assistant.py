@@ -26,6 +26,7 @@ class AssistantQueryResponse(BaseModel):
     session_id: str = Field(..., description="Active session ID")
     error: Optional[str] = Field(None, description="Error message if any parsing or fallback occurred")
     transcribed_text: Optional[str] = Field(None, description="Transcribed user speech if input was provided as voice/audio")
+    raw_transcript: Optional[str] = Field(None, description="Raw transcript prior to stutter/campus cleanup")
     stt_duration_ms: Optional[float] = Field(None, description="Audio transcription duration in milliseconds")
     stt_engine: Optional[str] = Field(None, description="Speech-to-text engine used (e.g. whisper, google)")
 

@@ -51,7 +51,7 @@ except ImportError:
 
 
 # Neutral bilingual campus hint (kept concise & English-first so auto-detect isn't biased to Malay)
-CAMPUS_INITIAL_PROMPT = "UTeM, FTMK, AI Lab, Lecture Room, Bilik Kuliah, C-ACT."
+CAMPUS_INITIAL_PROMPT = "UTeM, FAIX, FTMK, AI Lab, Lecture Room, Bilik Kuliah, C-ACT."
 
 FILLER_REGEX = re.compile(
     r'\b(?:u+h+m*|u+m+|h+m+|e+r+m*|a+h+|e+h+|e+m+|a+a+)\b|'
@@ -92,15 +92,15 @@ NUMBER_WORD_REPLACEMENTS = [
 
 def collapse_stt_repetitions(text: str) -> str:
     """
-    Guards against Whisper decoder repetition hallucinations
-    (e.g. 'hello hello hello...' or 'Hello. Hello. Hello.' -> 'Hello.').
+    Guards against Whisper decoder repetition loops and human stutter repeats
+    (e.g. 'hello hello hello...' -> 'hello', 'where where is' -> 'where is').
     """
     if not text:
         return ""
-    # Collapse 3+ consecutive identical words (with optional punctuation between them)
-    collapsed = re.sub(r'\b(\w+)[\.,!\?]*?(?:\s+\1[\.,!\?]*){2,}', r'\1', text, flags=re.IGNORECASE)
-    # Collapse 3+ consecutive identical 2-4 word phrases
-    collapsed = re.sub(r'\b((?:\w+\s+){1,3}\w+)[\.,!\?]*?(?:\s+\1[\.,!\?]*){2,}', r'\1', collapsed, flags=re.IGNORECASE)
+    # Collapse 2+ consecutive identical alphabetic words (stutter pairs & Whisper loops)
+    collapsed = re.sub(r'\b([a-zA-Z]+)[\.,!\?]*(?:\s+\1[\.,!\?]*)+', r'\1', text, flags=re.IGNORECASE)
+    # Collapse 2+ consecutive identical 2-4 word phrases
+    collapsed = re.sub(r'\b((?:\w+\s+){1,3}\w+)[\.,!\?]*(?:\s+\1[\.,!\?]*)+', r'\1', collapsed, flags=re.IGNORECASE)
     return re.sub(r'\s+', ' ', collapsed).strip()
 
 
@@ -301,14 +301,14 @@ class STTService:
         # Auto-download base model on first startup if missing
         if model_key == "base":
             try:
-                from download_models import download_file_with_progress, MODELS
+                from scripts.setup.download_models import download_file_with_progress, MODELS
                 dest = os.path.join(candidate_dirs[0], target_file)
                 os.makedirs(candidate_dirs[0], exist_ok=True)
                 print(f"[STTService] '{target_file}' not found. Auto-downloading fast Whisper base model (~148MB)...")
                 if download_file_with_progress(MODELS["base"]["url"], dest, MODELS["base"]["size_mb"]):
                     return dest
             except Exception as e:
-                print(f"[STTService] Auto-download note: {e}. Run 'python download_models.py' to download speech models.")
+                print(f"[STTService] Auto-download note: {e}. Run 'python scripts/setup/download_models.py' to download speech models.")
 
         return None
 
@@ -505,9 +505,9 @@ class STTService:
                 except Exception:
                     pass
 
-            # 5. Collapse any decoder repetition loops, clean fillers & convert number words
-            raw_text = collapse_stt_repetitions(raw_text)
-            clean_text = clean_vocal_fillers_and_numbers(raw_text)
+            # 5. Collapse decoder repetition loops & stutters, clean fillers & convert number words
+            spoken_preview_text = re.sub(r'\b(\w+)[\.,!\?]*?(?:\s+\1[\.,!\?]*){3,}', r'\1', raw_text, flags=re.IGNORECASE).strip()
+            clean_text = clean_vocal_fillers_and_numbers(collapse_stt_repetitions(raw_text))
             clean_text = collapse_stt_repetitions(clean_text)
             if clean_text and not re.search(r'[a-zA-Z0-9]', clean_text):
                 clean_text = ""
@@ -520,7 +520,7 @@ class STTService:
 
             return {
                 "text": clean_text,
-                "raw_transcript": raw_text,
+                "raw_transcript": spoken_preview_text,
                 "engine": engine_used,
                 "duration_ms": elapsed,
                 "language": detected_lang,

@@ -20,7 +20,7 @@ import sys
 import time
 import wave
 
-ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT_DIR, "module_1_back_end"))
 sys.path.insert(0, ROOT_DIR)
 

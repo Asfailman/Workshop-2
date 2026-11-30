@@ -25,7 +25,8 @@ numpy>=1.26.0
 # Vosk provides lightweight, offline, low-latency speech recognition for physical robots
 vosk>=0.3.45
 
-# OpenAI Whisper for high-accuracy multilingual campus transcription
+# OpenAI Whisper / CTranslate2 GPU & CPU speech transcription
+faster-whisper>=1.0.0
 openai-whisper>=20231117
 pywhispercpp>=1.5.0
 
