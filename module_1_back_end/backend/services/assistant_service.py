@@ -260,6 +260,16 @@ class AssistantService:
         if not words:
             return False
 
+        # Never treat a query naming a campus location or facility as a plain yes/no affirmation
+        if self._find_location_in_text(message):
+            return False
+        if re.search(
+            r'\b(lab|makmal|room|bilik|hall|dewan|toilet|tandas|restroom|washroom|surau|musolla|stairs?|tangga|bridge|jambatan|bk\s*\d|c-?act|blo(?:ck|k))\b',
+            message,
+            re.IGNORECASE,
+        ):
+            return False
+
         # Never affirmative if it is an interrogative question or modal auxiliary query
         # e.g. 'can you teach me', 'can i learn', 'could you explain', 'what is', 'who are'
         if words[0] in {'can', 'could', 'would', 'should', 'will', 'may', 'might'} and len(words) > 1 and words[1] in {'you', 'i', 'we', 'they', 'he', 'she', 'u'}:
@@ -345,6 +355,7 @@ class AssistantService:
             r'\bcan you take me\b',
             r'\bguide me\b',
             r'\blead me\b',
+            r'\bdirect me\b',
             r'\bshow me\b',
             r'\bshow me the way\b',
             r'\bshow the way\b',
@@ -352,15 +363,14 @@ class AssistantService:
             r'\bshow directions\b',
             r'\bshow the direction\b',
             r'\bshow the directions\b',
+            r'\bgive (?:me )?(?:the )?(?:directions?|route|way|path)\b',
             r'\bwalking directions\b',
-            r'\bdirections to\b',
-            r'\bhow to get to\b',
-            r'\bhow do i get to\b',
-            r'\bhow can i get to\b',
-            r'\bhow to go\b',
-            r'\bhow do i go\b',
-            r'\bhow do i walk\b',
-            r'\bhow can i walk\b',
+            r'\bdirections? (?:to|for)\b',
+            r'^(?:please\s+|pls\s+|can\s+you\s+|could\s+you\s+)?directions?\b',
+            r'^(?:please\s+|pls\s+|can\s+you\s+|could\s+you\s+)?(?:guide|navigate)\b',
+            r'\bnavigate to\b',
+            r'\b(?:i\s+)?(?:want|need|would\s+like)\s+to\s+(?:go|walk|get)\b',
+            r'\bhow (?:to|do i|can i) (?:get|go|walk)\b',
             r'\bwalk to\b',
             r'\broute to\b',
             r'\bnearest path\b',
@@ -377,7 +387,19 @@ class AssistantService:
             r'\btunjukkan jalan\b',
             r'\btolong pandu\b',
         ]
-        return any(re.search(p, msg_lower) for p in patterns)
+        if any(re.search(p, msg_lower) for p in patterns):
+            return True
+
+        # Treat "show <room/facility>" (e.g., "show network lab 1", "please show bk 1") as a navigation command
+        # unless it is an inquiry/overview ("show blocks", "show what is on level 2", "show where is X").
+        if (
+            re.search(r'\bshow\b', msg_lower)
+            and not re.search(r'\b(?:where|what|which|who|when|why|blocks|surround|around|about|info|facilities|kat\s+mana|di\s+mana)\b', msg_lower)
+            and self._find_location_in_text(message) is not None
+        ):
+            return True
+
+        return False
 
     def _extract_origin_and_destination_candidates(
         self, message: str
@@ -475,10 +497,13 @@ class AssistantService:
         Dynamically calculates the shortest path from current_loc to all matching
         facilities (e.g. toilets) and returns the closest one.
         """
-        candidates = [
+        exact_cat = [
             loc for loc in self.repository.get_all()
             if loc.get("category") == category_or_kw
-            or any(category_or_kw in k.lower() for k in loc.get("keywords", []))
+        ]
+        candidates = exact_cat or [
+            loc for loc in self.repository.get_all()
+            if any(category_or_kw in k.lower() for k in loc.get("keywords", []))
             or any(category_or_kw in a.lower() for a in loc.get("aliases", []))
         ]
         if not candidates:
@@ -505,6 +530,14 @@ class AssistantService:
             return best_loc, best_dist, best_route
 
         return candidates[0], 0, None
+
+    @staticmethod
+    def _append_stair_priority_note(message: str, extra_tip: Optional[str] = None) -> Optional[str]:
+        """Adds a brief stair-priority note when a direction request explicitly mentions a lift/elevator."""
+        if not re.search(r'\b(lift|elevator|escalator|eskalator)\b', message, re.IGNORECASE):
+            return extra_tip
+        note = "Note: Directions prioritize using the stairs rather than a lift."
+        return f"{extra_tip}\n\n{note}" if extra_tip else note
 
     def _build_walking_directions_response(
         self, current_loc: str, dest_loc: Dict[str, Any], extra_tip: Optional[str] = None
@@ -637,7 +670,7 @@ class AssistantService:
             r'\b(toilet|toilets|restroom|washroom|tandas|bilik air|wc|surau|musolla|prayer room|stair|stairs|staircase|tangga|bridge|skybridge|jambatan|jejantas)\b',
             msg_lower
         ))
-        block_match = None if is_facility_specific else re.search(r'\bblock\s+([a-e])\b', msg_lower, re.IGNORECASE)
+        block_match = None if is_facility_specific else re.search(r'\bblo(?:ck|k)\s+([a-e])\b', msg_lower, re.IGNORECASE)
         if block_match:
             block_letter = block_match.group(1).upper()
             block_name = f"Block {block_letter}"
@@ -858,32 +891,40 @@ class AssistantService:
         if is_toilet_query:
             session_mem["last_topic"] = "toilet"
             has_explicit_target = bool(re.search(
-                r'\b(block\s+[a-e]\s*2?|level\s*[1-4]|aras\s*[1-4]|near|beside|by)\b',
+                r'\b(blo(?:ck|k)\s+[a-e]\s*2?|level\s*[1-4]|aras\s*[1-4]|near|nearest|closest|terdekat|beside|by|around|in|at|from|kat|di|dari)\b',
                 msg_lower
             ))
             explicit_toilet = None
+            origin_override: Optional[Dict[str, Any]] = None
             if has_explicit_target:
                 candidate = self._find_location_in_text(message)
                 if candidate and candidate.get("category") == "toilet":
                     explicit_toilet = candidate
-                elif candidate and candidate.get("building"):
-                    bld_code = candidate["building"].split()[-1].upper()
-                    flr_num = candidate.get("floor", 1)
-                    explicit_toilet = self.repository.get(f"TOILET_BLOCK_{bld_code}_L{flr_num}")
+                elif candidate and candidate.get("id"):
+                    origin_override = candidate
+                    explicit_toilet, _, _ = self._find_nearest_facility(candidate["id"], "toilet")
+
+            effective_origin_id = origin_override["id"] if origin_override else current_loc
+            effective_origin_name = (
+                (CampusNLP.get_preferred_name(origin_override["name"], prefer_english=True) if CampusNLP else origin_override["name"])
+                if origin_override
+                else "Main Lobby"
+            )
 
             if explicit_toilet:
                 target_toilet = explicit_toilet
                 dist = 0
-                if current_loc != explicit_toilet["id"]:
-                    r = self.routing_service.get_shortest_route(current_loc, explicit_toilet["id"])
+                if effective_origin_id != explicit_toilet["id"]:
+                    r = self.routing_service.get_shortest_route(effective_origin_id, explicit_toilet["id"])
                     if r.get("status") == "success":
                         dist = r.get("total_distance", 0)
             else:
-                target_toilet, dist, _ = self._find_nearest_facility(current_loc, "toilet")
+                target_toilet, dist, _ = self._find_nearest_facility(effective_origin_id, "toilet")
 
             if target_toilet:
                 session_mem["last_destination"] = target_toilet
                 session_mem["direction_destination"] = target_toilet
+                session_mem["direction_origin"] = origin_override
                 session_mem["last_building"] = target_toilet.get("building")
 
                 if self._is_navigation_command(msg_lower):
@@ -894,8 +935,8 @@ class AssistantService:
                 t_flr = target_toilet.get("floor", 1)
                 summary_header = (
                     f"You are right outside the {t_bld}, Level {t_flr} Restroom!"
-                    if (current_loc == target_toilet["id"] or dist == 0)
-                    else f"The closest/selected restroom is at {t_bld}, Level {t_flr} (approx. {dist}m from Main Lobby)."
+                    if (effective_origin_id == target_toilet["id"] or dist == 0)
+                    else f"The closest/selected restroom is at {t_bld}, Level {t_flr} (approx. {dist}m from {effective_origin_name})."
                 )
                 return (
                     f"🚻 Toilet / Restroom Locations at FAIX\n\n"
@@ -938,7 +979,7 @@ class AssistantService:
             stair_loc = self._find_location_in_text(message)
             if not stair_loc or stair_loc.get("category") != "stairs":
                 flr_m = re.search(r'\b(?:level|aras|floor|lv)\s*([1-4])\b', msg_lower)
-                blk_m = re.search(r'\bblock\s+([a-e])\s*2?\b', msg_lower)
+                blk_m = re.search(r'\bblo(?:ck|k)\s+([a-e])\s*2?\b', msg_lower)
                 f_num = int(flr_m.group(1)) if flr_m else 1
                 b_let = blk_m.group(1).upper() if blk_m else "A"
                 stair_loc = self.repository.get(f"STAIRS_BLOCK_{b_let}_L{f_num}")
@@ -1195,7 +1236,7 @@ class AssistantService:
                 "destination_id": None,
             }
 
-        if is_amenity_query and re.search(r'\b(lift|elevator|escalator|eskalator)\b', msg_lower):
+        if is_amenity_query and re.search(r'\b(lift|elevator|escalator|eskalator)\b', msg_lower) and not self._find_location_in_text(message):
             return {
                 "reply": (
                     "ℹ️ FAIX does not have general-access elevators or escalators for students.\n\n"
@@ -1395,6 +1436,164 @@ class AssistantService:
 
         return None
 
+    @staticmethod
+    def _extract_toilet_anchor_candidate(message: str) -> Optional[str]:
+        """
+        Extracts a reference/anchor location from nearest-toilet queries such as:
+        - 'find near toilet in ai lab' -> 'ai lab'
+        - 'where is the nearest toilet from ai lab 1' -> 'ai lab 1'
+        - 'toilet near ai lab 2' -> 'ai lab 2'
+        - 'i am at ai lab 1, find near toilet' -> 'ai lab 1'
+        Returns None if no anchor text is present.
+        """
+        preprocessed = CampusNLP.preprocess_text(message) if CampusNLP else message.lower().strip()
+        msg_clean = re.sub(r'[?!.,]+$', '', preprocessed).strip()
+
+        toilet_noun = r'(?:toilet|toilets|restroom|restrooms|washroom|washrooms|tandas|bilik\s*air|jamban|lavatory|wc)'
+        prox_mod = r'(?:near(?:by)?|nearest|closest|terdekat|paling\s+dekat|around|beside|next\s+to|close\s+to|dekat(?:\s+dengan)?|berdekatan(?:\s+dengan)?|sebelah)'
+        prep = r'(?:in|at|on|near(?:by)?|beside|by|around|from|to|with|kat|di|dari|dekat(?:\s+dengan)?|berdekatan(?:\s+dengan)?|sebelah)'
+
+        # Pattern 1: "... <toilet> [near/nearest] <prep> <anchor>"
+        m1 = re.search(
+            rf'\b{toilet_noun}\b(?:\s+{prox_mod})?\s+{prep}\s+(?:the\s+|a\s+|an\s+)?(.+?)$',
+            msg_clean,
+            re.IGNORECASE,
+        )
+        if m1:
+            cand = m1.group(1).strip()
+            cand = re.sub(r'^(?:my\s+(?:class|lab|room)\s+(?:at|in)\s+)', '', cand, flags=re.I).strip()
+            cand = re.sub(r'\s+(?:please|pls|right\s+now|now)$', '', cand, flags=re.I).strip()
+            if cand:
+                return cand
+
+        # Pattern 2: "(i am at/in/from) <anchor> ... <toilet>"
+        m2 = re.search(
+            rf'^(?:i\s+am\s+(?:at|in)|i\'?m\s+(?:at|in)|currently\s+(?:at|in)|at|in|from|dari|kat|di)\s+(?:the\s+|a\s+)?(.+?)(?:\s*,\s*|\s+)(?:where|find|cari|show|take|bring|guide|what|is|any|got|nearest|near|closest|{toilet_noun})\b',
+            msg_clean,
+            re.IGNORECASE,
+        )
+        if m2:
+            cand = m2.group(1).strip()
+            if cand and not re.search(rf'\b{toilet_noun}\b', cand, re.I):
+                return cand
+
+        return None
+
+    def _handle_nearest_facility_query(
+        self, message: str, session_mem: Dict[str, Any], current_loc: str
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Handles nearest-toilet queries (e.g., 'find near toilet', 'find near toilet in ai lab',
+        'take me to nearest toilet in ai lab', 'toilet near ai lab 2') by resolving any anchor
+        room as the starting origin and routing to the nearest toilet via Dijkstra.
+        """
+        preprocessed = CampusNLP.preprocess_text(message) if CampusNLP else message.lower().strip()
+        msg_lower = preprocessed.lower().strip()
+        raw_lower = message.lower().strip()
+
+        toilet_re = r'\b(toilet|toilets|restroom|restrooms|washroom|washrooms|tandas|bilik\s*air|jamban|lavatory|wc)\b'
+        if not re.search(toilet_re, msg_lower) and not re.search(toilet_re, raw_lower):
+            return None
+        if re.search(r'\b(bridge|bridges|skybridge|skybridges|jambatan|jejantas)\b', msg_lower):
+            return None
+
+        # Keep explicit pairwise comparisons like "is Block A toilet near BK 1?" for _handle_proximity_comparison
+        if re.match(r'^\s*(?:is|are|adakah)\s+(?:the\s+)?(?:block|blok)\s+[a-e]\b', msg_lower):
+            return None
+
+        has_prox_or_find = bool(re.search(
+            r'\b(find|cari|search|looking\s+for|near|nearby|nearest|closest|close\s+to|beside|next\s+to|around|dekat|berdekatan|sebelah|terdekat|paling\s+dekat)\b',
+            f"{msg_lower} {raw_lower}",
+        ))
+        anchor_text = self._extract_toilet_anchor_candidate(message)
+
+        # Trigger if user asked to find/near/nearest toilet OR anchored a toilet query to a room/location
+        if not has_prox_or_find and not anchor_text:
+            return None
+
+        # Generic words that refer to "where I am / campus in general" rather than a specific room anchor
+        generic_anchors = {
+            "here", "sini", "me", "faix", "ftmk", "utem", "campus", "building",
+            "this building", "this area", "area", "this floor", "my location", "current location"
+        }
+
+        origin_id = current_loc
+        anchor_loc: Optional[Dict[str, Any]] = None
+        explicit_block_level_toilet: Optional[Dict[str, Any]] = None
+
+        if anchor_text and anchor_text.lower() not in generic_anchors:
+            # Check if anchor_text is purely "block B" or "block B level 2"
+            blk_lvl_m = re.fullmatch(
+                r'(?:the\s+)?(?:block|blok)\s+([a-e])(?:\s*(?:level|lv|floor|aras|tingkat)\s*([1-4]))?',
+                anchor_text.strip(),
+                re.I,
+            )
+            if blk_lvl_m:
+                blk = blk_lvl_m.group(1).upper()
+                flr = int(blk_lvl_m.group(2)) if blk_lvl_m.group(2) else 1
+                explicit_block_level_toilet = self.repository.get(f"TOILET_BLOCK_{blk}_L{flr}")
+                anchor_loc = self._find_location_in_text(f"block {blk}")
+                if anchor_loc and flr != anchor_loc.get("floor"):
+                    # Use corridor on that block+level as starting point if level was given
+                    corridor_id = f"CORRIDOR_{blk}_L{flr}"
+                    if corridor_id in self.routing_service.nodes:
+                        origin_id = corridor_id
+                    else:
+                        origin_id = anchor_loc["id"]
+                elif anchor_loc:
+                    origin_id = anchor_loc["id"]
+            else:
+                anchor_loc = self._find_location_in_text(anchor_text)
+                if anchor_loc and anchor_loc.get("category") != "toilet":
+                    origin_id = anchor_loc["id"]
+                elif anchor_loc and anchor_loc.get("category") == "toilet":
+                    explicit_block_level_toilet = anchor_loc
+                else:
+                    # Anchor text was specified (e.g. "kernel room") but not found in FAIX
+                    fallback_toilet, _, _ = self._find_nearest_facility(current_loc, "toilet")
+                    session_mem["last_topic"] = "toilet"
+                    if fallback_toilet:
+                        session_mem["last_destination"] = fallback_toilet
+                        session_mem["direction_destination"] = fallback_toilet
+                        session_mem["direction_origin"] = None
+                        session_mem["awaiting_direction_confirmation"] = True
+                    reply_text = (
+                        f"📍 I couldn't recognize **'{anchor_text}'** as a location in FAIX.\n\n"
+                        f"Would you like walking directions to the nearest restroom from the **Main Entrance** instead?"
+                    )
+                    return {
+                        "reply": reply_text,
+                        "intent": "LOCATION_QUERY",
+                        "destination_id": fallback_toilet["id"] if fallback_toilet else None,
+                        "confidence": 1.0,
+                        "entities": {
+                            "destination": fallback_toilet["name"] if fallback_toilet else None,
+                            "category": "toilet",
+                            "building": fallback_toilet.get("building") if fallback_toilet else None,
+                        },
+                        "handoff": None,
+                        "route_info": None,
+                        "recommendations": None,
+                        "error": None,
+                    }
+
+        if explicit_block_level_toilet:
+            target_toilet = explicit_block_level_toilet
+        else:
+            target_toilet, _, _ = self._find_nearest_facility(origin_id, "toilet")
+
+        if not target_toilet:
+            return None
+
+        session_mem["last_destination"] = target_toilet
+        session_mem["direction_destination"] = target_toilet
+        session_mem["direction_origin"] = anchor_loc if (anchor_loc and anchor_loc.get("category") != "toilet") else None
+        session_mem["last_building"] = target_toilet.get("building")
+        session_mem["last_topic"] = "toilet"
+        session_mem["awaiting_direction_confirmation"] = False
+
+        return self._build_walking_directions_response(origin_id, target_toilet)
+
     def _handle_proximity_comparison(
         self, message: str, session_mem: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:
@@ -1433,6 +1632,17 @@ class AssistantService:
         cand_a = re.sub(strip_words, '', cand_a, flags=re.I).strip()
         strip_end = r'\s+(?:ke|kah)$'
         cand_b = re.sub(strip_end, '', cand_b, flags=re.I).strip()
+
+        # Never treat search verbs ("find near toilet") or generic facility lookups ("toilet near AI Lab 2")
+        # as pairwise room comparisons.
+        if re.match(r'^(?:find|cari|search|look|looking|show|need|want|got|get)\b', cand_a, re.I):
+            return None
+        if re.fullmatch(
+            r'(?:the\s+|a\s+|an\s+)?(?:toilet|toilets|restroom|restrooms|washroom|washrooms|tandas|bilik\s*air|wc|surau|musolla|prayer\s*room|stair|stairs|staircase|tangga)',
+            cand_a,
+            re.I,
+        ):
+            return None
 
         # If cand_a is a question word like "what" or "what is", this is a general surrounding query, not pairwise!
         if cand_a.lower() in {"what", "what is", "whats", "what are", "which", "apa", "apa ada", "ada apa", "which room", "which facility"}:
@@ -1735,13 +1945,29 @@ class AssistantService:
         if not floor_match:
             return None
 
-        # Check if user is asking for facilities on that level
+        # Never intercept facility-specific queries ("show Tandas Aras 1 Blok A", "Block B Level 2 Stairs")
+        if re.search(
+            r'\b(toilet|toilets|restroom|restrooms|washroom|washrooms|tandas|bilik\s*air|wc|'
+            r'surau|musolla|prayer\s*room|stair|stairs|staircase|stairwell|tangga|bridge|skybridge|jambatan|jejantas)\b',
+            msg_lower,
+        ):
+            return None
+
+        # Check if user is asking for facilities on that level (skip if query names a specific room like "Discussion Room Level 3")
+        has_named_room = any(
+            (part.strip().lower() in msg_lower or any(a.lower() in msg_lower for a in loc.get("aliases", []) if len(a) >= 5))
+            for loc in self.repository.get_all()
+            if loc.get("category") not in ("toilet", "stairs", "bridge", "surau")
+            for part in loc["name"].split("/")
+        )
+        if has_named_room and not any(w in msg_lower for w in ["what", "ada", "list", "facilities", "which", "apa"]):
+            return None
         is_inquiry = any(w in msg_lower for w in ["what", "ada", "show", "list", "tell", "rooms", "labs", "facilities", "which"]) or len(msg_lower.split()) <= 4
         if not is_inquiry:
             return None
 
         floor_num = int(floor_match.group(1))
-        block_match = re.search(r'\bblock\s+([a-e])\b', msg_lower)
+        block_match = re.search(r'\bblo(?:ck|k)\s+([a-e])\b', msg_lower)
 
         if block_match:
             block_letter = block_match.group(1).upper()
@@ -2098,13 +2324,13 @@ class AssistantService:
                 "destination_id": "MAIN_ENTRANCE",
             }
 
-        # 9. Study Areas / Group Discussion / Assignment Spaces (must ask about a place/room, not study tips)
+        # 9. Study Areas / Group Discussion / Assignment Spaces (must ask about a place/room, not a specific named room like "Discussion Area")
         if re.search(
             r'\b(?:where\s+(?:can\s+i|to)\s+study|study\s+(?:area|areas|room|rooms|spot|spots|place|places|space|spaces)|'
             r'(?:place|room|spot|area)\s+to\s+study|tempat\s+(?:belajar|study|bincang)|group\s+(?:work|discussion)|'
             r'buat\s+assignment|quiet\s+place|discussion\s+area|lepak\s+study)\b',
             msg_lower
-        ):
+        ) and not self._is_navigation_command(message) and not self._find_location_in_text(message):
             return {
                 "reply": (
                     "📚 **Best Study & Group Discussion Areas inside FTMK:**\n\n"
@@ -2260,6 +2486,12 @@ class AssistantService:
         # Step 0.1: Check for explicit Origin-to-Destination routing ("from A to B", "between A and B", "what good jalan from A to B")
         orig_match, dest_match, orig_cand, dest_cand = self._extract_origin_and_destination(message)
         if orig_cand and dest_cand:
+            # If user specified an origin and a generic toilet (no explicit block/level), pick nearest toilet to origin
+            if orig_match and re.search(r'\b(toilet|toilets|restroom|restrooms|washroom|washrooms|tandas|bilik\s*air|wc)\b', dest_cand, re.I) and not re.search(r'\b(block\s+[a-e]|level\s*[1-4]|aras\s*[1-4])\b', dest_cand, re.I):
+                nearest_t, _, _ = self._find_nearest_facility(orig_match["id"], "toilet")
+                if nearest_t:
+                    dest_match = nearest_t
+
             # Case 1: Both locations exist in FTMK
             if orig_match and dest_match:
                 orig_id = orig_match["id"]
@@ -2295,11 +2527,13 @@ class AssistantService:
                         steps_formatted = "\n".join(
                             f"{i+1}. {step}" for i, step in enumerate(route_calc.get("instructions", []))
                         )
+                        stair_note = self._append_stair_priority_note(message)
+                        tip_block = f"\n\n{stair_note}" if stair_note else ""
                         reply_text = (
                             f"{conversational_intro}"
                             f"🚶‍♂️ **Walking Directions to {dest_name} ({dest_bld}, Level {dest_flr}) "
                             f"from {orig_name} ({orig_bld}, Level {orig_flr}) ({dist}m):**\n\n"
-                            f"{steps_formatted}\n\n"
+                            f"{steps_formatted}{tip_block}\n\n"
                             f"Feel free to ask if you need directions to anywhere else!"
                         )
                         handoff = {
@@ -2437,6 +2671,13 @@ class AssistantService:
             floor_res["session_id"] = session_id
             return floor_res
 
+        # Step 0.29: Check for Nearest-Toilet / Anchor-Relative Toilet Queries ("find near toilet in ai lab", "toilet near ai lab 2")
+        nearest_res = self._handle_nearest_facility_query(message, session_mem, current_loc)
+        if nearest_res:
+            self._record_nlp_turn(session_id, message, nearest_res["reply"], nearest_res.get("entities"))
+            nearest_res["session_id"] = session_id
+            return nearest_res
+
         # Step 0.3: Check for Pairwise Proximity Comparison ("kernel room near with bk1?", "is ai lab 1 near bk1?")
         prox_res = self._handle_proximity_comparison(message, session_mem)
         if prox_res:
@@ -2571,6 +2812,7 @@ class AssistantService:
                 extra_tip = None
                 if target_dest.get("id") == "MAIN_ENTRANCE" or session_mem.get("last_topic") == "food":
                     extra_tip = "Once you arrive at the lobby on Level 1, the food vendors (selling Nasi Lemak, Karipap, Pau, snacks & drinks) are set up right near the entrance!"
+                extra_tip = self._append_stair_priority_note(message, extra_tip)
 
                 res = self._build_walking_directions_response(route_origin_id, target_dest, extra_tip)
                 res["session_id"] = session_id
@@ -2597,6 +2839,7 @@ class AssistantService:
                 extra_tip = None
                 if target_dest.get("id") == "MAIN_ENTRANCE" or session_mem.get("last_topic") == "food":
                     extra_tip = "Once you arrive at the lobby on Level 1, the food vendors (selling Nasi Lemak, Karipap, Pau, snacks & drinks) are set up right near the entrance!"
+                extra_tip = self._append_stair_priority_note(message, extra_tip)
 
                 res = self._build_walking_directions_response(route_origin_id, target_dest, extra_tip)
                 res["session_id"] = session_id
@@ -2726,7 +2969,7 @@ class AssistantService:
         # Fast-path deterministic campus queries without blocking on Ollama LLM
         skip_llm = False
         used_general_chat = False
-        if resolved_fast_loc and (is_guidance_fast or is_explicit_location_inquiry or len(message.split()) <= 5):
+        if resolved_fast_loc and (is_guidance_fast or is_explicit_location_inquiry or has_campus_reference_intent or len(message.split()) <= 8):
             skip_llm = True
             intent = "GUIDANCE_REQUEST" if is_guidance_fast else "LOCATION_QUERY"
             entities = {
@@ -2806,7 +3049,10 @@ class AssistantService:
 
         # Dynamic nearest toilet resolution: only pick closest when user did NOT specify a block/level toilet
         if (not loc_match or loc_match.get("category") != "toilet") and re.search(r'\b(toilet|toilets|restroom|restrooms|tandas|washroom|washrooms|wc)\b', msg_lower):
-            nearest_t, _, _ = self._find_nearest_facility(current_loc, "toilet")
+            if loc_match and loc_match.get("category") != "toilet" and not orig_match:
+                orig_match = loc_match
+            nearest_origin_id = (orig_match["id"] if orig_match else None) or (session_mem.get("direction_origin") or {}).get("id") or current_loc
+            nearest_t, _, _ = self._find_nearest_facility(nearest_origin_id, "toilet")
             if nearest_t:
                 loc_match = nearest_t
 
@@ -2852,8 +3098,9 @@ class AssistantService:
             extra_tip = None
             if destination_id == "MAIN_ENTRANCE" or session_mem.get("last_topic") == "food":
                 extra_tip = "Once you arrive at the lobby on Level 1, the food vendors (selling Nasi Lemak, Karipap, Pau, snacks & drinks) are set up right near the entrance!"
+            extra_tip = self._append_stair_priority_note(message, extra_tip)
 
-            start_origin_id = (orig_match["id"] if orig_match else None) or session_mem.get("direction_origin", {}).get("id") or current_loc
+            start_origin_id = (orig_match["id"] if orig_match else None) or (session_mem.get("direction_origin") or {}).get("id") or current_loc
             dir_res = self._build_walking_directions_response(start_origin_id, loc_match, extra_tip)
             route_info = dir_res["route_info"]
             handoff = dir_res["handoff"]

@@ -1,0 +1,1579 @@
+{
+  "pct_to_meters": 1.45,
+  "vertical_meters_per_floor": 6.5,
+  "corridor_nodes": {
+    "HUB_A_TOP": {
+      "x": 45,
+      "y": 33.2,
+      "label": "Block A North"
+    },
+    "HUB_A_SURAU": {
+      "x": 41.7,
+      "y": 35.8,
+      "label": "Block A Level 1 Surau"
+    },
+    "HUB_A_LOBBY": {
+      "x": 44.8,
+      "y": 36.8,
+      "label": "Block A Main Lobby"
+    },
+    "HUB_A_LIFT": {
+      "x": 46,
+      "y": 37.8,
+      "label": "Block A Lift / Stairs"
+    },
+    "HUB_A_CACT": {
+      "x": 40.5,
+      "y": 40.6,
+      "label": "Block A West Road Exit"
+    },
+    "HUB_A_CENTER": {
+      "x": 44.8,
+      "y": 41.6,
+      "label": "Block A Central Road Exit"
+    },
+    "HUB_A_RIGHT": {
+      "x": 49,
+      "y": 41.2,
+      "label": "Block A East Road Exit"
+    },
+    "LW_J1": {
+      "x": 37.2,
+      "y": 42.2,
+      "label": "Wing B Upper Road"
+    },
+    "LW_J2": {
+      "x": 34,
+      "y": 46.1,
+      "label": "Wing B1/B2 Center Road"
+    },
+    "LW_J3": {
+      "x": 30.8,
+      "y": 50,
+      "label": "Wing B/C Road Junction"
+    },
+    "LW_BRIDGE_UPPER": {
+      "x": 28,
+      "y": 54.4,
+      "label": "Left Wing Bridge (CLeaR / Cybersecurity / Multimedia 4)"
+    },
+    "LW_J4": {
+      "x": 26.2,
+      "y": 53.5,
+      "label": "Block D Outer Road (CLeaR / Multimedia 4 / VR)"
+    },
+    "LW_J5": {
+      "x": 23.4,
+      "y": 57.3,
+      "label": "Block D Outer Road (Games / BK 14)"
+    },
+    "LW_J6": {
+      "x": 20.6,
+      "y": 61.1,
+      "label": "Block D Outer Road (Multimedia 2-3 / Common Rm)"
+    },
+    "LW_J7": {
+      "x": 17.8,
+      "y": 65,
+      "label": "Block D Outer Road (Multimedia 1 / Shooting Studio / BK 11-12)"
+    },
+    "LW_J8": {
+      "x": 15.8,
+      "y": 68.4,
+      "label": "Block D Outer South Road (BK 9 & 10)"
+    },
+    "LW_IN_5": {
+      "x": 27.6,
+      "y": 58.2,
+      "label": "Block E Inner Road (Cybersecurity / Wireless / e-Sport)"
+    },
+    "LW_IN_6": {
+      "x": 24.8,
+      "y": 62.2,
+      "label": "Block E Inner Road (CCNA / Security 2 / BK 13)"
+    },
+    "LW_IN_7": {
+      "x": 22,
+      "y": 66.2,
+      "label": "Block E Inner Road (Fiber Optic / MTDS)"
+    },
+    "LW_BRIDGE_END": {
+      "x": 19.2,
+      "y": 70.6,
+      "label": "Left Wing End Bridge (Multimedia - Left Wing Toilet)"
+    },
+    "LW_SOUTH_TOILET": {
+      "x": 21.4,
+      "y": 73.2,
+      "label": "Left Wing South Toilet & Stairs"
+    },
+    "RW_J1": {
+      "x": 52.5,
+      "y": 42.5,
+      "label": "Wing D Upper Road"
+    },
+    "RW_J2": {
+      "x": 56.3,
+      "y": 46.1,
+      "label": "Wing D1/D2 Center Road"
+    },
+    "RW_J3": {
+      "x": 59.6,
+      "y": 50.2,
+      "label": "Wing D/E Road Junction"
+    },
+    "RW_J4": {
+      "x": 61.8,
+      "y": 54.4,
+      "label": "Right Wing Upper Junction"
+    },
+    "RW_BRIDGE_UPPER": {
+      "x": 62.9,
+      "y": 55.2,
+      "label": "Right Wing Upper Bridge (AI Lab 3 ↔ Database Lab 3)"
+    },
+    "RW_J5": {
+      "x": 62.6,
+      "y": 57.8,
+      "label": "Block B Inner Road (AI Lab 3 / SKK / AdViT / BK 6-8)"
+    },
+    "RW_J6": {
+      "x": 65.2,
+      "y": 61.5,
+      "label": "Block B Inner Mid Road"
+    },
+    "RW_MID_WC_B": {
+      "x": 64.2,
+      "y": 63,
+      "label": "Block B Mid Toilet & Stairs"
+    },
+    "RW_J7": {
+      "x": 68.2,
+      "y": 65.8,
+      "label": "Block B Inner Road (AI Lab 1 / Robotics / Prog Lab 1 / INFORSNET)"
+    },
+    "RW_J8": {
+      "x": 71.2,
+      "y": 70,
+      "label": "Block B Inner Road (AI Lab 2 / BITI / Prog Lab 2)"
+    },
+    "RW_J9": {
+      "x": 74.2,
+      "y": 74.2,
+      "label": "Block B Inner Road (ReCap / IDEAL / BIOCORE)"
+    },
+    "RW_J10": {
+      "x": 76.8,
+      "y": 77.8,
+      "label": "Block B Inner South Road (AI Lab 4 / IS3 / OPTIMASS)"
+    },
+    "RW_BRIDGE_END": {
+      "x": 79,
+      "y": 76.8,
+      "label": "Right Wing End Bridge (Block B ↔ Block C)"
+    },
+    "RW_SOUTH_TOILET": {
+      "x": 77.5,
+      "y": 81.8,
+      "label": "Block B South-End Toilet & Stairs"
+    },
+    "E1_CORRIDOR_1": {
+      "x": 65.6,
+      "y": 56.2,
+      "label": "Block C Outer Road (Database 3-2 / SE 1-2 / Systems / Prog 3-4)"
+    },
+    "E1_CORRIDOR_2": {
+      "x": 70.2,
+      "y": 61.8,
+      "label": "Block C Outer Mid Road (Database 1 / SE 3 / Network 1 / BITD / WC)"
+    },
+    "E1_CORRIDOR_3": {
+      "x": 74.8,
+      "y": 65.2,
+      "label": "Block C Outer Road (Network 2 / Executive / BK 5)"
+    },
+    "E1_CORRIDOR_4": {
+      "x": 78.2,
+      "y": 70,
+      "label": "Block C Outer Road (PET Lab / Workshop / BK 2-4)"
+    },
+    "E1_LR1_DOOR": {
+      "x": 80.6,
+      "y": 73.6,
+      "label": "Block C Outer Lower Stairs & BK 1"
+    }
+  },
+  "corridor_edges": [
+    [
+      "HUB_A_TOP",
+      "HUB_A_LOBBY"
+    ],
+    [
+      "HUB_A_LOBBY",
+      "HUB_A_SURAU"
+    ],
+    [
+      "HUB_A_SURAU",
+      "HUB_A_CACT"
+    ],
+    [
+      "HUB_A_LOBBY",
+      "HUB_A_LIFT"
+    ],
+    [
+      "HUB_A_LOBBY",
+      "HUB_A_CENTER"
+    ],
+    [
+      "HUB_A_LIFT",
+      "HUB_A_CENTER"
+    ],
+    [
+      "HUB_A_CENTER",
+      "HUB_A_CACT"
+    ],
+    [
+      "HUB_A_CENTER",
+      "HUB_A_RIGHT"
+    ],
+    [
+      "HUB_A_CACT",
+      "LW_J1"
+    ],
+    [
+      "LW_J1",
+      "LW_J2"
+    ],
+    [
+      "LW_J2",
+      "LW_J3"
+    ],
+    [
+      "LW_J3",
+      "LW_J4"
+    ],
+    [
+      "LW_J3",
+      "LW_BRIDGE_UPPER"
+    ],
+    [
+      "LW_J4",
+      "LW_BRIDGE_UPPER"
+    ],
+    [
+      "LW_BRIDGE_UPPER",
+      "LW_IN_5"
+    ],
+    [
+      "LW_J4",
+      "LW_J5"
+    ],
+    [
+      "LW_J5",
+      "LW_J6"
+    ],
+    [
+      "LW_J6",
+      "LW_J7"
+    ],
+    [
+      "LW_J7",
+      "LW_J8"
+    ],
+    [
+      "LW_IN_5",
+      "LW_IN_6"
+    ],
+    [
+      "LW_IN_6",
+      "LW_IN_7"
+    ],
+    [
+      "LW_IN_7",
+      "LW_SOUTH_TOILET"
+    ],
+    [
+      "LW_IN_7",
+      "LW_BRIDGE_END"
+    ],
+    [
+      "LW_J7",
+      "LW_BRIDGE_END"
+    ],
+    [
+      "LW_J8",
+      "LW_BRIDGE_END"
+    ],
+    [
+      "LW_BRIDGE_END",
+      "LW_SOUTH_TOILET"
+    ],
+    [
+      "HUB_A_RIGHT",
+      "RW_J1"
+    ],
+    [
+      "RW_J1",
+      "RW_J2"
+    ],
+    [
+      "RW_J2",
+      "RW_J3"
+    ],
+    [
+      "RW_J3",
+      "RW_J4"
+    ],
+    [
+      "RW_J4",
+      "RW_BRIDGE_UPPER"
+    ],
+    [
+      "RW_J4",
+      "RW_J5"
+    ],
+    [
+      "RW_BRIDGE_UPPER",
+      "RW_J5"
+    ],
+    [
+      "RW_BRIDGE_UPPER",
+      "E1_CORRIDOR_1"
+    ],
+    [
+      "RW_J5",
+      "RW_J6"
+    ],
+    [
+      "RW_J6",
+      "RW_MID_WC_B"
+    ],
+    [
+      "RW_MID_WC_B",
+      "RW_J7"
+    ],
+    [
+      "RW_J6",
+      "RW_J7"
+    ],
+    [
+      "RW_J7",
+      "RW_J8"
+    ],
+    [
+      "RW_J8",
+      "RW_J9"
+    ],
+    [
+      "RW_J9",
+      "RW_J10"
+    ],
+    [
+      "RW_J10",
+      "RW_BRIDGE_END"
+    ],
+    [
+      "RW_J10",
+      "RW_SOUTH_TOILET"
+    ],
+    [
+      "RW_BRIDGE_END",
+      "RW_SOUTH_TOILET"
+    ],
+    [
+      "E1_CORRIDOR_1",
+      "E1_CORRIDOR_2"
+    ],
+    [
+      "E1_CORRIDOR_2",
+      "E1_CORRIDOR_3"
+    ],
+    [
+      "E1_CORRIDOR_3",
+      "E1_CORRIDOR_4"
+    ],
+    [
+      "E1_CORRIDOR_4",
+      "E1_LR1_DOOR"
+    ],
+    [
+      "E1_LR1_DOOR",
+      "RW_BRIDGE_END"
+    ]
+  ],
+  "stairway_nodes": [
+    {
+      "node": "HUB_A_LIFT",
+      "label": "Block A Central Stairs"
+    },
+    {
+      "node": "LW_J1",
+      "label": "Block B2 / E Upper Stairs"
+    },
+    {
+      "node": "LW_J3",
+      "label": "Left Wing Upper Stairs"
+    },
+    {
+      "node": "LW_J6",
+      "label": "Block D Mid Stairs"
+    },
+    {
+      "node": "LW_SOUTH_TOILET",
+      "label": "Left Wing South Stairs"
+    },
+    {
+      "node": "RW_J1",
+      "label": "Block B Upper Stairs"
+    },
+    {
+      "node": "RW_J3",
+      "label": "Block C Upper Stairs"
+    },
+    {
+      "node": "RW_J4",
+      "label": "Block B Upper Stairs (AI Lab 3)"
+    },
+    {
+      "node": "RW_MID_WC_B",
+      "label": "Block B Mid Stairs"
+    },
+    {
+      "node": "E1_CORRIDOR_2",
+      "label": "Block C Mid Stairs"
+    },
+    {
+      "node": "E1_LR1_DOOR",
+      "label": "Block C Lower Stairs"
+    },
+    {
+      "node": "RW_SOUTH_TOILET",
+      "label": "Block B South-End Stairs"
+    }
+  ],
+  "locations": {
+    "MAIN_ENTRANCE": {
+      "wp": "HUB_A_CENTER",
+      "x": 45.06,
+      "y": 40.06,
+      "floor": 1,
+      "building": "Block A",
+      "name": "Main Entrance",
+      "map_room_id": "A1_A_2",
+      "start_wp": "HUB_A_LOBBY",
+      "start_x": 44.8,
+      "start_y": 36.8,
+      "start_direct": true
+    },
+    "B_B_L2_AI_LAB_1": {
+      "wp": "RW_J7",
+      "x": 67.12,
+      "y": 66.2,
+      "floor": 2,
+      "building": "Block B",
+      "name": "AI Lab 1",
+      "map_room_id": "A2_E2_2"
+    },
+    "B_B_L2_AI_LAB_2": {
+      "wp": "RW_J8",
+      "x": 70.06,
+      "y": 70.36,
+      "floor": 2,
+      "building": "Block B",
+      "name": "AI Lab 2",
+      "map_room_id": "A2_E2_3"
+    },
+    "B_B_L3_ROBOTICS_LAB": {
+      "wp": "RW_J7",
+      "x": 67.12,
+      "y": 66.2,
+      "floor": 3,
+      "building": "Block B",
+      "name": "Robotics Lab",
+      "map_room_id": "A3_E2_2"
+    },
+    "B_D_L3_MINI_THEATRE": {
+      "wp": "LW_J7",
+      "x": 14.29,
+      "y": 61.52,
+      "floor": 3,
+      "building": "Block D",
+      "name": "Mini Theatre",
+      "map_room_id": "A3_C1_4i"
+    },
+    "B_A_L1_C_ACT": {
+      "wp": "HUB_A_CACT",
+      "x": 41.73,
+      "y": 40.5,
+      "floor": 1,
+      "building": "Block A",
+      "name": "C-ACT",
+      "map_room_id": "A1_A_1"
+    },
+    "B_B_L1_LECTURE_ROOM_6": {
+      "wp": "RW_J5",
+      "x": 61.72,
+      "y": 58.47,
+      "floor": 1,
+      "building": "Block B",
+      "name": "Lecture Room 6",
+      "map_room_id": "A1_E2_1"
+    },
+    "B_B_L1_LECTURE_ROOM_7": {
+      "wp": "RW_J5",
+      "x": 60.53,
+      "y": 62.06,
+      "floor": 1,
+      "building": "Block B",
+      "name": "Lecture Room 7",
+      "map_room_id": "A1_E2_2"
+    },
+    "B_B_L1_VIVA_ROOM": {
+      "wp": "RW_J5",
+      "x": 60.53,
+      "y": 62.06,
+      "floor": 1,
+      "building": "Block B",
+      "name": "VIVA Room"
+    },
+    "B_B_L1_PROGRAMMING_LAB_1": {
+      "wp": "RW_J7",
+      "x": 67.08,
+      "y": 66.11,
+      "floor": 1,
+      "building": "Block B",
+      "name": "Programming Lab 1",
+      "map_room_id": "A1_E2_4"
+    },
+    "B_B_L1_PROGRAMMING_LAB_2": {
+      "wp": "RW_J8",
+      "x": 70.02,
+      "y": 70.25,
+      "floor": 1,
+      "building": "Block B",
+      "name": "Programming Lab 2",
+      "map_room_id": "A1_E2_5"
+    },
+    "B_B_L1_BIOCORE_LAB": {
+      "wp": "RW_J9",
+      "x": 74.31,
+      "y": 76.34,
+      "floor": 1,
+      "building": "Block B",
+      "name": "BIOCORE Lab",
+      "map_room_id": "A1_E2_6"
+    },
+    "B_B_L1_OPTIMASS_RESEARCH_LAB": {
+      "wp": "RW_J10",
+      "x": 76.12,
+      "y": 78.9,
+      "floor": 1,
+      "building": "Block B",
+      "name": "OPTIMASS Research Lab",
+      "map_room_id": "A1_E2_7"
+    },
+    "B_C_L1_SOFTWARE_ENGINEERING_LAB_1": {
+      "wp": "E1_CORRIDOR_1",
+      "x": 63.98,
+      "y": 53.67,
+      "floor": 1,
+      "building": "Block C",
+      "name": "Software Engineering Lab 1",
+      "map_room_id": "A1_E1_1"
+    },
+    "B_C_L1_SOFTWARE_ENGINEERING_LAB_2": {
+      "wp": "E1_CORRIDOR_1",
+      "x": 67.02,
+      "y": 57.96,
+      "floor": 1,
+      "building": "Block C",
+      "name": "Software Engineering Lab 2",
+      "map_room_id": "A1_E1_2"
+    },
+    "B_C_L1_SOFTWARE_ENGINEERING_LAB_3": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 69.97,
+      "y": 62.12,
+      "floor": 1,
+      "building": "Block C",
+      "name": "Software Engineering Lab 3",
+      "map_room_id": "A1_E1_3"
+    },
+    "B_C_L1_LECTURE_ROOM_5": {
+      "wp": "E1_CORRIDOR_3",
+      "x": 75.09,
+      "y": 66.92,
+      "floor": 1,
+      "building": "Block C",
+      "name": "Lecture Room 5",
+      "map_room_id": "A1_E1_4"
+    },
+    "B_C_L1_LECTURE_ROOM_4": {
+      "wp": "E1_CORRIDOR_3",
+      "x": 76.81,
+      "y": 69.35,
+      "floor": 1,
+      "building": "Block C",
+      "name": "Lecture Room 4",
+      "map_room_id": "A1_E1_5"
+    },
+    "B_C_L1_LECTURE_ROOM_3": {
+      "wp": "E1_CORRIDOR_4",
+      "x": 78.62,
+      "y": 69.05,
+      "floor": 1,
+      "building": "Block C",
+      "name": "Lecture Room 3",
+      "map_room_id": "A1_E1_6"
+    },
+    "B_C_L1_LECTURE_ROOM_2": {
+      "wp": "E1_LR1_DOOR",
+      "x": 80.03,
+      "y": 73.9,
+      "floor": 1,
+      "building": "Block C",
+      "name": "Lecture Room 2",
+      "map_room_id": "A1_E1_7"
+    },
+    "B_C_L1_LECTURE_ROOM_1": {
+      "wp": "E1_LR1_DOOR",
+      "x": 82.44,
+      "y": 74.44,
+      "floor": 1,
+      "building": "Block C",
+      "name": "Lecture Room 1",
+      "map_room_id": "A1_E1_8"
+    },
+    "B_D_L1_METAVERSE_STUDIO": {
+      "wp": "LW_J4",
+      "x": 25.35,
+      "y": 52.52,
+      "floor": 1,
+      "building": "Block D",
+      "name": "Metaverse Studio"
+    },
+    "B_D_L1_LECTURE_ROOM_14": {
+      "wp": "LW_J5",
+      "x": 22.37,
+      "y": 56.56,
+      "floor": 1,
+      "building": "Block D",
+      "name": "Lecture Room 14",
+      "map_room_id": "A1_C1_2"
+    },
+    "B_D_L1_STUDENTS_COMMON_ROOM": {
+      "wp": "LW_J6",
+      "x": 19.56,
+      "y": 60.54,
+      "floor": 1,
+      "building": "Block D",
+      "name": "Students' Common Room",
+      "map_room_id": "A1_C1_3"
+    },
+    "B_E_L1_GAME_ARENA": {
+      "wp": "LW_IN_5",
+      "x": 28.08,
+      "y": 58.93,
+      "floor": 1,
+      "building": "Block E",
+      "name": "Game Arena",
+      "map_room_id": "A1_C2_1"
+    },
+    "B_E_L1_LECTURE_ROOM_13": {
+      "wp": "LW_IN_6",
+      "x": 25.3,
+      "y": 62.88,
+      "floor": 1,
+      "building": "Block E",
+      "name": "Lecture Room 13",
+      "map_room_id": "A1_C2_2"
+    },
+    "B_E_L1_MTDS_LAB": {
+      "wp": "LW_IN_7",
+      "x": 22.57,
+      "y": 66.73,
+      "floor": 1,
+      "building": "Block E",
+      "name": "MTDS Lab",
+      "map_room_id": "A1_C2_3"
+    },
+    "B_A_L2_DISCUSSION_ROOM": {
+      "wp": "HUB_A_TOP",
+      "x": 44.93,
+      "y": 31.01,
+      "floor": 2,
+      "building": "Block A",
+      "name": "Discussion Room",
+      "map_room_id": "A2_A_1"
+    },
+    "B_B_L2_AI_LAB_3": {
+      "wp": "RW_J5",
+      "x": 61.7,
+      "y": 58.48,
+      "floor": 2,
+      "building": "Block B",
+      "name": "AI Lab 3",
+      "map_room_id": "A2_E2_1"
+    },
+    "B_B_L2_RECAP_ROOM": {
+      "wp": "RW_J9",
+      "x": 72.94,
+      "y": 74.41,
+      "floor": 2,
+      "building": "Block B",
+      "name": "ReCap Room",
+      "map_room_id": "A2_E2_4"
+    },
+    "B_B_L2_AI_LAB_4": {
+      "wp": "RW_J10",
+      "x": 75.71,
+      "y": 78.36,
+      "floor": 2,
+      "building": "Block B",
+      "name": "AI Lab 4",
+      "map_room_id": "A2_E2_5"
+    },
+    "B_C_L2_DATABASE_LAB_3": {
+      "wp": "E1_CORRIDOR_1",
+      "x": 64.02,
+      "y": 53.78,
+      "floor": 2,
+      "building": "Block C",
+      "name": "Database Lab 3",
+      "map_room_id": "A2_E1_1"
+    },
+    "B_C_L2_DATABASE_LAB_2": {
+      "wp": "E1_CORRIDOR_1",
+      "x": 67.05,
+      "y": 58.08,
+      "floor": 2,
+      "building": "Block C",
+      "name": "Database Lab 2",
+      "map_room_id": "A2_E1_2"
+    },
+    "B_C_L2_DATABASE_LAB_1": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 70,
+      "y": 62.23,
+      "floor": 2,
+      "building": "Block C",
+      "name": "Database Lab 1",
+      "map_room_id": "A2_E1_3"
+    },
+    "B_C_L2_NETWORK_LAB_2": {
+      "wp": "E1_CORRIDOR_3",
+      "x": 75.59,
+      "y": 63.61,
+      "floor": 2,
+      "building": "Block C",
+      "name": "Network Lab 2",
+      "map_room_id": "A2_E1_4"
+    },
+    "B_C_L2_C_ACT_ROOM": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 70.2,
+      "y": 61.8,
+      "floor": 2,
+      "building": "Block C",
+      "name": "C-Act Room"
+    },
+    "B_D_L2_FTMK_CLEAR_ROOM": {
+      "wp": "LW_J4",
+      "x": 25.35,
+      "y": 52.52,
+      "floor": 2,
+      "building": "Block D",
+      "name": "FTMK CLeaR Room",
+      "map_room_id": "A2_C1_1"
+    },
+    "B_D_L2_COMPUTER_GAMES_LAB": {
+      "wp": "LW_J5",
+      "x": 22.39,
+      "y": 56.69,
+      "floor": 2,
+      "building": "Block D",
+      "name": "Computer Games Lab",
+      "map_room_id": "A2_C1_2"
+    },
+    "B_D_L2_MULTIMEDIA_LAB_2": {
+      "wp": "LW_J6",
+      "x": 19.61,
+      "y": 60.62,
+      "floor": 2,
+      "building": "Block D",
+      "name": "Multimedia Lab 2",
+      "map_room_id": "A2_C1_3"
+    },
+    "B_D_L2_MULTIMEDIA_LAB_1": {
+      "wp": "LW_J7",
+      "x": 15.68,
+      "y": 66.2,
+      "floor": 2,
+      "building": "Block D",
+      "name": "Multimedia Lab 1",
+      "map_room_id": "A2_C1_4"
+    },
+    "B_E_L2_CYBERSECURITY_COMPETENCE_CENTER": {
+      "wp": "LW_IN_5",
+      "x": 28.14,
+      "y": 59.06,
+      "floor": 2,
+      "building": "Block E",
+      "name": "Cybersecurity Competence Center",
+      "map_room_id": "A2_C2_1"
+    },
+    "B_E_L2_CCNA_CCNP_LAB": {
+      "wp": "LW_IN_6",
+      "x": 25.34,
+      "y": 63.02,
+      "floor": 2,
+      "building": "Block E",
+      "name": "CCNA & CCNP Lab",
+      "map_room_id": "A2_C2_2"
+    },
+    "B_E_L2_FIBER_OPTIC_LAB": {
+      "wp": "LW_IN_7",
+      "x": 22.62,
+      "y": 66.87,
+      "floor": 2,
+      "building": "Block E",
+      "name": "Fiber Optic Lab",
+      "map_room_id": "A2_C2_3"
+    },
+    "B_A_L3_ADMINISTRATIVE_DISCUSSION_ROOM": {
+      "wp": "HUB_A_TOP",
+      "x": 44.93,
+      "y": 30.79,
+      "floor": 3,
+      "building": "Block A",
+      "name": "Administrative Discussion Room",
+      "map_room_id": "A3_A_1"
+    },
+    "B_B_L3_SKK_LAB": {
+      "wp": "RW_J5",
+      "x": 61.7,
+      "y": 58.48,
+      "floor": 3,
+      "building": "Block B",
+      "name": "SKK Lab",
+      "map_room_id": "A3_E2_1"
+    },
+    "B_B_L3_BITI_WORKSHOP": {
+      "wp": "RW_J8",
+      "x": 70.06,
+      "y": 70.36,
+      "floor": 3,
+      "building": "Block B",
+      "name": "BITI Workshop",
+      "map_room_id": "A3_E2_3"
+    },
+    "B_B_L3_CMERP_LAB": {
+      "wp": "RW_J9",
+      "x": 72.53,
+      "y": 73.84,
+      "floor": 3,
+      "building": "Block B",
+      "name": "CMERP Lab",
+      "map_room_id": "A3_E2_4"
+    },
+    "B_B_L3_LECTURE_ROOM_15": {
+      "wp": "RW_J5",
+      "x": 62.6,
+      "y": 57.8,
+      "floor": 3,
+      "building": "Block B",
+      "name": "Lecture Room 15"
+    },
+    "B_B_L3_IS3_RESEARCH_LAB": {
+      "wp": "RW_J10",
+      "x": 76.15,
+      "y": 79,
+      "floor": 3,
+      "building": "Block B",
+      "name": "IS3 Research Lab",
+      "map_room_id": "A3_E2_6"
+    },
+    "B_C_L3_SYSTEMS_AND_HARDWARE_LAB": {
+      "wp": "E1_CORRIDOR_1",
+      "x": 64.02,
+      "y": 53.78,
+      "floor": 3,
+      "building": "Block C",
+      "name": "Systems and Hardware Lab",
+      "map_room_id": "A3_E1_1"
+    },
+    "B_C_L3_SYSTEMS_LAB": {
+      "wp": "E1_CORRIDOR_1",
+      "x": 67.05,
+      "y": 58.08,
+      "floor": 3,
+      "building": "Block C",
+      "name": "Systems Lab",
+      "map_room_id": "A3_E1_2"
+    },
+    "B_C_L3_NETWORK_LAB_1": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 70,
+      "y": 62.23,
+      "floor": 3,
+      "building": "Block C",
+      "name": "Network Lab 1",
+      "map_room_id": "A3_E1_3"
+    },
+    "B_C_L3_EXECUTIVE_LAB": {
+      "wp": "E1_CORRIDOR_3",
+      "x": 75.59,
+      "y": 63.61,
+      "floor": 3,
+      "building": "Block C",
+      "name": "Executive Lab",
+      "map_room_id": "A3_E1_4"
+    },
+    "B_C_L3_STUDENTS_WORKSHOP": {
+      "wp": "E1_CORRIDOR_4",
+      "x": 79.2,
+      "y": 73.2,
+      "floor": 3,
+      "building": "Block C",
+      "name": "Students' Workshop",
+      "map_room_id": "A3_E1_5"
+    },
+    "B_D_L3_MULTIMEDIA_LAB_4": {
+      "wp": "LW_J4",
+      "x": 25.35,
+      "y": 52.52,
+      "floor": 3,
+      "building": "Block D",
+      "name": "Multimedia Lab 4",
+      "map_room_id": "A3_C1_1"
+    },
+    "B_D_L3_VIRTUAL_REALITY_LAB": {
+      "wp": "LW_J5",
+      "x": 22.39,
+      "y": 56.69,
+      "floor": 3,
+      "building": "Block D",
+      "name": "Virtual Reality Lab",
+      "map_room_id": "A3_C1_2"
+    },
+    "B_D_L3_MULTIMEDIA_LAB_3": {
+      "wp": "LW_J6",
+      "x": 19.61,
+      "y": 60.62,
+      "floor": 3,
+      "building": "Block D",
+      "name": "Multimedia Lab 3",
+      "map_room_id": "A3_C1_3"
+    },
+    "B_D_L3_AUDIO_RECORDING_ROOM_1": {
+      "wp": "LW_J7",
+      "x": 12.46,
+      "y": 62.86,
+      "floor": 3,
+      "building": "Block D",
+      "name": "Audio Recording Room 1",
+      "map_room_id": "A3_C1_4ii"
+    },
+    "B_D_L3_AUDIO_RECORDING_ROOM_2": {
+      "wp": "LW_J7",
+      "x": 11.26,
+      "y": 64.38,
+      "floor": 3,
+      "building": "Block D",
+      "name": "Audio Recording Room 2",
+      "map_room_id": "A3_C1_4iii"
+    },
+    "B_D_L3_SHOOTING_STUDIO": {
+      "wp": "LW_J7",
+      "x": 15.75,
+      "y": 66.26,
+      "floor": 3,
+      "building": "Block D",
+      "name": "Shooting Studio",
+      "map_room_id": "A3_C1_4iv"
+    },
+    "B_E_L3_WIRELESS_LAB": {
+      "wp": "LW_IN_7",
+      "x": 22.62,
+      "y": 66.87,
+      "floor": 3,
+      "building": "Block E",
+      "name": "Wireless Lab",
+      "map_room_id": "A3_C2_3"
+    },
+    "B_E_L3_SECURITY_LAB_2": {
+      "wp": "LW_IN_6",
+      "x": 25.34,
+      "y": 63.02,
+      "floor": 3,
+      "building": "Block E",
+      "name": "Security Lab 2",
+      "map_room_id": "A3_C2_2"
+    },
+    "B_E_L3_CLOUD_COMPUTING_LAB": {
+      "wp": "LW_IN_5",
+      "x": 28.14,
+      "y": 59.06,
+      "floor": 3,
+      "building": "Block E",
+      "name": "Cloud Computing Lab"
+    },
+    "B_A_L4_SEMINAR_HALL": {
+      "wp": "HUB_A_TOP",
+      "x": 44.88,
+      "y": 30.79,
+      "floor": 4,
+      "building": "Block A",
+      "name": "Seminar Hall",
+      "map_room_id": "A4_A_1"
+    },
+    "B_A_L4_MAIN_MEETING_ROOM": {
+      "wp": "HUB_A_CACT",
+      "x": 41.87,
+      "y": 40.58,
+      "floor": 4,
+      "building": "Block A",
+      "name": "Main Meeting Room",
+      "map_room_id": "A4_A_2"
+    },
+    "B_B_L4_LECTURE_ROOM_16": {
+      "wp": "RW_J5",
+      "x": 62.6,
+      "y": 57.8,
+      "floor": 4,
+      "building": "Block B",
+      "name": "Lecture Room 16"
+    },
+    "B_B_L4_INFORSNET_RESEARCH_LAB": {
+      "wp": "RW_J7",
+      "x": 67.06,
+      "y": 66.22,
+      "floor": 4,
+      "building": "Block B",
+      "name": "INFORSNET Research Lab",
+      "map_room_id": "A4_E2_2"
+    },
+    "B_C_L4_PROGRAMMING_LAB_3": {
+      "wp": "E1_CORRIDOR_1",
+      "x": 63.95,
+      "y": 53.77,
+      "floor": 4,
+      "building": "Block C",
+      "name": "Programming Lab 3",
+      "map_room_id": "A4_E1_1"
+    },
+    "B_C_L4_PROGRAMMING_LAB_4": {
+      "wp": "E1_CORRIDOR_1",
+      "x": 66.99,
+      "y": 58.06,
+      "floor": 4,
+      "building": "Block C",
+      "name": "Programming Lab 4",
+      "map_room_id": "A4_E1_2"
+    },
+    "B_C_L4_BITD_WORKSHOP": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 69.94,
+      "y": 62.23,
+      "floor": 4,
+      "building": "Block C",
+      "name": "BITD Workshop",
+      "map_room_id": "A4_E1_3"
+    },
+    "TOILET_BLOCK_A_L1": {
+      "wp": "HUB_A_LIFT",
+      "x": 47.4,
+      "y": 38.6,
+      "floor": 1,
+      "building": "Block A",
+      "name": "Block A Level 1 Restroom",
+      "map_room_id": "L1_FAC_TOILET_A"
+    },
+    "TOILET_BLOCK_A_L2": {
+      "wp": "HUB_A_LIFT",
+      "x": 47.4,
+      "y": 38.6,
+      "floor": 2,
+      "building": "Block A",
+      "name": "Block A Level 2 Restroom",
+      "map_room_id": "L2_FAC_TOILET_A"
+    },
+    "TOILET_BLOCK_B_L1": {
+      "wp": "RW_MID_WC_B",
+      "x": 63.9,
+      "y": 62.6,
+      "floor": 1,
+      "building": "Block B",
+      "name": "Block B Level 1 Restroom",
+      "map_room_id": "L1_FAC_TOILET_B_MID"
+    },
+    "TOILET_BLOCK_B_L2": {
+      "wp": "RW_MID_WC_B",
+      "x": 63.9,
+      "y": 62.6,
+      "floor": 2,
+      "building": "Block B",
+      "name": "Block B Level 2 Restroom",
+      "map_room_id": "L2_FAC_TOILET_B_MID"
+    },
+    "TOILET_BLOCK_C_L1": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 72.8,
+      "y": 62,
+      "floor": 1,
+      "building": "Block C",
+      "name": "Block C Level 1 Restroom",
+      "map_room_id": "L1_FAC_TOILET_C_MID"
+    },
+    "TOILET_BLOCK_C_L2": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 72.8,
+      "y": 62,
+      "floor": 2,
+      "building": "Block C",
+      "name": "Block C Level 2 Restroom",
+      "map_room_id": "L2_FAC_TOILET_C_MID"
+    },
+    "TOILET_BLOCK_D_L1": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.3,
+      "y": 73.2,
+      "floor": 1,
+      "building": "Block D",
+      "name": "Block D Level 1 Restroom",
+      "map_room_id": "L1_FAC_TOILET_E_SW"
+    },
+    "TOILET_BLOCK_D_L3": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.3,
+      "y": 73.2,
+      "floor": 3,
+      "building": "Block D",
+      "name": "Block D Level 3 Restroom",
+      "map_room_id": "L3_FAC_TOILET_E_SW"
+    },
+    "TOILET_BLOCK_E_L1": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.3,
+      "y": 73.2,
+      "floor": 1,
+      "building": "Block E",
+      "name": "Block E Level 1 Restroom",
+      "map_room_id": "L1_FAC_TOILET_E_SW"
+    },
+    "TOILET_BLOCK_E_L2": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.3,
+      "y": 73.2,
+      "floor": 2,
+      "building": "Block E",
+      "name": "Block E Level 2 Restroom",
+      "map_room_id": "L2_FAC_TOILET_E_SW"
+    },
+    "SURAU_BLOCK_A_L1": {
+      "wp": "HUB_A_SURAU",
+      "x": 41.1,
+      "y": 35.85,
+      "floor": 1,
+      "building": "Block A",
+      "name": "Block A Level 1 Surau",
+      "map_room_id": "A1_FAC_SURAU_A"
+    },
+    "TOILET_BLOCK_A_L3": {
+      "wp": "HUB_A_LIFT",
+      "x": 47.4,
+      "y": 38.6,
+      "floor": 3,
+      "building": "Block A",
+      "name": "Block A Level 3 Restroom",
+      "map_room_id": "L3_FAC_TOILET_A"
+    },
+    "TOILET_BLOCK_A_L4": {
+      "wp": "HUB_A_LIFT",
+      "x": 47.4,
+      "y": 38.6,
+      "floor": 4,
+      "building": "Block A",
+      "name": "Block A Level 4 Restroom",
+      "map_room_id": "L4_FAC_TOILET_A"
+    },
+    "TOILET_BLOCK_B_L3": {
+      "wp": "RW_MID_WC_B",
+      "x": 63.9,
+      "y": 62.6,
+      "floor": 3,
+      "building": "Block B",
+      "name": "Block B Level 3 Restroom",
+      "map_room_id": "L3_FAC_TOILET_B_MID"
+    },
+    "TOILET_BLOCK_B_L4": {
+      "wp": "RW_MID_WC_B",
+      "x": 63.9,
+      "y": 62.6,
+      "floor": 4,
+      "building": "Block B",
+      "name": "Block B Level 4 Restroom",
+      "map_room_id": "L4_FAC_TOILET_B_MID"
+    },
+    "TOILET_BLOCK_C_L3": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 72.8,
+      "y": 62,
+      "floor": 3,
+      "building": "Block C",
+      "name": "Block C Level 3 Restroom",
+      "map_room_id": "L3_FAC_TOILET_C_MID"
+    },
+    "TOILET_BLOCK_C_L4": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 72.8,
+      "y": 62,
+      "floor": 4,
+      "building": "Block C",
+      "name": "Block C Level 4 Restroom",
+      "map_room_id": "L4_FAC_TOILET_C_MID"
+    },
+    "TOILET_BLOCK_D_L2": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.3,
+      "y": 73.2,
+      "floor": 2,
+      "building": "Block D",
+      "name": "Block D Level 2 Restroom",
+      "map_room_id": "L2_FAC_TOILET_E_SW"
+    },
+    "TOILET_BLOCK_D_L4": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.3,
+      "y": 73.2,
+      "floor": 4,
+      "building": "Block D",
+      "name": "Block D Level 4 Restroom",
+      "map_room_id": "L4_FAC_TOILET_E_SW"
+    },
+    "TOILET_BLOCK_E_L3": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.3,
+      "y": 73.2,
+      "floor": 3,
+      "building": "Block E",
+      "name": "Block E Level 3 Restroom",
+      "map_room_id": "L3_FAC_TOILET_E_SW"
+    },
+    "TOILET_BLOCK_E_L4": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.3,
+      "y": 73.2,
+      "floor": 4,
+      "building": "Block E",
+      "name": "Block E Level 4 Restroom",
+      "map_room_id": "L4_FAC_TOILET_E_SW"
+    },
+    "STAIRS_BLOCK_A_L1": {
+      "wp": "HUB_A_LIFT",
+      "x": 43.8,
+      "y": 37.8,
+      "floor": 1,
+      "building": "Block A",
+      "name": "Block A Level 1 Stairs",
+      "map_room_id": "L1_FAC_STAIRS_A"
+    },
+    "STAIRS_BLOCK_A_L2": {
+      "wp": "HUB_A_LIFT",
+      "x": 43.8,
+      "y": 37.8,
+      "floor": 2,
+      "building": "Block A",
+      "name": "Block A Level 2 Stairs",
+      "map_room_id": "L2_FAC_STAIRS_A"
+    },
+    "STAIRS_BLOCK_A_L3": {
+      "wp": "HUB_A_LIFT",
+      "x": 43.8,
+      "y": 37.8,
+      "floor": 3,
+      "building": "Block A",
+      "name": "Block A Level 3 Stairs",
+      "map_room_id": "L3_FAC_STAIRS_A"
+    },
+    "STAIRS_BLOCK_A_L4": {
+      "wp": "HUB_A_LIFT",
+      "x": 43.8,
+      "y": 37.8,
+      "floor": 4,
+      "building": "Block A",
+      "name": "Block A Level 4 Stairs",
+      "map_room_id": "L4_FAC_STAIRS_A"
+    },
+    "STAIRS_BLOCK_B_L1": {
+      "wp": "RW_MID_WC_B",
+      "x": 64.4,
+      "y": 62.6,
+      "floor": 1,
+      "building": "Block B",
+      "name": "Block B Level 1 Stairs",
+      "map_room_id": "L1_FAC_STAIRS_B_MID"
+    },
+    "STAIRS_BLOCK_B_L2": {
+      "wp": "RW_MID_WC_B",
+      "x": 64.4,
+      "y": 62.6,
+      "floor": 2,
+      "building": "Block B",
+      "name": "Block B Level 2 Stairs",
+      "map_room_id": "L2_FAC_STAIRS_B_MID"
+    },
+    "STAIRS_BLOCK_B_L3": {
+      "wp": "RW_MID_WC_B",
+      "x": 64.4,
+      "y": 62.6,
+      "floor": 3,
+      "building": "Block B",
+      "name": "Block B Level 3 Stairs",
+      "map_room_id": "L3_FAC_STAIRS_B_MID"
+    },
+    "STAIRS_BLOCK_B_L4": {
+      "wp": "RW_MID_WC_B",
+      "x": 64.4,
+      "y": 62.6,
+      "floor": 4,
+      "building": "Block B",
+      "name": "Block B Level 4 Stairs",
+      "map_room_id": "L4_FAC_STAIRS_B_MID"
+    },
+    "STAIRS_BLOCK_C_L1": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 71.7,
+      "y": 61.9,
+      "floor": 1,
+      "building": "Block C",
+      "name": "Block C Level 1 Stairs",
+      "map_room_id": "L1_FAC_STAIRS_C_MID"
+    },
+    "STAIRS_BLOCK_C_L2": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 71.7,
+      "y": 61.9,
+      "floor": 2,
+      "building": "Block C",
+      "name": "Block C Level 2 Stairs",
+      "map_room_id": "L2_FAC_STAIRS_C_MID"
+    },
+    "STAIRS_BLOCK_C_L3": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 71.7,
+      "y": 61.9,
+      "floor": 3,
+      "building": "Block C",
+      "name": "Block C Level 3 Stairs",
+      "map_room_id": "L3_FAC_STAIRS_C_MID"
+    },
+    "STAIRS_BLOCK_C_L4": {
+      "wp": "E1_CORRIDOR_2",
+      "x": 71.7,
+      "y": 61.9,
+      "floor": 4,
+      "building": "Block C",
+      "name": "Block C Level 4 Stairs",
+      "map_room_id": "L4_FAC_STAIRS_C_MID"
+    },
+    "STAIRS_BLOCK_D_L1": {
+      "wp": "LW_J6",
+      "x": 18.2,
+      "y": 61.1,
+      "floor": 1,
+      "building": "Block D",
+      "name": "Block D Level 1 Stairs",
+      "map_room_id": "L1_FAC_STAIRS_D_MID"
+    },
+    "STAIRS_BLOCK_D_L2": {
+      "wp": "LW_J6",
+      "x": 18.2,
+      "y": 61.1,
+      "floor": 2,
+      "building": "Block D",
+      "name": "Block D Level 2 Stairs",
+      "map_room_id": "L2_FAC_STAIRS_D_MID"
+    },
+    "STAIRS_BLOCK_D_L3": {
+      "wp": "LW_J6",
+      "x": 18.2,
+      "y": 61.1,
+      "floor": 3,
+      "building": "Block D",
+      "name": "Block D Level 3 Stairs",
+      "map_room_id": "L3_FAC_STAIRS_D_MID"
+    },
+    "STAIRS_BLOCK_D_L4": {
+      "wp": "LW_J6",
+      "x": 18.2,
+      "y": 61.1,
+      "floor": 4,
+      "building": "Block D",
+      "name": "Block D Level 4 Stairs",
+      "map_room_id": "L4_FAC_STAIRS_D_MID"
+    },
+    "STAIRS_BLOCK_E_L1": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.8,
+      "y": 72.5,
+      "floor": 1,
+      "building": "Block E",
+      "name": "Block E Level 1 Stairs",
+      "map_room_id": "L1_FAC_STAIRS_E_SW"
+    },
+    "STAIRS_BLOCK_E_L2": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.8,
+      "y": 72.5,
+      "floor": 2,
+      "building": "Block E",
+      "name": "Block E Level 2 Stairs",
+      "map_room_id": "L2_FAC_STAIRS_E_SW"
+    },
+    "STAIRS_BLOCK_E_L3": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.8,
+      "y": 72.5,
+      "floor": 3,
+      "building": "Block E",
+      "name": "Block E Level 3 Stairs",
+      "map_room_id": "L3_FAC_STAIRS_E_SW"
+    },
+    "STAIRS_BLOCK_E_L4": {
+      "wp": "LW_SOUTH_TOILET",
+      "x": 21.8,
+      "y": 72.5,
+      "floor": 4,
+      "building": "Block E",
+      "name": "Block E Level 4 Stairs",
+      "map_room_id": "L4_FAC_STAIRS_E_SW"
+    },
+    "BRIDGE_CYBER_CLEAR_L2": {
+      "wp": "LW_BRIDGE_UPPER",
+      "x": 28.8,
+      "y": 53.5,
+      "floor": 2,
+      "building": "Block D",
+      "name": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (L2)",
+      "map_room_id": "L2_BRIDGE_LW_UPPER"
+    },
+    "BRIDGE_CYBER_CLEAR_L3": {
+      "wp": "LW_BRIDGE_UPPER",
+      "x": 28.8,
+      "y": 53.5,
+      "floor": 3,
+      "building": "Block D",
+      "name": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (L3)",
+      "map_room_id": "L3_BRIDGE_LW_UPPER"
+    },
+    "BRIDGE_CYBER_CLEAR_L4": {
+      "wp": "LW_BRIDGE_UPPER",
+      "x": 28.8,
+      "y": 53.5,
+      "floor": 4,
+      "building": "Block D",
+      "name": "Left Wing Upper Skybridge (CLeaR / Cybersecurity / Multimedia Lab 4) (L4)",
+      "map_room_id": "L4_BRIDGE_LW_UPPER"
+    },
+    "BRIDGE_AI3_DB3_L2": {
+      "wp": "RW_BRIDGE_UPPER",
+      "x": 62.6,
+      "y": 55.8,
+      "floor": 2,
+      "building": "Block B",
+      "name": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (L2)",
+      "map_room_id": "L2_BRIDGE_RW_UPPER"
+    },
+    "BRIDGE_AI3_DB3_L3": {
+      "wp": "RW_BRIDGE_UPPER",
+      "x": 62.6,
+      "y": 55.8,
+      "floor": 3,
+      "building": "Block B",
+      "name": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (L3)",
+      "map_room_id": "L3_BRIDGE_RW_UPPER"
+    },
+    "BRIDGE_AI3_DB3_L4": {
+      "wp": "RW_BRIDGE_UPPER",
+      "x": 62.6,
+      "y": 55.8,
+      "floor": 4,
+      "building": "Block B",
+      "name": "Right Wing Upper Bridge (AI Lab 3 - Database Lab 3) (L4)",
+      "map_room_id": "L4_BRIDGE_RW_UPPER"
+    },
+    "BRIDGE_LW_END_L1": {
+      "wp": "LW_BRIDGE_END",
+      "x": 18.8,
+      "y": 70.6,
+      "floor": 1,
+      "building": "Block E",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L1)",
+      "map_room_id": "L1_BRIDGE_LW_END"
+    },
+    "BRIDGE_LW_END_L2": {
+      "wp": "LW_BRIDGE_END",
+      "x": 18.8,
+      "y": 70.6,
+      "floor": 2,
+      "building": "Block E",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L2)",
+      "map_room_id": "L2_BRIDGE_LW_END"
+    },
+    "BRIDGE_LW_END_L3": {
+      "wp": "LW_BRIDGE_END",
+      "x": 18.8,
+      "y": 70.6,
+      "floor": 3,
+      "building": "Block E",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L3)",
+      "map_room_id": "L3_BRIDGE_LW_END"
+    },
+    "BRIDGE_LW_END_L4": {
+      "wp": "LW_BRIDGE_END",
+      "x": 18.8,
+      "y": 70.6,
+      "floor": 4,
+      "building": "Block E",
+      "name": "Left Wing End Bridge (Multimedia - Left Wing Toilet) (L4)",
+      "map_room_id": "L4_BRIDGE_LW_END"
+    },
+    "BRIDGE_RW_END_L1": {
+      "wp": "RW_BRIDGE_END",
+      "x": 79.2,
+      "y": 77.6,
+      "floor": 1,
+      "building": "Block B",
+      "name": "Right Wing End Bridge (Block B - Block C End) (L1)",
+      "map_room_id": "L1_BRIDGE_RW_END"
+    },
+    "BRIDGE_RW_END_L2": {
+      "wp": "RW_BRIDGE_END",
+      "x": 79.2,
+      "y": 77.6,
+      "floor": 2,
+      "building": "Block B",
+      "name": "Right Wing End Bridge (Block B - Block C End) (L2)",
+      "map_room_id": "L2_BRIDGE_RW_END"
+    },
+    "BRIDGE_RW_END_L3": {
+      "wp": "RW_BRIDGE_END",
+      "x": 79.2,
+      "y": 77.6,
+      "floor": 3,
+      "building": "Block B",
+      "name": "Right Wing End Bridge (Block B - Block C End) (L3)",
+      "map_room_id": "L3_BRIDGE_RW_END"
+    },
+    "BRIDGE_RW_END_L4": {
+      "wp": "RW_BRIDGE_END",
+      "x": 79.2,
+      "y": 77.6,
+      "floor": 4,
+      "building": "Block B",
+      "name": "Right Wing End Bridge (Block B - Block C End) (L4)",
+      "map_room_id": "L4_BRIDGE_RW_END"
+    }
+  }
+}

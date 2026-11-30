@@ -90,13 +90,29 @@ class ChatViewModel(
         }
 
         val fallbackName = response.entities?.destination ?: routeInfo?.destination
+        val destId = response.destination_id?.trim().orEmpty()
+        val levelFromId = Regex("_L([1-4])$", RegexOption.IGNORE_CASE)
+            .find(destId)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toIntOrNull()
+        val resolvedLevel = levelFromId ?: steps?.lastOrNull()?.floor ?: room?.level
+        val isSharedMultiLevel = room?.category in setOf("Toilet", "Stairs", "Bridge")
+        val displayRoomName = if (isSharedMultiLevel) {
+            routeInfo?.destination?.takeIf { it.isNotBlank() }
+                ?: response.entities?.destination?.takeIf { it.isNotBlank() }
+                ?: room?.nameEnglish
+                ?: room?.nameMalay
+        } else {
+            room?.nameMalay ?: fallbackName
+        }
         return ChatMessage(
             text = displayReply,
             sender = Sender.AI,
             roomId = room?.id ?: response.destination_id,
             startRoomName = startRoomName,
-            roomName = room?.nameMalay ?: fallbackName,
-            roomLevel = room?.level,
+            roomName = displayRoomName,
+            roomLevel = resolvedLevel,
             roomBlock = room?.block,
             routeTitle = routeTitle,
             totalDistanceMeters = routeInfo?.total_distance,

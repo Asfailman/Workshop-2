@@ -151,6 +151,7 @@ class CampusNLP:
         (r'\b(?:makmal\s*rangkaian|(?:net(?:work)?)\s*lab(?:oratory)?|lab\s*(?:net(?:work)?|rangkaian))\b(?!\s*[0-9])', 'network lab 1'),
         # Lecture Rooms (BK 1 - 16)
         (r'\b(?:lec(?:ture)?\s*room|bilik\s*kuliah|bk)\s*([0-9]{1,2})\b', r'lecture room \1'),
+        (r'\b(?:lec(?:ture)?\s*room|bilik\s*kuliah)\b(?!\s*[0-9])', 'lecture room 1'),
         (r'\bdewan\s*seminar\b', 'seminar hall'),
         # Audio Recording Room
         (r'\b(?:audio\s*recording|rakaman\s*audio)\s*(?:room)?\s*([1-2])\b', r'audio recording room \1'),
@@ -163,7 +164,8 @@ class CampusNLP:
         (r'\bgames?\s*lab\b', 'computer games lab'),
         (r'\bcommon\s*room\b', "students common room"),
         (r'\bdiscussion\s*room\b', 'discussion room'),
-        (r'\bbincang\b', 'discussion room'),
+        (r'\bbilik\s+bincang\s+pentadbiran\b', 'administrative discussion room'),
+        (r'\bbincang\b(?!\s+pentadbiran)', 'discussion room'),
         (r'\bseminar\s*(?:hall|room)?\b', 'seminar hall'),
         (r'\bexam\s*hall\b', 'seminar hall'),
         (r'\bviva\s*(?:room)?\b', 'viva room'),
@@ -506,15 +508,21 @@ class CampusNLP:
             r'\btake me\b',
             r'\bguide me\b',
             r'\blead me\b',
+            r'\bdirect me\b',
             r'\bshow me\b',
             r'\bshow (?:the )?way\b',
             r'\bshow (?:the )?directions?\b',
             r'\bshow (?:me )?(?:the )?(?:short|shortest|nearest|closest|fastest|quickest)?\s*(?:path|route|way)\b',
+            r'\bgive (?:me )?(?:the )?(?:directions?|route|way|path)\b',
             r'\b(?:short|shortest|nearest|closest|fastest|quickest)\s+(?:path|route|way)\b',
             r'\bwalking directions?\b',
             r'\bwalk to\b',
-            r'\bhow (?:to|do i|can i)\s+(?:get|go|walk)\s+to\b',
-            r'\bdirections?\s+to\b',
+            r'\bhow (?:to|do i|can i)\s+(?:get|go|walk)\b',
+            r'\bdirections?\s+(?:to|for)\b',
+            r'^(?:please\s+|pls\s+|can\s+you\s+|could\s+you\s+)?directions?\b',
+            r'^(?:please\s+|pls\s+|can\s+you\s+|could\s+you\s+)?(?:guide|navigate)\b',
+            r'\bnavigate\s+to\b',
+            r'\b(?:i\s+)?(?:want|need|would\s+like)\s+to\s+(?:go|walk|get)\b',
             r'\broute\s+to\b',
             r'\bpath\s+to\b',
             r'\bjalan ke\b',
@@ -532,7 +540,7 @@ class CampusNLP:
         joined = f"{clean} {raw_lower}"
         flr_m = re.search(r'\b(?:level|lv|aras|tingkat|floor|l)\s*([1-4])\b', joined)
         flr = int(flr_m.group(1)) if flr_m else None
-        blk_m = re.search(r'\bblock\s+([a-e])\s*2?\b', joined)
+        blk_m = re.search(r'\bblo(?:ck|k)\s+([a-e])\s*2?\b', joined)
         blk = blk_m.group(1).upper() if blk_m else None
 
         if re.search(r'\b(surau|prayer|musolla|solat)\b', joined):
@@ -593,10 +601,21 @@ class CampusNLP:
         clean = cls.preprocess_text(text)
         raw_clean = text.strip()
 
-        # 1. Exact match on repository
-        exact = repository.search_by_name(raw_clean) or repository.search_by_name(clean)
-        if exact:
-            return exact
+        # 1. Exact full-name or alias match ONLY (no partial substring matching,
+        #    so unnumbered 'network lab' normalizes to 'network lab 1' rather than
+        #    substring-matching 'Network Lab 2' earlier in locations.json)
+        all_locs = repository.get_all()
+        for candidate_str in (clean, raw_clean.lower()):
+            if not candidate_str:
+                continue
+            for loc in all_locs:
+                loc_name = loc["name"].lower()
+                if candidate_str == loc_name:
+                    return dict(loc)
+                if "/" in loc_name and any(candidate_str == part.strip() for part in loc_name.split("/")):
+                    return dict(loc)
+                if any(candidate_str == a.strip().lower() for a in loc.get("aliases", [])):
+                    return dict(loc)
 
         # 1.5 Facility-category priority so "bridge in front of AI Lab 3",
         #     "Block B Level 2 toilet", "Block B2 stairs", or "surau" select
@@ -638,7 +657,7 @@ class CampusNLP:
                     return loc
 
         # 3. Direct Block gateway mapping if user mentions an entire block
-        block_match = re.search(r'\bblock\s+([a-e])\b', clean)
+        block_match = re.search(r'\bblo(?:ck|k)\s+([a-e])\b', clean)
         if block_match:
             b_letter = block_match.group(1).upper()
             gateways = {

@@ -196,9 +196,9 @@
 <select class="w-full px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-slate-200 focus:outline-none focus:border-sky-500" id="startNodeSelect">
 <option value="A1_LOBBY">Aras 1: Block A Lobby (Robot)</option>
 <option value="A1_CACT">Aras 1: C-ACT Entrance</option>
-<option value="A2_LIFT">Aras 2: Block A Lift Foyer</option>
-<option value="A3_LIFT">Aras 3: Block A Lift Foyer</option>
-<option value="A4_LIFT">Aras 4: Block A Lift Foyer</option>
+<option value="A2_LIFT">Aras 2: Block A Stairs / Lift Foyer</option>
+<option value="A3_LIFT">Aras 3: Block A Stairs / Lift Foyer</option>
+<option value="A4_LIFT">Aras 4: Block A Stairs / Lift Foyer</option>
 </select>
 </div>
 </div>
@@ -333,9 +333,9 @@
 <div id="bottomActionBar" class="bg-slate-900/95 border-t border-slate-800 px-3 py-2 z-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
 <div class="flex-1 text-xs text-slate-300 truncate" id="routeStepsBar"><span class="font-semibold text-sky-400">Wayfinding:</span> Select a room to highlight its location and corridor route.</div>
 <div class="flex items-center gap-2 shrink-0">
-<div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700" title="Choose multi-floor movement mode">
-<button class="px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 text-white transition" id="btnModeLift" type="button">↕ Lift</button>
-<button class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition" id="btnModeStairs" type="button">🪜 Stairs</button>
+<div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700" title="Choose multi-floor movement mode (Stairs prioritized)">
+<button class="px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 text-white transition" id="btnModeStairs" type="button">🪜 Stairs</button>
+<button class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition" id="btnModeLift" type="button">↕ Lift</button>
 </div>
 <button class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow transition" id="btnSimulateRobot" title="Animate Autonomous Service Robot Along Corridor Waypoints">
           ▶ Distance
@@ -510,9 +510,9 @@
     const START_POINTS = {
       "A1_LOBBY": { floor: 1, node: "HUB_A_LOBBY", label: "Aras 1 — Block A Lobby" },
       "A1_CACT":  { floor: 1, node: "HUB_A_CACT",  label: "Aras 1 — C-ACT Entrance" },
-      "A2_LIFT":  { floor: 2, node: "HUB_A_LIFT",  label: "Aras 2 — Lift Foyer" },
-      "A3_LIFT":  { floor: 3, node: "HUB_A_LIFT",  label: "Aras 3 — Lift Foyer" },
-      "A4_LIFT":  { floor: 4, node: "HUB_A_LIFT",  label: "Aras 4 — Lift Foyer" }
+      "A2_LIFT":  { floor: 2, node: "HUB_A_LIFT",  label: "Aras 2 — Stairs / Lift Foyer" },
+      "A3_LIFT":  { floor: 3, node: "HUB_A_LIFT",  label: "Aras 3 — Stairs / Lift Foyer" },
+      "A4_LIFT":  { floor: 4, node: "HUB_A_LIFT",  label: "Aras 4 — Stairs / Lift Foyer" }
     };
 
     // =========================================================================
@@ -882,7 +882,7 @@
       startKey: "A1_LOBBY",
       startRoom: null,
       activeInputField: "dest", // "start" | "dest" (used by map clicks)
-      routeMode: "LIFT",
+      routeMode: "STAIRS",
       selectedRoom: FTMK_ROOMS.find(r => r.id === "A2_E2_2"), // Default highlight: AI Lab 1
       showGraphNodes: false,
       viewMode: "HYBRID_3D", // "HYBRID_3D" | "GEOJSON_3D" | "STACK_4F" | "PLAN_2D"
@@ -1200,19 +1200,23 @@
         [1, 2, 3, 4].forEach(lvl => {
           renderSingleFloorGeoJson3D(lvl, levelOffsets[lvl], slabGroup, extrudeGroup, true, true);
         });
-        // Draw vertical 3D Lift Core connector beam across all 4 stacked floors
+        // Draw vertical 3D floor-transition connector beam across all 4 stacked floors (Stairs prioritized)
         const rad = (state.rotateZ * Math.PI) / 180;
         const aspect = 778.0 / 1100.0;
-        const liftX = 46.0, liftY = 37.8;
-        const pBot = [+(liftX - Math.sin(rad) * (-18.0) * aspect).toFixed(2), +(liftY - Math.cos(rad) * (-18.0)).toFixed(2)];
-        const pTop = [+(liftX - Math.sin(rad) * (18.0) * aspect).toFixed(2), +(liftY - Math.cos(rad) * (18.0)).toFixed(2)];
-        const liftBeam = document.createElementNS("http://www.w3.org/2000/svg", "line");
-        liftBeam.setAttribute("x1", pBot[0]); liftBeam.setAttribute("y1", pBot[1]);
-        liftBeam.setAttribute("x2", pTop[0]); liftBeam.setAttribute("y2", pTop[1]);
-        liftBeam.setAttribute("stroke", "#38bdf8");
-        liftBeam.setAttribute("stroke-width", "0.75");
-        liftBeam.setAttribute("stroke-dasharray", "1.2 0.8");
-        extrudeGroup.appendChild(liftBeam);
+        const activeRoute = state.selectedRoom ? calculateFullRoute(state.selectedRoom) : null;
+        const beamNode = (activeRoute && !activeRoute.sameFloor && activeRoute.viaNode && CORRIDOR_NODES[activeRoute.viaNode])
+          ? CORRIDOR_NODES[activeRoute.viaNode]
+          : { x: 46.0, y: 37.8 };
+        const beamStroke = state.routeMode === "STAIRS" ? "#f59e0b" : "#38bdf8";
+        const pBot = [+(beamNode.x - Math.sin(rad) * (-18.0) * aspect).toFixed(2), +(beamNode.y - Math.cos(rad) * (-18.0)).toFixed(2)];
+        const pTop = [+(beamNode.x - Math.sin(rad) * (18.0) * aspect).toFixed(2), +(beamNode.y - Math.cos(rad) * (18.0)).toFixed(2)];
+        const vertBeam = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        vertBeam.setAttribute("x1", pBot[0]); vertBeam.setAttribute("y1", pBot[1]);
+        vertBeam.setAttribute("x2", pTop[0]); vertBeam.setAttribute("y2", pTop[1]);
+        vertBeam.setAttribute("stroke", beamStroke);
+        vertBeam.setAttribute("stroke-width", "0.75");
+        vertBeam.setAttribute("stroke-dasharray", "1.2 0.8");
+        extrudeGroup.appendChild(vertBeam);
       } else {
         renderSingleFloorGeoJson3D(state.activeFloor, 0, slabGroup, extrudeGroup, isPureVector, false);
       }
@@ -1297,20 +1301,24 @@
         : START_POINTS[state.startKey];
 
       const sameFloor = (startInfo.floor === room.floor);
-      let viaNode = "HUB_A_LIFT";
-      let viaLabel = "Block A Lift";
+      let viaNode = null;
+      let viaLabel = null;
       if (!sameFloor && state.routeMode === "STAIRS" && Array.isArray(STAIRWAY_NODES) && STAIRWAY_NODES.length > 0) {
         let bestCost = Infinity;
         for (const st of STAIRWAY_NODES) {
           const leg1 = shortestCorridorPath(startInfo.node, st.node);
           const leg2 = shortestCorridorPath(st.node, room.wp);
+          if (leg1.length === 0 || leg2.length === 0) continue;
           const cost = measureCorridorPct(leg1) + measureCorridorPct(leg2);
-          if (cost < bestCost) {
+          if (cost < bestCost - 1e-6) {
             bestCost = cost;
             viaNode = st.node;
             viaLabel = st.label;
           }
         }
+      } else if (!sameFloor) {
+        viaNode = "HUB_A_LIFT";
+        viaLabel = "Block A Lift";
       }
 
       const waypointsTelemetry = [];
@@ -1379,7 +1387,7 @@
       // Add vertical floor transition penalty if multi-floor
       const floorDiff = Math.abs(room.floor - startInfo.floor);
       const verticalMeters = floorDiff * 6.5;
-      const totalMeters = +(totalDistPct * PCT_TO_METERS + verticalMeters).toFixed(1);
+      const totalMeters = Math.round(totalDistPct * PCT_TO_METERS + verticalMeters);
       const estSeconds = (customStart && customStart.id === room.id)
         ? 0
         : Math.round(totalMeters / 0.55 + (floorDiff > 0 ? 18 : 0));
@@ -1792,15 +1800,15 @@
         }
         return byFloor("BRIDGE_LW_UPPER");
       }
-      if (/\b(toilet|toilets|restroom|washroom|tandas|wc)\b/i.test(rawStr)) {
+      if (/\b(toilet|toilets|restroom|restrooms|washroom|washrooms|tandas|wc)\b/i.test(rawStr)) {
         const f = floorHint || 1;
         const pickToilet = (code) => FTMK_ROOMS.find(r => r.id === `L${f}_${code}`);
-        if (/block\s*a|lobby/i.test(rawStr)) return pickToilet("FAC_TOILET_A");
-        if (/block\s*d|block\s*e|left|multimedia|cyber/i.test(rawStr)) return pickToilet("FAC_TOILET_E_SW");
-        if (/block\s*c/i.test(rawStr)) return pickToilet("FAC_TOILET_C_MID");
-        if (/block\s*b2/i.test(rawStr)) return pickToilet("FAC_TOILET_E_SW");
-        if (/end|south|ai\s*lab\s*4|optimass/i.test(rawStr)) return pickToilet("FAC_TOILET_B_END");
-        if (/block\s*b/i.test(rawStr)) return pickToilet("FAC_TOILET_B_MID");
+        if (/blo(?:ck|k)\s*a|lob(?:by|i)/i.test(rawStr)) return pickToilet("FAC_TOILET_A");
+        if (/blo(?:ck|k)\s*d|blo(?:ck|k)\s*e|left|sayap\s*kiri|multimedia|cyber/i.test(rawStr)) return pickToilet("FAC_TOILET_E_SW");
+        if (/blo(?:ck|k)\s*c/i.test(rawStr)) return pickToilet("FAC_TOILET_C_MID");
+        if (/blo(?:ck|k)\s*b2/i.test(rawStr)) return pickToilet("FAC_TOILET_E_SW");
+        if (/end|south|hujung|ai\s*lab\s*4|optimass/i.test(rawStr)) return pickToilet("FAC_TOILET_B_END");
+        if (/blo(?:ck|k)\s*b/i.test(rawStr)) return pickToilet("FAC_TOILET_B_MID");
         return pickToilet("FAC_TOILET_A");
       }
       if (/\b(stair|stairs|staircase|tangga)\b/i.test(rawStr)) {
@@ -1831,6 +1839,7 @@
         s = s.replace(/\blr\s*(\d+)\b/g, "lecture room $1");
         if (s === "main entrance" || s === "lobi utama" || s === "entrance" || s === "main lobby") s = "lobby";
         if (s === "multimedia studio" || s === "studio multimedia") s = "shooting studio";
+        if (s.includes("metaverse studio") || s.includes("studio metasemesta")) s = "virtual reality studio";
         if (/^pet\s*(?:lab(?:oratory)?)?$/i.test(s) || s.includes("pet lab")) s = "pet research lab";
         if (s.includes("clear room") || s.includes("bilik clear")) s = "ftmk clear room";
         if (s.includes("game arena") || s.includes("arena permainan")) s = "e-sport lab";
@@ -2601,6 +2610,7 @@
     // Initialize on load: respect route/room already selected by Android WebView, otherwise default to AI Lab 1
     window.onload = () => {
       applyTransform();
+      setRouteMode(state.routeMode);
       if (window.__PENDING_NAV_PAIR) {
         window.navigateBetweenFacilities(window.__PENDING_NAV_PAIR.start, window.__PENDING_NAV_PAIR.dest);
       } else if (window.__PENDING_NAV_QUERY) {

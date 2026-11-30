@@ -59,8 +59,10 @@ class InteractiveMapActivity : AppCompatActivity() {
         // Bridge to receive Navigation Telemetry from HTML and update HUD
         val bridge = RobotNavigationBridge { distanceMeters, estimatedSeconds, waypointsCount ->
             runOnUiThread {
-                tvDistance.text = String.format("Distance: %.1f m", distanceMeters)
-                tvTime.text = "ETA: $estimatedSeconds sec"
+                val roundedMeters = kotlin.math.round(distanceMeters).toInt()
+                val estMinutes = if (roundedMeters == 0) 0 else maxOf(1, kotlin.math.round(estimatedSeconds / 60.0).toInt())
+                tvDistance.text = "Distance: $roundedMeters m"
+                tvTime.text = "ETA: ~$estMinutes min ($estimatedSeconds sec)"
                 tvWaypoints.text = "Waypoints: $waypointsCount"
             }
         }

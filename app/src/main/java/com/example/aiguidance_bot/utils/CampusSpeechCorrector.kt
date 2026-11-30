@@ -67,24 +67,24 @@ object CampusSpeechCorrector {
         Regex("""(?i)\bmakmal\s*ai\b""") to "AI Lab 1",
 
         Regex("""(?i)\bmakmal\s*kejuruteraan\s*perisian\s*(\d{1,2})\b""") to "Software Engineering Lab $1",
-        Regex("""(?i)\bmakmal\s*kejuruteraan\s*perisian\b""") to "Software Engineering Lab 1",
+        Regex("""(?i)\bmakmal\s*kejuruteraan\s*perisian\b(?!\s*[0-9])""") to "Software Engineering Lab 1",
         Regex("""(?i)\bsoft(?:ware)?\s*eng(?:ineering)?\s*lab\s*(\d{1,2})\b""") to "Software Engineering Lab $1",
-        Regex("""(?i)\bsoft(?:ware)?\s*eng(?:ineering)?\s*lab\b""") to "Software Engineering Lab 1",
+        Regex("""(?i)\bsoft(?:ware)?\s*eng(?:ineering)?\s*lab\b(?!\s*[0-9])""") to "Software Engineering Lab 1",
 
         Regex("""(?i)\bmakmal\s*rangkaian\s*(\d{1,2})\b""") to "Network Lab $1",
-        Regex("""(?i)\bmakmal\s*rangkaian\b""") to "Network Lab 1",
+        Regex("""(?i)\bmakmal\s*rangkaian\b(?!\s*[0-9])""") to "Network Lab 1",
         Regex("""(?i)\bnet(?:work)?\s*lab\s*(\d{1,2})\b""") to "Network Lab $1",
-        Regex("""(?i)\bnet(?:work)?\s*lab\b""") to "Network Lab 1",
+        Regex("""(?i)\bnet(?:work)?\s*lab\b(?!\s*[0-9])""") to "Network Lab 1",
 
         Regex("""(?i)\bmakmal\s*pangkalan\s*data\s*(\d{1,2})\b""") to "Database Lab $1",
-        Regex("""(?i)\bmakmal\s*pangkalan\s*data\b""") to "Database Lab 1",
+        Regex("""(?i)\bmakmal\s*pangkalan\s*data\b(?!\s*[0-9])""") to "Database Lab 1",
         Regex("""(?i)\bdata(?:base)?\s*lab\s*(\d{1,2})\b""") to "Database Lab $1",
-        Regex("""(?i)\bdata(?:base)?\s*lab\b""") to "Database Lab 1",
+        Regex("""(?i)\bdata(?:base)?\s*lab\b(?!\s*[0-9])""") to "Database Lab 1",
 
         Regex("""(?i)\bmakmal\s*multimedia\s*(\d{1,2})\b""") to "Multimedia Lab $1",
-        Regex("""(?i)\bmakmal\s*multimedia\b""") to "Multimedia Lab 1",
+        Regex("""(?i)\bmakmal\s*multimedia\b(?!\s*[0-9])""") to "Multimedia Lab 1",
         Regex("""(?i)\bmulti(?:media)?\s*lab\s*(\d{1,2})\b""") to "Multimedia Lab $1",
-        Regex("""(?i)\bmulti(?:media)?\s*lab\b""") to "Multimedia Lab 1",
+        Regex("""(?i)\bmulti(?:media)?\s*lab\b(?!\s*[0-9])""") to "Multimedia Lab 1",
 
         // Other campus locations
         Regex("""(?i)\bsee\s*act\b""") to "C-ACT",
