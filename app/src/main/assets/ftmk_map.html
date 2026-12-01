@@ -26,6 +26,44 @@
       stroke-dasharray: 8 6;
       animation: dashMove 0.9s linear infinite;
     }
+    @keyframes arrowBounceUp {
+      0%, 100% { transform: translateY(2px); opacity: 0.72; }
+      50% { transform: translateY(-4px); opacity: 1; }
+    }
+    @keyframes arrowBounceDown {
+      0%, 100% { transform: translateY(-3px); opacity: 0.72; }
+      50% { transform: translateY(4px); opacity: 1; }
+    }
+    @keyframes stairPopIn {
+      0% { transform: translate(-50%, -8px) scale(0.92); opacity: 0; }
+      100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    }
+    .stair-arrow-up { display: inline-block; animation: arrowBounceUp 0.75s infinite ease-in-out; }
+    .stair-arrow-down { display: inline-block; animation: arrowBounceDown 0.75s infinite ease-in-out; }
+    #stairTransitionBanner {
+      position: absolute;
+      left: 50%;
+      top: 108px;
+      transform: translateX(-50%);
+      z-index: 45;
+      pointer-events: none;
+      background: rgba(10, 12, 18, 0.94);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      padding: 10px 18px;
+      color: #ffffff;
+      text-align: center;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+      min-width: 210px;
+      animation: stairPopIn 0.22s ease-out;
+    }
+    @media (max-width: 640px) {
+      #stairTransitionBanner {
+        top: 118px;
+        min-width: 185px;
+        padding: 8px 14px;
+      }
+    }
     #mapViewport {
       perspective: 1400px;
       touch-action: none;
@@ -49,24 +87,46 @@
       image-rendering: high-quality;
     }
     #routeSvg {
+      overflow: visible !important;
       shape-rendering: geometricPrecision;
       text-rendering: geometricPrecision;
     }
     #destFloatingLabel {
       position: absolute;
       left: 0;
-      top: -28px;
+      top: -42px;
       transform: translateX(-50%);
       white-space: nowrap;
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: #dc2626;
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: #0f172a;
       color: #ffffff;
       font-weight: 800;
-      font-size: 10px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+      font-size: 10.5px;
+      letter-spacing: 0.02em;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.45);
       border: 1.5px solid #ffffff;
       z-index: 20;
+    }
+    #destFloatingLabel::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 5px solid #0f172a;
+    }
+    #robotHeadingArrow {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 34px;
+      height: 34px;
+      transform: translate(-50%, -50%) rotate(0deg);
+      pointer-events: none;
+      transition: transform 0.06s linear;
     }
     .slab-3d-edge {
       position: absolute;
@@ -294,31 +354,52 @@
 <g id="geojsonExtrusionGroup"></g>
 <!-- Corridor Graph Edges (Toggled via Nodes button) -->
 <g class="opacity-45" id="graphEdgesGroup"></g>
-<!-- Active Calculated Route Path -->
-<polyline fill="none" id="routeShadowLine" points="" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3"></polyline>
-<polyline class="animated-route" fill="none" id="routeActiveLine" points="" stroke="#dc2626" stroke-linecap="round" stroke-linejoin="round" stroke-width="0.75"></polyline>
+<!-- Active Calculated Route Path (Casing + Animated Trail + IOI Breadcrumbs & Chevrons) -->
+<polyline fill="none" id="routeShadowLine" points="" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.72" stroke-width="1.35"></polyline>
+<polyline class="animated-route" fill="none" id="routeActiveLine" points="" stroke="#dc2626" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.22" stroke-width="0.45"></polyline>
+<g id="routePathGroup"></g>
 <!-- Corridor Graph Nodes -->
 <g id="graphNodesGroup"></g>
 </svg>
 <!-- Interactive Room Pins Layer -->
 <div class="absolute inset-0" id="roomPinsLayer"></div>
-<!-- Start Node Marker (Blue You Are Here / Robot Start Pin) -->
+<!-- Start Node Marker (IOI Blue Bullseye Origin Pin) -->
 <div class="absolute hidden pointer-events-none z-20" id="startMarker" style="left: 45%; top: 36.5%; transform-origin: 0 0;">
-<div class="w-4 h-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-600 border-2 border-white shadow-md flex items-center justify-center text-[8px] text-white font-bold">S</div>
+<div class="w-7 h-7 rounded-full bg-blue-500/35 pulse-ring absolute left-0 top-0"></div>
+<div class="w-5 h-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/95 border-2 border-blue-700 shadow-lg flex items-center justify-center">
+  <div class="w-2.5 h-2.5 rounded-full bg-blue-700"></div>
 </div>
-<!-- Destination Red Dot Marker (Locked exactly to front doorway end of route line) -->
+</div>
+<!-- Destination Pin Marker (IOI Red Teardrop Pin + Dark Floating Callout) -->
 <div class="absolute hidden pointer-events-none z-30" id="destMarker" style="left: 50%; top: 50%; transform-origin: 0 0;">
-<div class="w-7 h-7 rounded-full bg-red-500/45 pulse-ring absolute left-0 top-0"></div>
-<div class="w-4 h-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-red-600 border-2 border-white shadow-lg relative z-10"></div>
-<div class="bill-label absolute left-0 -top-7 -translate-x-1/2 whitespace-nowrap px-2.5 py-0.5 rounded-md bg-red-600 text-white font-extrabold text-[10px] shadow-lg border border-white/90 z-20" id="destFloatingLabel">
-            Destination
-          </div>
+<div class="w-8 h-8 rounded-full bg-red-500/40 pulse-ring absolute left-0 top-0"></div>
+<svg class="relative z-10 -translate-x-1/2 -translate-y-[88%]" width="24" height="30" viewBox="0 0 24 30" style="filter: drop-shadow(0 3px 6px rgba(0,0,0,0.45));">
+  <path d="M12 1C6.48 1 2 5.48 2 11c0 7.2 10 17.5 10 17.5S22 18.2 22 11c0-5.52-4.48-10-10-10z" fill="#dc2626" stroke="#ffffff" stroke-width="1.8"/>
+  <circle cx="12" cy="11" r="3.8" fill="#ffffff"/>
+</svg>
+<div class="bill-label" id="destFloatingLabel">Destination</div>
 </div>
 <!-- Simulated Autonomous Service Robot Avatar -->
 <div class="absolute hidden pointer-events-none z-40" id="robotAvatar" style="left: 44.8%; top: 36.8%; transform-origin: 0 0;">
-  <div class="w-7 h-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500 border-2 border-white shadow-xl flex items-center justify-center text-sm">🤖</div>
-  <div id="robotAvatarBadge" class="absolute left-0 -top-6 -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 rounded bg-slate-900/95 text-emerald-300 font-extrabold text-[9px] border border-emerald-500/60 shadow">Distance</div>
+  <div id="robotHeadingArrow">
+    <svg width="34" height="34" viewBox="0 0 34 34">
+      <circle cx="17" cy="17" r="13" fill="rgba(16, 185, 129, 0.18)"/>
+      <polygon points="33,17 24,12.5 26,17 24,21.5" fill="#10b981" stroke="#ffffff" stroke-width="1.1"/>
+    </svg>
+  </div>
+  <div class="w-7 h-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-600 border-2 border-white shadow-xl flex items-center justify-center text-sm relative z-10">🤖</div>
+  <div id="robotAvatarBadge" class="absolute left-0 -top-7 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-md bg-slate-900/95 text-emerald-300 font-extrabold text-[9.5px] border border-emerald-400/70 shadow-lg">Distance</div>
 </div>
+</div>
+<!-- IOI-Style Floor Transition Card ("Take the Stairs to Aras X") -->
+<div id="stairTransitionBanner" class="hidden">
+  <div id="stairBannerTitle" class="text-[11px] font-extrabold tracking-wide text-white">Take the Stairs to Aras 2</div>
+  <div class="flex items-center justify-center gap-4 my-1.5 text-xl font-black text-amber-400">
+    <span id="stairArrowLeft" class="stair-arrow-up">↑</span>
+    <span id="stairCenterIcon" class="text-2xl text-white">🪜</span>
+    <span id="stairArrowRight" class="stair-arrow-up">↑</span>
+  </div>
+  <div id="stairFloorProgress" class="text-[10px] font-bold text-sky-300">Aras 1 ▸ Aras 2</div>
 </div>
 <div class="absolute left-3 bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-[11px] font-semibold text-slate-700 shadow-lg" id="facilityLegend">
 <span class="text-slate-500 uppercase tracking-wide text-[10px]">Map key</span>
@@ -330,17 +411,21 @@
 <span class="inline-flex items-center gap-1.5"><span aria-hidden="true">↕</span> Lift</span>
 </div></div>
 <!-- Bottom Wayfinding Step-by-Step & Robot Action Bar (IOI City Mall Style) -->
-<div id="bottomActionBar" class="bg-slate-900/95 border-t border-slate-800 px-3 py-2 z-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+<div id="bottomActionBar" class="relative bg-slate-900/95 border-t border-slate-800 px-3 py-2 z-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+<div class="absolute left-0 top-0 h-[2.5px] bg-emerald-500 transition-all duration-75" id="simProgressFill" style="width: 0%;"></div>
 <div class="flex-1 text-xs text-slate-300 truncate" id="routeStepsBar"><span class="font-semibold text-sky-400">Wayfinding:</span> Select a room to highlight its location and corridor route.</div>
 <div class="flex items-center gap-2 shrink-0">
 <div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700" title="Choose multi-floor movement mode (Stairs prioritized)">
 <button class="px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 text-white transition" id="btnModeStairs" type="button">🪜 Stairs</button>
 <button class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition" id="btnModeLift" type="button">↕ Lift</button>
 </div>
-<button class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow transition" id="btnSimulateRobot" title="Animate Autonomous Service Robot Along Corridor Waypoints">
+<button class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white shadow transition" id="btnFollowCamera" title="Auto-follow robot during movement" type="button">
+          📍 Follow
+        </button>
+<button class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow transition" id="btnSimulateRobot" title="Animate Autonomous Service Robot Along Corridor Waypoints" type="button">
           ▶ Distance
         </button>
-<button class="hidden px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white shadow transition" id="btnSwitchDestFloor">
+<button class="hidden px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white shadow transition" id="btnSwitchDestFloor" type="button">
           Go to Target Floor
         </button>
 </div>
@@ -667,7 +752,13 @@
         }
         return { pct, ll };
       }
-      const SLAB_PCT = [[38,30.5],[45,28.5],[52,30.5],[66,44],[87,74.5],[75.5,91],[55.5,62.5],[46.5,45],[43.5,45],[34.5,62.5],[21.5,81.5],[9.5,63.5],[23.5,43],[38,30.5]];
+      const SLAB_PCT = [
+        [38.5,29.8],[45.0,28.8],[51.5,29.8],[56.2,34.0],[64.8,44.5],[67.6,43.8],
+        [77.2,57.0],[82.6,64.5],[86.5,74.8],[83.5,79.5],[80.0,76.2],[79.8,84.0],
+        [74.6,87.2],[70.2,81.2],[63.8,74.8],[55.2,62.5],[57.6,59.0],[47.8,46.8],
+        [45.0,44.2],[42.2,46.8],[32.4,59.0],[34.4,62.6],[25.2,75.8],[21.5,78.2],
+        [14.6,77.6],[10.6,72.2],[8.8,63.8],[19.5,47.6],[22.8,43.2],[33.8,34.0],[38.5,29.8]
+      ];
       const WALK_PCT = [[39.5,39],[50,39],[82.5,76],[78.5,79.5],[45,42.5],[18.5,71.5],[15,68],[39.5,39]];
       const LVL_H = { 1: [0, 3.8], 2: [4.5, 8.3], 3: [9.0, 12.8], 4: [13.5, 17.3] };
       const features = [];
@@ -695,33 +786,33 @@
         { code: "FAC_TOILET_B_END", n: "Block B South-End Restroom",            m: "Tandas Hujung Blok B",            b: "Block B",      cx: 76.6, cy: 83.6, w: 2.6, hp: 2.4, ang: -42, dx: 77.3, dy: 82.1, wp: "RW_SOUTH_TOILET" }
       ];
       const STAIR_SPECS = [
-        { code: "FAC_STAIRS_A",     n: "Block A Central Stairs",                m: "Tangga Utama Blok A",             b: "Block A",      cx: 43.2, cy: 37.5, w: 2.0, hp: 2.0, ang: 0,   dx: 43.8, dy: 37.8, wp: "HUB_A_LIFT" },
-        { code: "FAC_STAIRS_D_N",   n: "Left Wing North Stairs (Block D / B1)", m: "Tangga Utara Blok D / B1",        b: "Block D / B1", cx: 35.0, cy: 34.8, w: 2.3, hp: 2.0, ang: 42,  dx: 36.2, dy: 36.0, wp: "HUB_A_CACT" },
-        { code: "FAC_STAIRS_D_S",   n: "Left Wing Upper Stairs (Block D / B1)", m: "Tangga Atas Blok D / B1",         b: "Block D / B1", cx: 29.8, cy: 47.4, w: 2.3, hp: 2.0, ang: 42,  dx: 30.8, dy: 48.6, wp: "LW_J3" },
-        { code: "FAC_STAIRS_E_N",   n: "Block B2 / E North Stairs",             m: "Tangga Utara Blok B2 / E",        b: "Block B2 / E", cx: 40.3, cy: 44.3, w: 2.3, hp: 2.0, ang: 42,  dx: 39.1, dy: 43.4, wp: "LW_J1" },
-        { code: "FAC_STAIRS_E_S",   n: "Block B2 / E Mid Stairs",               m: "Tangga Tengah Blok B2 / E",       b: "Block B2 / E", cx: 30.9, cy: 56.5, w: 2.3, hp: 2.0, ang: 42,  dx: 29.7, dy: 55.3, wp: "LW_J4" },
-        { code: "FAC_STAIRS_D_MID", n: "Block D Mid Stairs",                    m: "Tangga Tengah Blok D",            b: "Block D",      cx: 16.3, cy: 60.2, w: 2.2, hp: 1.9, ang: 42,  dx: 18.2, dy: 61.1, wp: "LW_J6" },
-        { code: "FAC_STAIRS_E_SW",  n: "Left Wing South Stairs (by Toilet)",    m: "Tangga Selatan Sayap Kiri",       b: "Block E / B2", cx: 22.4, cy: 71.8, w: 2.3, hp: 2.0, ang: 42,  dx: 21.8, dy: 72.5, wp: "LW_SOUTH_TOILET" },
-        { code: "FAC_STAIRS_C_N",   n: "Right Wing North Stairs (Block C / D1)",m: "Tangga Utara Blok C / D1",        b: "Block C / D1", cx: 54.8, cy: 34.8, w: 2.3, hp: 2.0, ang: -42, dx: 53.6, dy: 36.0, wp: "HUB_A_RIGHT" },
-        { code: "FAC_STAIRS_C_S",   n: "Right Wing Upper Stairs (Block C / D1)",m: "Tangga Atas Blok C / D1",         b: "Block C / D1", cx: 60.8, cy: 46.8, w: 2.3, hp: 2.0, ang: -42, dx: 59.8, dy: 48.2, wp: "RW_J3" },
-        { code: "FAC_STAIRS_B_N",   n: "Block B / D2 North Stairs",             m: "Tangga Utara Blok B / D2",        b: "Block B / D2", cx: 49.2, cy: 44.3, w: 2.3, hp: 2.0, ang: -42, dx: 50.6, dy: 43.4, wp: "RW_J1" },
-        { code: "FAC_STAIRS_B_S",   n: "Block B Upper Stairs (by AI Lab 3)",    m: "Tangga Atas Blok B (AI Lab 3)",   b: "Block B / D2", cx: 59.5, cy: 56.5, w: 2.3, hp: 2.0, ang: -42, dx: 60.8, dy: 55.4, wp: "RW_J4" },
-        { code: "FAC_STAIRS_B_MID", n: "Block B Mid Stairs (by Mid Toilet)",    m: "Tangga Tengah Blok B",            b: "Block B",      cx: 64.5, cy: 63.0, w: 2.2, hp: 2.0, ang: -42, dx: 64.4, dy: 62.6, wp: "RW_MID_WC_B" },
-        { code: "FAC_STAIRS_C_MID", n: "Block C Mid Stairs (by Mid Toilet)",    m: "Tangga Tengah Blok C",            b: "Block C",      cx: 72.3, cy: 61.4, w: 2.2, hp: 1.9, ang: -42, dx: 71.7, dy: 61.9, wp: "E1_CORRIDOR_2" },
-        { code: "FAC_STAIRS_C_LOW", n: "Block C Lower Stairs",                  m: "Tangga Bawah Blok C",             b: "Block C",      cx: 81.6, cy: 74.4, w: 2.2, hp: 1.9, ang: -42, dx: 80.3, dy: 73.6, wp: "E1_LR1_DOOR" },
-        { code: "FAC_STAIRS_B_END", n: "Block B South-End Stairs",              m: "Tangga Hujung Blok B",            b: "Block B",      cx: 78.8, cy: 83.5, w: 2.3, hp: 2.0, ang: -42, dx: 77.9, dy: 82.0, wp: "RW_SOUTH_TOILET" }
+        { code: "FAC_STAIRS_A",     n: "Block A Central Stairs",                m: "Tangga Utama Blok A",             b: "Block A",      cx: 44.3, cy: 38.4, w: 1.5, hp: 1.5, ang: 0,   dx: 43.8, dy: 37.8, wp: "HUB_A_LIFT" },
+        { code: "FAC_STAIRS_D_N",   n: "Left Wing North Stairs (Block D)",      m: "Tangga Utara Blok D",             b: "Block D",      cx: 35.8, cy: 33.4, w: 1.7, hp: 1.4, ang: 42,  dx: 36.2, dy: 36.0, wp: "HUB_A_CACT" },
+        { code: "FAC_STAIRS_D_S",   n: "Left Wing Upper Stairs (Block D)",      m: "Tangga Atas Blok D",              b: "Block D",      cx: 27.6, cy: 48.2, w: 1.5, hp: 1.4, ang: 42,  dx: 30.8, dy: 48.6, wp: "LW_J3" },
+        { code: "FAC_STAIRS_E_N",   n: "Block E North Stairs",                  m: "Tangga Utara Blok E",             b: "Block E",      cx: 40.3, cy: 42.1, w: 1.5, hp: 1.4, ang: 42,  dx: 39.1, dy: 43.4, wp: "LW_J1" },
+        { code: "FAC_STAIRS_E_S",   n: "Block E Mid Stairs",                    m: "Tangga Tengah Blok E",            b: "Block E",      cx: 28.4, cy: 55.8, w: 1.4, hp: 1.3, ang: 42,  dx: 29.7, dy: 55.3, wp: "LW_J4" },
+        { code: "FAC_STAIRS_D_MID", n: "Block D Mid Stairs",                    m: "Tangga Tengah Blok D",            b: "Block D",      cx: 20.4, cy: 61.8, w: 1.3, hp: 1.2, ang: 42,  dx: 18.2, dy: 61.1, wp: "LW_J6" },
+        { code: "FAC_STAIRS_E_SW",  n: "Left Wing South Stairs (by Toilet)",    m: "Tangga Selatan Sayap Kiri",       b: "Block E",      cx: 22.7, cy: 74.2, w: 1.5, hp: 1.4, ang: 42,  dx: 21.8, dy: 72.5, wp: "LW_SOUTH_TOILET" },
+        { code: "FAC_STAIRS_C_N",   n: "Right Wing North Stairs (Block C)",     m: "Tangga Utara Blok C",             b: "Block C",      cx: 54.4, cy: 33.8, w: 1.7, hp: 1.4, ang: -42, dx: 53.6, dy: 36.0, wp: "HUB_A_RIGHT" },
+        { code: "FAC_STAIRS_C_S",   n: "Right Wing Upper Stairs (Block C)",     m: "Tangga Atas Blok C",              b: "Block C",      cx: 64.9, cy: 46.2, w: 1.4, hp: 1.3, ang: -42, dx: 59.8, dy: 48.2, wp: "RW_J3" },
+        { code: "FAC_STAIRS_B_N",   n: "Block B North Stairs",                  m: "Tangga Utara Blok B",             b: "Block B",      cx: 49.6, cy: 42.0, w: 1.5, hp: 1.4, ang: -42, dx: 50.6, dy: 43.4, wp: "RW_J1" },
+        { code: "FAC_STAIRS_B_S",   n: "Block B Upper Stairs (by AI Lab 3)",    m: "Tangga Atas Blok B (AI Lab 3)",   b: "Block B",      cx: 61.3, cy: 55.5, w: 1.4, hp: 1.3, ang: -42, dx: 60.8, dy: 55.4, wp: "RW_J4" },
+        { code: "FAC_STAIRS_B_MID", n: "Block B Mid Stairs (by Mid Toilet)",    m: "Tangga Tengah Blok B",            b: "Block B",      cx: 64.5, cy: 63.0, w: 1.4, hp: 1.4, ang: -42, dx: 64.4, dy: 62.6, wp: "RW_MID_WC_B" },
+        { code: "FAC_STAIRS_C_MID", n: "Block C Mid Stairs (by Mid Toilet)",    m: "Tangga Tengah Blok C",            b: "Block C",      cx: 73.6, cy: 65.0, w: 1.3, hp: 1.2, ang: -42, dx: 71.7, dy: 61.9, wp: "E1_CORRIDOR_2" },
+        { code: "FAC_STAIRS_C_LOW", n: "Block C Lower Stairs",                  m: "Tangga Bawah Blok C",             b: "Block C",      cx: 79.4, cy: 76.2, w: 1.3, hp: 1.2, ang: -42, dx: 80.3, dy: 73.6, wp: "E1_LR1_DOOR" },
+        { code: "FAC_STAIRS_B_END", n: "Block B South-End Stairs",              m: "Tangga Hujung Blok B",            b: "Block B",      cx: 79.1, cy: 83.2, w: 1.5, hp: 1.4, ang: -42, dx: 77.9, dy: 82.0, wp: "RW_SOUTH_TOILET" }
       ];
       const BRIDGE_SPECS = [
-        { code: "BRIDGE_LW_UPPER", levels: [2,3,4], b: "Block D & E", cx: 28.8, cy: 53.5, w: 6.2, hp: 2.3, ang: -48, dx: 28.8, dy: 53.5, wp: "LW_BRIDGE_UPPER",
+        { code: "BRIDGE_LW_UPPER", levels: [2,3,4], b: "Block D & E", cx: 27.4, cy: 55.0, w: 2.8, hp: 1.4, ang: 42,  dx: 28.0, dy: 54.4, wp: "LW_BRIDGE_UPPER",
           names: { 2: "Bridge (CLeaR Room - Cybersecurity)", 3: "Bridge (Multimedia Lab 4 - Wireless)", 4: "Left Wing Upper Bridge" },
           malays: { 2: "Jambatan Bilik CLeaR - Cybersecurity", 3: "Jambatan Makmal Multimedia 4", 4: "Jambatan Sayap Kiri Atas" } },
-        { code: "BRIDGE_RW_UPPER", levels: [2,3,4], b: "Block B & C", cx: 62.6, cy: 55.8, w: 6.2, hp: 2.3, ang: 48, dx: 62.6, dy: 55.8, wp: "RW_BRIDGE_UPPER",
+        { code: "BRIDGE_RW_UPPER", levels: [2,3,4], b: "Block B & C", cx: 63.5, cy: 57.1, w: 2.3, hp: 1.4, ang: -42, dx: 62.9, dy: 55.2, wp: "RW_BRIDGE_UPPER",
           names: { 2: "Bridge (AI Lab 3 - Database Lab 3)", 3: "Bridge (SKK - Systems & HW Lab)", 4: "Bridge (AdViT - Prog Lab 3)" },
           malays: { 2: "Jambatan AI Lab 3 - Database 3", 3: "Jambatan SKK - Sistem", 4: "Jambatan AdViT - Prog Lab 3" } },
-        { code: "BRIDGE_LW_END", levels: [1,2,3,4], b: "Block D & E", cx: 17.5, cy: 70.5, w: 6.6, hp: 2.4, ang: -48, dx: 18.8, dy: 70.6, wp: "LW_BRIDGE_END",
+        { code: "BRIDGE_LW_END", levels: [1,2,3,4], b: "Block D & E", cx: 20.1, cy: 66.6, w: 3.1, hp: 1.4, ang: 42,  dx: 19.2, dy: 70.6, wp: "LW_BRIDGE_END",
           names: { 1: "Left Wing End Bridge (Toilet Walkway)", 2: "Left Wing End Bridge (Multimedia - Toilet)", 3: "Left Wing End Bridge (Multimedia 4 - Toilet Wing)", 4: "Left Wing End Bridge (by Toilet)" },
           malays: { 1: "Jambatan Hujung Sayap Kiri", 2: "Jambatan Hujung Multimedia - Tandas", 3: "Jambatan Hujung Multimedia - Tandas", 4: "Jambatan Hujung Sayap Kiri" } },
-        { code: "BRIDGE_RW_END", levels: [1,2,3,4], b: "Block B & C", cx: 78.8, cy: 78.8, w: 6.6, hp: 2.4, ang: 48, dx: 79.2, dy: 77.6, wp: "RW_BRIDGE_END",
+        { code: "BRIDGE_RW_END", levels: [1,2,3,4], b: "Block B & C", cx: 74.4, cy: 73.1, w: 2.3, hp: 1.4, ang: -42, dx: 79.0, dy: 76.8, wp: "RW_BRIDGE_END",
           names: { 1: "Right Wing End Bridge (Block B - C)", 2: "Right Wing End Bridge (Block B - C)", 3: "Right Wing End Bridge (Block B - C)", 4: "Right Wing End Bridge (Block B - C)" },
           malays: { 1: "Jambatan Hujung Sayap Kanan", 2: "Jambatan Hujung Sayap Kanan", 3: "Jambatan Hujung Sayap Kanan", 4: "Jambatan Hujung Sayap Kanan" } }
       ];
@@ -796,6 +887,9 @@
         });
       }
       window.FTMK_PATH_FACILITIES = pathOnlyFacilities;
+      window.FTMK_STAIR_SPECS = STAIR_SPECS;
+      window.FTMK_BRIDGE_SPECS = BRIDGE_SPECS;
+      window.FTMK_TOILET_SPECS = TOILET_SPECS;
 
       COMPACT_BLOCKS.forEach(r => {
         const g = { pct: r.p, ll: r.p.map(pt => toLL(pt[0], pt[1])) };
@@ -892,6 +986,9 @@
       zoom: 1.12,
       panX: 0,
       panY: 0,
+      followCamera: true,
+      robotPaused: false,
+      robotSimCtrl: null,
       robotAnimTimer: null,
       robotTransitionTimer: null
     };
@@ -902,15 +999,37 @@
     const roomPinsLayer = document.getElementById("roomPinsLayer");
     const routeShadowLine = document.getElementById("routeShadowLine");
     const routeActiveLine = document.getElementById("routeActiveLine");
+    const routePathGroup = document.getElementById("routePathGroup");
+    const graphEdgesGroup = document.getElementById("graphEdgesGroup");
+    const graphNodesGroup = document.getElementById("graphNodesGroup");
     const startMarker = document.getElementById("startMarker");
     const destMarker = document.getElementById("destMarker");
     const destFloatingLabel = document.getElementById("destFloatingLabel");
-    const graphEdgesGroup = document.getElementById("graphEdgesGroup");
-    const graphNodesGroup = document.getElementById("graphNodesGroup");
 
     // =========================================================================
-    // PAINTER'S ALGORITHM 3D GEOJSON POLYGON EXTRUSION & 4-FLOOR STACK ENGINE
+    // PAINTER'S ALGORITHM 3D GEOJSON POLYGON EXTRUSION & ARCHITECTURAL ENGINE
     // =========================================================================
+    function makePctRectPoints(cx, cy, w, hp, ang) {
+      const asp = 1100.0 / 778.0;
+      const rad = (ang * Math.PI) / 180.0;
+      const ca = Math.cos(rad), sa = Math.sin(rad), hw = w / 2.0, hh = hp / 2.0;
+      return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => {
+        const vx = x * asp, vy = y;
+        return [
+          +(cx + (vx * ca - vy * sa) / asp).toFixed(2),
+          +(cy + (vx * sa + vy * ca)).toFixed(2)
+        ];
+      });
+    }
+
+    function createSvgEl(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, String(v));
+      }
+      return el;
+    }
+
     function renderSingleFloorGeoJson3D(level, yOffsetPct, slabGroup, extrudeGroup, isPureVector, isStackMode) {
       const rad = (state.rotateZ * Math.PI) / 180;
       const camDirX = Math.sin(rad);
@@ -922,7 +1041,7 @@
       const stackShiftX = -Math.sin(rad) * yOffsetPct * aspect;
       const stackShiftY = -Math.cos(rad) * yOffsetPct;
 
-      // 1. Render Floor Slab & Corridor Walkway in GEOJSON_3D or STACK_4F mode
+      // 1. Render Clean Floor Slab & Corridor Walkway in GEOJSON_3D, HYBRID_3D, or STACK_4F mode
       if (isPureVector || isStackMode) {
         const slabFeat = window.FTMK_GEOJSON.features.find(
           f => f.properties.feature_type === "floor_slab" && f.properties.level === level
@@ -930,30 +1049,38 @@
         if (slabFeat && Array.isArray(slabFeat.properties.pct_coordinates)) {
           const shiftedSlab = slabFeat.properties.pct_coordinates.map(p => [+(p[0] + stackShiftX).toFixed(2), +(p[1] + stackShiftY).toFixed(2)]);
           const slabBase = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-          slabBase.setAttribute("points", shiftedSlab.map(p => `${p[0] + 0.45},${p[1] + 1.05}`).join(" "));
-          slabBase.setAttribute("fill", "#64748b");
-          slabBase.setAttribute("fill-opacity", isStackMode ? "0.55" : "0.85");
+          slabBase.setAttribute("points", shiftedSlab.map(p => `${p[0] + 0.55},${p[1] + 1.15}`).join(" "));
+          slabBase.setAttribute("fill", isStackMode ? "#475569" : "#94a3b8");
+          slabBase.setAttribute("fill-opacity", isStackMode ? "0.55" : "0.62");
           slabGroup.appendChild(slabBase);
 
           const slabTop = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
           slabTop.setAttribute("points", shiftedSlab.map(p => `${p[0]},${p[1]}`).join(" "));
-          slabTop.setAttribute("fill", level === state.activeFloor ? "#e8dfd1" : "#cbd5e1");
-          slabTop.setAttribute("fill-opacity", isStackMode ? (level === state.activeFloor ? "0.88" : "0.48") : "0.98");
-          slabTop.setAttribute("stroke", level === state.activeFloor ? "#0284c7" : "#475569");
-          slabTop.setAttribute("stroke-width", level === state.activeFloor ? "0.42" : "0.25");
+          slabTop.setAttribute("fill", isStackMode ? (level === state.activeFloor ? "#eef2f6" : "#cbd5e1") : "#edf2f7");
+          slabTop.setAttribute("fill-opacity", isStackMode ? (level === state.activeFloor ? "0.94" : "0.50") : "0.99");
+          slabTop.setAttribute("stroke", isStackMode && level === state.activeFloor ? "#38bdf8" : "#94a3b8");
+          slabTop.setAttribute("stroke-width", isStackMode && level === state.activeFloor ? "0.35" : "0.22");
           slabGroup.appendChild(slabTop);
 
-          // Level badge on slab North apex in 4F Stack mode
+          // Level badge on left outer wing perimeter in 4F Stack mode (unoccluded across all 4 stacked slabs)
           if (isStackMode) {
+            const bx = +(4.2 + stackShiftX).toFixed(2);
+            const by = +(63.0 + stackShiftY).toFixed(2);
+            slabGroup.appendChild(createSvgEl("rect", {
+              x: +(bx - 3.6).toFixed(2), y: +(by - 1.35).toFixed(2),
+              width: "7.2", height: "2.5", rx: "0.75",
+              fill: level === state.activeFloor ? "#0284c7" : "#1e293b",
+              stroke: level === state.activeFloor ? "#bae6fd" : "#475569",
+              "stroke-width": "0.18"
+            }));
             const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
-            lbl.setAttribute("x", +(34.0 + stackShiftX).toFixed(2));
-            lbl.setAttribute("y", +(30.0 + stackShiftY).toFixed(2));
-            lbl.setAttribute("fill", level === state.activeFloor ? "#38bdf8" : "#94a3b8");
-            lbl.setAttribute("font-size", "1.65");
+            lbl.setAttribute("x", bx);
+            lbl.setAttribute("y", +(by - 0.05).toFixed(2));
+            lbl.setAttribute("text-anchor", "middle");
+            lbl.setAttribute("dominant-baseline", "central");
+            lbl.setAttribute("fill", "#ffffff");
+            lbl.setAttribute("font-size", "1.32");
             lbl.setAttribute("font-weight", "800");
-            lbl.setAttribute("paint-order", "stroke");
-            lbl.setAttribute("stroke", "#0f172a");
-            lbl.setAttribute("stroke-width", "0.35");
             lbl.textContent = `ARAS ${level}`;
             slabGroup.appendChild(lbl);
           }
@@ -968,8 +1095,8 @@
             "points",
             walkFeat.properties.pct_coordinates.map(p => `${+(p[0] + stackShiftX).toFixed(2)},${+(p[1] + stackShiftY).toFixed(2)}`).join(" ")
           );
-          walkPoly.setAttribute("fill", "#f8f4ec");
-          walkPoly.setAttribute("fill-opacity", isStackMode ? "0.65" : "0.95");
+          walkPoly.setAttribute("fill", "#ffffff");
+          walkPoly.setAttribute("fill-opacity", isStackMode ? "0.72" : "0.96");
           walkPoly.setAttribute("stroke", "#cbd5e1");
           walkPoly.setAttribute("stroke-width", "0.18");
           slabGroup.appendChild(walkPoly);
@@ -1073,8 +1200,13 @@
         roofPoly.setAttribute("stroke-width", isHighlighted ? "0.55" : "0.20");
         roofPoly.setAttribute("class", isHighlighted ? "geo3d-roof geo3d-selected-roof" : "geo3d-roof");
 
+        const WING_DISPLAY_MAP = { "Block B1": "BLOK D", "Block B2": "BLOK E", "Block D1": "BLOK C", "Block D2": "BLOK B" };
+        const WING_FULL_MAP = { "Block B1": "Block D", "Block B2": "Block E", "Block D1": "Block C", "Block D2": "Block B" };
+        const wingPrettyName = isWing ? `${WING_FULL_MAP[p.block] || p.block} Wing (${WING_DISPLAY_MAP[p.block] || p.malay_name})` : `${p.name} (${p.malay_name})`;
+        const wingPrettyBlock = WING_FULL_MAP[p.block] || p.block;
+
         const titleEl = document.createElementNS("http://www.w3.org/2000/svg", "title");
-        titleEl.textContent = `${p.name} (${p.malay_name}) • Aras ${p.level} • ${p.block} (${p.base_height}m–${p.height}m)`;
+        titleEl.textContent = `${wingPrettyName} • Aras ${p.level} • ${wingPrettyBlock} (${p.base_height}m–${p.height}m)`;
         roofPoly.appendChild(titleEl);
 
         if (p.feature_type === "room" || isFac || isBridge) {
@@ -1086,19 +1218,19 @@
         }
         extrudeGroup.appendChild(roofPoly);
 
-        // Doorway node dot
+        // Subtle flush doorway threshold marker facing corridor
         if ((p.feature_type === "room" || isFac || isBridge) && p.door_x_pct && p.door_y_pct) {
           const doorDot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-          doorDot.setAttribute("cx", +(p.door_x_pct + stackShiftX + ex * 0.35).toFixed(2));
-          doorDot.setAttribute("cy", +(p.door_y_pct + stackShiftY + ey * 0.35).toFixed(2));
-          doorDot.setAttribute("r", isSelected ? "0.55" : "0.26");
+          doorDot.setAttribute("cx", +(p.door_x_pct + stackShiftX + ex * 0.25).toFixed(2));
+          doorDot.setAttribute("cy", +(p.door_y_pct + stackShiftY + ey * 0.25).toFixed(2));
+          doorDot.setAttribute("r", isSelected ? "0.45" : "0.14");
           doorDot.setAttribute("fill", isSelected ? "#fde047" : "#ffffff");
-          doorDot.setAttribute("stroke", "#0f172a");
-          doorDot.setAttribute("stroke-width", "0.10");
+          doorDot.setAttribute("stroke", isSelected ? "#0f172a" : "#475569");
+          doorDot.setAttribute("stroke-width", isSelected ? "0.11" : "0.07");
           extrudeGroup.appendChild(doorDot);
         }
 
-        // Crisp Vector Roof Typography in ALL modes (replaces blurry JPEG room text when zoomed in!)
+        // Crisp Vector Roof Typography in ALL modes (B1->D, B2->E, D1->C, D2->B)
         if (!isStackMode || level === state.activeFloor || isSelected) {
           const rcx = +(p.center_x_pct + stackShiftX + ex).toFixed(2);
           const rcy = +(p.center_y_pct + stackShiftY + ey).toFixed(2);
@@ -1114,47 +1246,52 @@
           }
           txt.setAttribute("fill", isSelected ? "#fef08a" : "#ffffff");
           const isSmallRoom = (p.width_pct < 3.1 || p.height_pct < 3.6);
-          const fontSize = isSelected ? (isSmallRoom ? "0.66" : "0.80") : ((isFac || isBridge) ? "0.85" : (isSmallRoom ? "0.48" : "0.64"));
+          const fontSize = isSelected ? (isSmallRoom ? "0.62" : "0.78") : ((isFac || isBridge) ? "0.85" : (isSmallRoom ? "0.45" : "0.62"));
           txt.setAttribute("font-size", fontSize);
           txt.setAttribute("font-weight", "800");
           txt.setAttribute("paint-order", "stroke");
           txt.setAttribute("stroke", "rgba(15,23,42,0.85)");
-          txt.setAttribute("stroke-width", isSmallRoom ? "0.14" : "0.18");
+          txt.setAttribute("stroke-width", isSmallRoom ? "0.13" : "0.17");
           txt.style.pointerEvents = "none";
 
           if (isFac || isBridge) {
             txt.textContent = p.icon || p.room_no;
           } else if (isWing) {
-            txt.textContent = p.block.replace("Block ", "BLOK ");
+            txt.textContent = WING_DISPLAY_MAP[p.block] || p.block.replace("Block ", "BLOK ");
+          } else if (p.id === "A1_A_2") {
+            txt.textContent = "Lobby";
           } else {
             const shortName = p.name
               .replace("Artificial Intelligence", "AI")
               .replace("Software Engineering", "SE")
               .replace("Lecture Room", "BK")
               .replace("Programming", "Prog")
-              .replace("Multimedia", "Multimedia")
+              .replace("Multimedia", "MM")
+              .replace("BIOCORE Research Lab", "BIOCORE")
+              .replace("OPTIMASS Research Lab", "OPTIMASS")
               .replace("Research Lab", "Lab")
               .replace("Virtual Reality", "VR")
               .replace("Cybersecurity Competence Center", "Cyber Security")
               .replace("Administrative Discussion Room", "Admin Discussion")
               .replace("Students' Common Room", "Common Room")
+              .replace("Students' Workshop", "Workshop")
               .replace("Computer Games Lab", "Games Lab")
-              .replace("Systems and Hardware Lab", "Systems & HW Lab");
+              .replace("Systems and Hardware Lab", "Sys & HW Lab");
 
             if (isSmallRoom) {
-              txt.textContent = shortName.length > 10 ? p.room_no : shortName;
+              txt.textContent = shortName.length > 13 ? p.room_no : shortName;
             } else {
               const tspan1 = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
               tspan1.setAttribute("x", rcx);
               tspan1.setAttribute("dy", "-0.38em");
-              tspan1.setAttribute("font-size", (+fontSize * 0.88).toFixed(2));
+              tspan1.setAttribute("font-size", (+fontSize * 0.86).toFixed(2));
               tspan1.setAttribute("fill", isSelected ? "#fde047" : "#e2e8f0");
               tspan1.textContent = p.room_no;
 
               const tspan2 = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
               tspan2.setAttribute("x", rcx);
               tspan2.setAttribute("dy", "1.15em");
-              tspan2.textContent = shortName.length > 15 ? shortName.slice(0, 14) + "…" : shortName;
+              tspan2.textContent = shortName.length > 16 ? shortName.slice(0, 15) + "…" : shortName;
 
               txt.appendChild(tspan1);
               txt.appendChild(tspan2);
@@ -1173,14 +1310,15 @@
       slabGroup.innerHTML = "";
       extrudeGroup.innerHTML = "";
 
-      const isPureVector = (state.viewMode === "GEOJSON_3D");
+      const isPureVector = (state.viewMode === "GEOJSON_3D" || state.viewMode === "HYBRID_3D");
       const isStackMode = (state.viewMode === "STACK_4F");
-      const show3DPrisms = true;
+      const show3DPrisms = (state.viewMode !== "PLAN_2D");
+      const activeRoute = state.selectedRoom ? calculateFullRoute(state.selectedRoom) : null;
 
       const slabEdgeEl = document.querySelector(".slab-3d-edge");
       if (isPureVector || isStackMode) {
         floorPlanImage.style.opacity = "0.0";
-        mapViewport.style.background = "#0f172a";
+        mapViewport.style.background = isStackMode ? "#0f172a" : "#e9eef5";
         mapStage.style.background = "transparent";
         mapStage.style.boxShadow = "none";
         if (slabEdgeEl) slabEdgeEl.style.display = "none";
@@ -1200,22 +1338,25 @@
         [1, 2, 3, 4].forEach(lvl => {
           renderSingleFloorGeoJson3D(lvl, levelOffsets[lvl], slabGroup, extrudeGroup, true, true);
         });
-        // Draw vertical 3D floor-transition connector beam across all 4 stacked floors (Stairs prioritized)
+        // Draw vertical 3D floor-transition connector beam spanning exact startFloor -> destFloor (Stairs prioritized)
         const rad = (state.rotateZ * Math.PI) / 180;
         const aspect = 778.0 / 1100.0;
-        const activeRoute = state.selectedRoom ? calculateFullRoute(state.selectedRoom) : null;
         const beamNode = (activeRoute && !activeRoute.sameFloor && activeRoute.viaNode && CORRIDOR_NODES[activeRoute.viaNode])
           ? CORRIDOR_NODES[activeRoute.viaNode]
           : { x: 46.0, y: 37.8 };
+        const fA = (activeRoute && !activeRoute.sameFloor && activeRoute.startInfo) ? activeRoute.startInfo.floor : 1;
+        const fB = (activeRoute && !activeRoute.sameFloor && state.selectedRoom) ? state.selectedRoom.floor : 4;
+        const offA = levelOffsets[Math.min(fA, fB)] ?? -18.0;
+        const offB = levelOffsets[Math.max(fA, fB)] ?? 18.0;
         const beamStroke = state.routeMode === "STAIRS" ? "#f59e0b" : "#38bdf8";
-        const pBot = [+(beamNode.x - Math.sin(rad) * (-18.0) * aspect).toFixed(2), +(beamNode.y - Math.cos(rad) * (-18.0)).toFixed(2)];
-        const pTop = [+(beamNode.x - Math.sin(rad) * (18.0) * aspect).toFixed(2), +(beamNode.y - Math.cos(rad) * (18.0)).toFixed(2)];
+        const pBot = [+(beamNode.x - Math.sin(rad) * offA * aspect).toFixed(2), +(beamNode.y - Math.cos(rad) * offA).toFixed(2)];
+        const pTop = [+(beamNode.x - Math.sin(rad) * offB * aspect).toFixed(2), +(beamNode.y - Math.cos(rad) * offB).toFixed(2)];
         const vertBeam = document.createElementNS("http://www.w3.org/2000/svg", "line");
         vertBeam.setAttribute("x1", pBot[0]); vertBeam.setAttribute("y1", pBot[1]);
         vertBeam.setAttribute("x2", pTop[0]); vertBeam.setAttribute("y2", pTop[1]);
         vertBeam.setAttribute("stroke", beamStroke);
-        vertBeam.setAttribute("stroke-width", "0.75");
-        vertBeam.setAttribute("stroke-dasharray", "1.2 0.8");
+        vertBeam.setAttribute("stroke-width", "0.85");
+        vertBeam.setAttribute("stroke-dasharray", "1.1 0.7");
         extrudeGroup.appendChild(vertBeam);
       } else {
         renderSingleFloorGeoJson3D(state.activeFloor, 0, slabGroup, extrudeGroup, isPureVector, false);
@@ -1437,6 +1578,82 @@
       }
     }
 
+    function samplePolylineBreadcrumbs(polyCoords, spacingScreenPct = 1.35, chevronEvery = 4) {
+      if (!Array.isArray(polyCoords) || polyCoords.length < 2) return [];
+      const aspX = 1100.0 / 778.0; // SVG viewBox 100x100 on 1100x778 stage
+      const items = [];
+      let accum = 0;
+      let nextTarget = spacingScreenPct * 0.55;
+      let count = 0;
+
+      for (let i = 0; i < polyCoords.length - 1; i++) {
+        const p0 = polyCoords[i], p1 = polyCoords[i + 1];
+        const dx = p1.x - p0.x, dy = p1.y - p0.y;
+        const segVisualLen = Math.hypot(dx * aspX, dy);
+        if (segVisualLen < 0.05) continue;
+
+        const ux = (dx * aspX) / segVisualLen;
+        const uy = dy / segVisualLen;
+
+        while (nextTarget <= accum + segVisualLen - 0.15) {
+          const t = (nextTarget - accum) / segVisualLen;
+          const x = +(p0.x + dx * t).toFixed(2);
+          const y = +(p0.y + dy * t).toFixed(2);
+          count++;
+          items.push({
+            kind: (count % chevronEvery === 0) ? "chevron" : "dot",
+            x, y, ux, uy, index: count - 1
+          });
+          nextTarget += spacingScreenPct;
+        }
+        accum += segVisualLen;
+      }
+      return items;
+    }
+
+    function renderIoiRouteBreadcrumbs(polyCoords) {
+      if (!routePathGroup) return;
+      routePathGroup.innerHTML = "";
+      if (!Array.isArray(polyCoords) || polyCoords.length < 2) return;
+
+      const asp = 778.0 / 1100.0; // aspect correction so dots & chevrons render un-stretched in 1100x778 SVG
+      const samples = samplePolylineBreadcrumbs(polyCoords, 1.45, 4);
+      samples.forEach(s => {
+        if (s.kind === "dot") {
+          const dot = createSvgEl("ellipse", {
+            cx: s.x, cy: s.y,
+            rx: +(0.36 * asp).toFixed(3), ry: "0.36",
+            fill: "#dc2626", stroke: "#ffffff", "stroke-width": "0.10",
+            class: "ioi-route-crumb"
+          });
+          dot.dataset.crumbIdx = String(s.index);
+          routePathGroup.appendChild(dot);
+        } else {
+          // Circular black disc with crisp white directional chevron arrow pointing along corridor
+          const rx = +(0.60 * asp).toFixed(3), ry = "0.60";
+          routePathGroup.appendChild(createSvgEl("ellipse", {
+            cx: s.x, cy: s.y, rx, ry,
+            fill: "#0f172a", stroke: "#ffffff", "stroke-width": "0.13"
+          }));
+          const px = -s.uy, py = s.ux;
+          const tipLen = 0.36, backLen = 0.24, halfW = 0.25;
+          const toPt = (fwd, lat) => [
+            +(s.x + (s.ux * fwd + px * lat) * asp).toFixed(2),
+            +(s.y + (s.uy * fwd + py * lat)).toFixed(2)
+          ];
+          const pTip = toPt(tipLen, 0);
+          const pL = toPt(-backLen, halfW);
+          const pN = toPt(-backLen * 0.32, 0);
+          const pR = toPt(-backLen, -halfW);
+          const chev = createSvgEl("polygon", {
+            points: `${pTip[0]},${pTip[1]} ${pL[0]},${pL[1]} ${pN[0]},${pN[1]} ${pR[0]},${pR[1]}`,
+            fill: "#ffffff"
+          });
+          routePathGroup.appendChild(chev);
+        }
+      });
+    }
+
     function renderMapAndRoute() {
       floorPlanImage.src = FLOOR_IMAGES[state.activeFloor];
       syncRoutePlannerInputs();
@@ -1498,6 +1715,7 @@
       if (!state.selectedRoom) {
         routeShadowLine.setAttribute("points", "");
         routeActiveLine.setAttribute("points", "");
+        if (routePathGroup) routePathGroup.innerHTML = "";
         destMarker.classList.add("hidden");
         btnSwitchDestFloor.classList.add("hidden");
         if (state.startRoom && state.startRoom.floor === state.activeFloor) {
@@ -1519,32 +1737,35 @@
       const routeData = calculateFullRoute(room);
 
       // Update Top Telemetry Bar
+      const etaMins = routeData.totalMeters === 0 ? 0 : Math.max(1, Math.round(routeData.estSeconds / 60));
       document.getElementById("selectedRoomTitle").textContent = routeData.customStart
         ? `${routeData.customStart.name} → ${room.name}`
         : `${room.name} (${room.malay})`;
       document.getElementById("selectedRoomSubtitle").textContent = routeData.customStart
-        ? `Aras ${routeData.customStart.floor} → Aras ${room.floor} • ${routeData.totalMeters} m • ~${routeData.estSeconds} sec`
-        : `Aras ${room.floor} • ${room.block} • Room ${room.roomNo} • Category: ${room.cat}`;
+        ? `Aras ${routeData.customStart.floor} → Aras ${room.floor} • ${etaMins} min (${routeData.totalMeters} m)`
+        : `Aras ${room.floor} • ${room.block} • Room ${room.roomNo} • ${etaMins} min (${routeData.totalMeters} m)`;
 
       const getShift = getStackShiftForFloor;
 
       if (state.viewMode === "STACK_4F") {
         btnSwitchDestFloor.classList.add("hidden");
         const destShift = getShift(room.floor);
-        let polyCoords = [];
+        let dPts = routeData.pts.map(p => ({ x: p.x + destShift.dx, y: p.y + destShift.dy }));
         if (routeData.startPts && !routeData.sameFloor) {
           const startShift = getShift(routeData.startInfo.floor);
           const sPts = routeData.startPts.map(p => ({ x: p.x + startShift.dx, y: p.y + startShift.dy }));
-          const dPts = routeData.pts.map(p => ({ x: p.x + destShift.dx, y: p.y + destShift.dy }));
-          polyCoords = [...sPts, ...dPts];
+          renderIoiRouteBreadcrumbs(sPts);
+          const tmpSaved = routePathGroup ? routePathGroup.innerHTML : "";
+          renderIoiRouteBreadcrumbs(dPts);
+          if (routePathGroup) routePathGroup.innerHTML = tmpSaved + routePathGroup.innerHTML;
           startMarker.style.left = +sPts[0].x.toFixed(2) + "%";
           startMarker.style.top = +sPts[0].y.toFixed(2) + "%";
         } else {
-          polyCoords = routeData.pts.map(p => ({ x: p.x + destShift.dx, y: p.y + destShift.dy }));
-          startMarker.style.left = +polyCoords[0].x.toFixed(2) + "%";
-          startMarker.style.top = +polyCoords[0].y.toFixed(2) + "%";
+          renderIoiRouteBreadcrumbs(dPts);
+          startMarker.style.left = +dPts[0].x.toFixed(2) + "%";
+          startMarker.style.top = +dPts[0].y.toFixed(2) + "%";
         }
-        const polyPoints = polyCoords.map(p => `${+p.x.toFixed(2)},${+p.y.toFixed(2)}`).join(" ");
+        const polyPoints = dPts.map(p => `${+p.x.toFixed(2)},${+p.y.toFixed(2)}`).join(" ");
         routeShadowLine.setAttribute("points", polyPoints);
         routeActiveLine.setAttribute("points", polyPoints);
         startMarker.classList.remove("hidden");
@@ -1565,6 +1786,7 @@
         const polyPoints = routeData.pts.map(p => `${+p.x.toFixed(2)},${+p.y.toFixed(2)}`).join(" ");
         routeShadowLine.setAttribute("points", polyPoints);
         routeActiveLine.setAttribute("points", polyPoints);
+        renderIoiRouteBreadcrumbs(routeData.pts);
 
         const startPt = routeData.pts[0];
         startMarker.style.left = +startPt.x.toFixed(2) + "%";
@@ -1583,6 +1805,7 @@
         const polyPoints = routeData.startPts.map(p => `${+p.x.toFixed(2)},${+p.y.toFixed(2)}`).join(" ");
         routeShadowLine.setAttribute("points", polyPoints);
         routeActiveLine.setAttribute("points", polyPoints);
+        renderIoiRouteBreadcrumbs(routeData.startPts);
 
         const startPt = routeData.startPts[0];
         startMarker.style.left = +startPt.x.toFixed(2) + "%";
@@ -1590,12 +1813,13 @@
         startMarker.classList.remove("hidden");
         destMarker.classList.add("hidden");
       } else {
-        // Currently viewing another floor
+        // Currently viewing an intermediate staircase floor
         btnSwitchDestFloor.textContent = `Switch to Aras ${room.floor} Map`;
         btnSwitchDestFloor.dataset.targetFloor = String(room.floor);
         btnSwitchDestFloor.classList.remove("hidden");
         routeShadowLine.setAttribute("points", "");
         routeActiveLine.setAttribute("points", "");
+        if (routePathGroup) routePathGroup.innerHTML = "";
         startMarker.classList.add("hidden");
         destMarker.classList.add("hidden");
       }
@@ -1717,6 +1941,8 @@
     function selectRoom(roomId, autoSwitchFloor = true) {
       const room = findFacilityOrRoom(roomId);
       if (!room) return;
+      if (typeof stopRobotSimulation === "function") stopRobotSimulation(true);
+      document.getElementById("robotAvatar")?.classList.add("hidden");
       state.selectedRoom = room;
       if (autoSwitchFloor) {
         state.activeFloor = room.floor;
@@ -1728,6 +1954,8 @@
     }
 
     function setStartRoom(roomId, autoSwitchToDest = false) {
+      if (typeof stopRobotSimulation === "function") stopRobotSimulation(true);
+      document.getElementById("robotAvatar")?.classList.add("hidden");
       if (!roomId) {
         state.startRoom = null;
       } else {
@@ -1759,6 +1987,8 @@
     }
 
     function swapStartAndDest() {
+      if (typeof stopRobotSimulation === "function") stopRobotSimulation(true);
+      document.getElementById("robotAvatar")?.classList.add("hidden");
       const prevDest = state.selectedRoom;
       const prevStart = state.startRoom
         || FTMK_ROOMS.find(r => r.id === (state.startKey === "A1_CACT" ? "A1_A_1" : "A1_A_2"));
@@ -1963,6 +2193,15 @@
       return Math.min(1.25, Math.max(0.55, Math.min((vw - 24) / 920, (vh - 24) / 650)));
     }
 
+    function applyStageTransformCssOnly() {
+      mapStage.classList.toggle("is-3d-active", state.is3D);
+      if (state.is3D && state.tiltX > 0) {
+        mapStage.style.transform = `translate3d(${state.panX.toFixed(1)}px, ${state.panY.toFixed(1)}px, 0px) rotateX(${state.tiltX}deg) rotateZ(${state.rotateZ}deg)`;
+      } else {
+        mapStage.style.transform = `translate(${state.panX.toFixed(1)}px, ${state.panY.toFixed(1)}px) rotate(${state.rotateZ}deg)`;
+      }
+    }
+
     function applyTransform() {
       const fitScale = getBaseFitScale();
       const effZoom = +(state.zoom * fitScale).toFixed(4);
@@ -1973,33 +2212,66 @@
       mapStage.style.width = stageW + "px";
       mapStage.style.height = stageH + "px";
 
-      mapStage.classList.toggle("is-3d-active", state.is3D);
-      if (state.is3D && state.tiltX > 0) {
-        mapStage.style.transform = `translate3d(${state.panX.toFixed(1)}px, ${state.panY.toFixed(1)}px, 0px) rotateX(${state.tiltX}deg) rotateZ(${state.rotateZ}deg)`;
-      } else {
-        mapStage.style.transform = `translate(${state.panX.toFixed(1)}px, ${state.panY.toFixed(1)}px) rotate(${state.rotateZ}deg)`;
-      }
+      applyStageTransformCssOnly();
 
       btnToggle3D.textContent = state.is3D ? "2D" : "3D";
       btnToggle3D.className = state.is3D
         ? "w-10 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] shadow"
         : "w-10 h-8 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-[11px] shadow";
       renderGeoJson3DExtrusion();
+      if (state.viewMode === "STACK_4F" && state.selectedRoom) {
+        const rd = calculateFullRoute(state.selectedRoom);
+        const dstShift = getStackShiftForFloor(state.selectedRoom.floor);
+        const dPts = rd.pts.map(p => ({ x: p.x + dstShift.dx, y: p.y + dstShift.dy }));
+        if (rd.startPts && !rd.sameFloor) {
+          const stShift = getStackShiftForFloor(rd.startInfo.floor);
+          const sPts = rd.startPts.map(p => ({ x: p.x + stShift.dx, y: p.y + stShift.dy }));
+          renderIoiRouteBreadcrumbs(sPts);
+          const tmp = routePathGroup ? routePathGroup.innerHTML : "";
+          renderIoiRouteBreadcrumbs(dPts);
+          if (routePathGroup) routePathGroup.innerHTML = tmp + routePathGroup.innerHTML;
+          startMarker.style.left = +sPts[0].x.toFixed(2) + "%";
+          startMarker.style.top = +sPts[0].y.toFixed(2) + "%";
+        } else {
+          renderIoiRouteBreadcrumbs(dPts);
+          startMarker.style.left = +dPts[0].x.toFixed(2) + "%";
+          startMarker.style.top = +dPts[0].y.toFixed(2) + "%";
+        }
+        const pp = dPts.map(p => `${+p.x.toFixed(2)},${+p.y.toFixed(2)}`).join(" ");
+        routeShadowLine.setAttribute("points", pp);
+        routeActiveLine.setAttribute("points", pp);
+        destMarker.style.left = +(state.selectedRoom.x + dstShift.dx).toFixed(2) + "%";
+        destMarker.style.top = +(state.selectedRoom.y + dstShift.dy).toFixed(2) + "%";
+      }
       updateBillboardOrientation();
     }
 
-    function focusMapOnPct(xPct, yPct, targetZoom = null) {
-      if (targetZoom !== null) state.zoom = targetZoom;
+    function computePanForPct(xPct, yPct, zoomOverride = null) {
+      const z = zoomOverride !== null ? zoomOverride : state.zoom;
       const fitScale = getBaseFitScale();
-      const effZoom = state.zoom * fitScale;
+      const effZoom = z * fitScale;
       const dxStage = ((50.0 - xPct) / 100.0) * 1100.0 * effZoom;
       const dyStage = ((50.0 - yPct) / 100.0) * 778.0 * effZoom;
       const rad = (state.rotateZ * Math.PI) / 180.0;
       const rx = dxStage * Math.cos(rad) - dyStage * Math.sin(rad);
       const ry = dxStage * Math.sin(rad) + dyStage * Math.cos(rad);
       const tiltCos = state.is3D ? Math.cos((state.tiltX * Math.PI) / 180.0) : 1.0;
-      state.panX = Math.round(rx);
-      state.panY = Math.round(ry * tiltCos);
+      return { panX: rx, panY: ry * tiltCos };
+    }
+
+    function smoothFollowMapOnPct(xPct, yPct, dt = 0.016) {
+      const target = computePanForPct(xPct, yPct);
+      const alpha = Math.min(1.0, 1.0 - Math.exp(-7.5 * Math.max(0.001, dt)));
+      state.panX += (target.panX - state.panX) * alpha;
+      state.panY += (target.panY - state.panY) * alpha;
+      applyStageTransformCssOnly();
+    }
+
+    function focusMapOnPct(xPct, yPct, targetZoom = null) {
+      if (targetZoom !== null) state.zoom = targetZoom;
+      const target = computePanForPct(xPct, yPct);
+      state.panX = Math.round(target.panX);
+      state.panY = Math.round(target.panY);
       applyTransform();
     }
 
@@ -2049,10 +2321,14 @@
       if (!isDragging) return;
       if (Math.hypot(e.clientX - (startX + state.panX), e.clientY - (startY + state.panY)) > 5) {
         dragMoved = true;
+        if (state.robotSimCtrl && state.robotSimCtrl.active && state.followCamera) {
+          state.followCamera = false;
+          if (typeof updateFollowCameraButtonUi === "function") updateFollowCameraButtonUi();
+        }
       }
       state.panX = e.clientX - startX;
       state.panY = e.clientY - startY;
-      applyTransform();
+      applyStageTransformCssOnly();
     });
 
     window.addEventListener("mouseup", (e) => {
@@ -2103,10 +2379,16 @@
         e.preventDefault();
         const dx = e.touches[0].clientX - startX;
         const dy = e.touches[0].clientY - startY;
-        if (Math.hypot(dx - state.panX, dy - state.panY) > 6) touchMoved = true;
+        if (Math.hypot(dx - state.panX, dy - state.panY) > 6) {
+          touchMoved = true;
+          if (state.robotSimCtrl && state.robotSimCtrl.active && state.followCamera) {
+            state.followCamera = false;
+            if (typeof updateFollowCameraButtonUi === "function") updateFollowCameraButtonUi();
+          }
+        }
         state.panX = dx;
         state.panY = dy;
-        applyTransform();
+        applyStageTransformCssOnly();
       } else if (touchMode === "pinch_rotate" && e.touches.length === 2) {
         e.preventDefault();
         // 1. Two-finger close & open -> Zoom in and out
@@ -2380,153 +2662,376 @@
     });
 
     // =========================================================================
-    // ROBOT ESCORT ANIMATION ALONG CORRIDOR WAYPOINTS
+    // ROBOT ESCORT ANIMATION ALONG CORRIDOR WAYPOINTS (deltaTime + 3D STAIR CLIMB)
     // =========================================================================
-    function startRobotSimulation() {
-      if (!state.selectedRoom) return;
-      const room = state.selectedRoom;
-      const routeData = calculateFullRoute(room);
-      const robotEl = document.getElementById("robotAvatar");
-      const badgeEl = document.getElementById("robotAvatarBadge");
-      const stepsEl = document.getElementById("routeStepsBar");
-      if (!robotEl) return;
+    function updateFollowCameraButtonUi() {
+      const btn = document.getElementById("btnFollowCamera");
+      if (!btn) return;
+      btn.className = state.followCamera
+        ? "px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white shadow transition"
+        : "px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 border border-slate-600 transition";
+    }
 
-      if (state.robotAnimTimer) cancelAnimationFrame(state.robotAnimTimer);
+    function hideStairTransitionBanner() {
+      const banner = document.getElementById("stairTransitionBanner");
+      if (banner) banner.classList.add("hidden");
+    }
+
+    function showStairTransitionBanner(mode, fromFloor, toFloor, targetFloor, startFloor) {
+      const banner = document.getElementById("stairTransitionBanner");
+      const titleEl = document.getElementById("stairBannerTitle");
+      const arrowL = document.getElementById("stairArrowLeft");
+      const arrowR = document.getElementById("stairArrowRight");
+      const iconEl = document.getElementById("stairCenterIcon");
+      const progEl = document.getElementById("stairFloorProgress");
+      if (!banner) return;
+
+      const goingUp = targetFloor > startFloor;
+      const arrowChar = mode === "LIFT" ? (goingUp ? "▲" : "▼") : (goingUp ? "↑" : "↓");
+      const arrowCls = goingUp ? "stair-arrow-up" : "stair-arrow-down";
+      if (titleEl) {
+        titleEl.textContent = mode === "LIFT"
+          ? `Take the Lift to Aras ${targetFloor}`
+          : `Take the Stairs to Aras ${targetFloor}`;
+      }
+      if (arrowL) { arrowL.textContent = arrowChar; arrowL.className = arrowCls; }
+      if (arrowR) { arrowR.textContent = arrowChar; arrowR.className = arrowCls; }
+      if (iconEl) iconEl.textContent = mode === "LIFT" ? "↕" : "🪜";
+
+      if (progEl) {
+        const floors = [];
+        const step = goingUp ? 1 : -1;
+        for (let f = startFloor; f !== targetFloor + step; f += step) {
+          floors.push(f === toFloor ? `[Aras ${f}]` : `Aras ${f}`);
+        }
+        progEl.textContent = floors.join("  ▸  ");
+      }
+      banner.classList.remove("hidden");
+    }
+
+    function stopRobotSimulation(resetUi = true) {
+      if (state.robotAnimTimer) {
+        cancelAnimationFrame(state.robotAnimTimer);
+        state.robotAnimTimer = null;
+      }
       if (state.robotTransitionTimer) {
         clearTimeout(state.robotTransitionTimer);
         state.robotTransitionTimer = null;
       }
-
-      const viaShort = state.routeMode === "LIFT" ? "Lift" : "Stairs";
-      const viaLong = routeData.viaLabel || (state.routeMode === "LIFT" ? "Block A Lift" : "Nearest Stairs");
-      const legs = [];
-
-      if (!routeData.sameFloor && routeData.startPts && routeData.startPts.length > 0) {
-        legs.push({
-          floor: routeData.startInfo.floor,
-          pts: routeData.startPts,
-          badge: `Aras ${routeData.startInfo.floor} → ${viaShort}`,
-          stepHtml: `<span class="font-bold text-sky-400">Step 1 (Aras ${routeData.startInfo.floor}):</span> Starting from <strong>${routeData.startInfo.label}</strong> → Walking to <strong>${viaLong}</strong>...`
-        });
+      state.robotPaused = false;
+      state.robotSimCtrl = null;
+      hideStairTransitionBanner();
+      if (resetUi) {
+        const simBtn = document.getElementById("btnSimulateRobot");
+        const fill = document.getElementById("simProgressFill");
+        if (simBtn) simBtn.textContent = "▶ Distance";
+        if (fill) fill.style.width = "0%";
       }
-      if (routeData.pts && routeData.pts.length > 0) {
-        legs.push({
-          floor: room.floor,
-          pts: routeData.pts,
-          badge: `Aras ${room.floor} → ${room.name}`,
-          stepHtml: !routeData.sameFloor
-            ? `<span class="font-bold text-amber-400">Step 2 (Aras ${room.floor}):</span> Exiting <strong>${viaLong}</strong> → Walking to <strong>${room.name}</strong>...`
-            : `<span class="font-bold text-emerald-400">Escorting (${routeData.totalMeters}m):</span> Walking from <strong>${routeData.startInfo.label}</strong> → <strong>${room.name}</strong>...`
-        });
-      }
-      if (legs.length === 0) return;
-
-      robotEl.classList.remove("hidden");
-      const speedPctPerFrame = 0.28;
-
-      function runLeg(legIndex) {
-        const leg = legs[legIndex];
-        const pts = leg.pts;
-
-        if (state.viewMode !== "STACK_4F") {
-          if (state.activeFloor !== leg.floor) {
-            state.activeFloor = leg.floor;
-          }
-          renderMapAndRoute();
-          focusRouteLegOnFloor(pts);
-        }
-
-        const shift = getStackShiftForFloor(leg.floor);
-        const setAvatarPos = (p) => {
-          robotEl.style.left = +(p.x + shift.dx).toFixed(2) + "%";
-          robotEl.style.top = +(p.y + shift.dy).toFixed(2) + "%";
-        };
-
-        setAvatarPos(pts[0]);
-        if (badgeEl) badgeEl.textContent = leg.badge;
-        if (stepsEl) stepsEl.innerHTML = leg.stepHtml;
-        window.__SIMULATION_STATE = {
-          active: true,
-          routeMode: state.routeMode,
-          viaLabel: viaLong,
-          legIndex,
-          totalLegs: legs.length,
-          currentFloor: leg.floor,
-          activeFloor: state.activeFloor
-        };
-
-        function finishLeg() {
-          setAvatarPos(pts[pts.length - 1]);
-          if (legIndex + 1 < legs.length) {
-            const nextLeg = legs[legIndex + 1];
-            const viaIcon = state.routeMode === "LIFT" ? "↕" : "🪜";
-            if (badgeEl) badgeEl.textContent = `${viaIcon} ${viaShort} → Aras ${nextLeg.floor}`;
-            if (stepsEl) {
-              stepsEl.innerHTML = `<span class="font-bold text-amber-400">Changing Floor:</span> Taking <strong>${viaLong}</strong> from <strong>Aras ${leg.floor}</strong> to <strong>Aras ${nextLeg.floor}</strong>...`;
-            }
-            state.robotTransitionTimer = setTimeout(() => {
-              state.robotTransitionTimer = null;
-              runLeg(legIndex + 1);
-            }, 550);
-          } else {
-            if (badgeEl) badgeEl.textContent = `✓ Arrived (${routeData.totalMeters}m)`;
-            if (stepsEl) {
-              stepsEl.innerHTML = `<span class="font-bold text-emerald-400">Arrived (${routeData.totalMeters}m):</span> Reached <strong>${room.name} (Aras ${room.floor}, ${room.block})</strong> from <strong>${routeData.startInfo.label}</strong>.`;
-            }
-            window.__SIMULATION_STATE = {
-              active: false,
-              arrived: true,
-              routeMode: state.routeMode,
-              viaLabel: viaLong,
-              legIndex,
-              totalLegs: legs.length,
-              currentFloor: leg.floor,
-              activeFloor: state.activeFloor
-            };
-          }
-        }
-
-        if (pts.length < 2) {
-          finishLeg();
-          return;
-        }
-
-        let segIndex = 0;
-        let segProgress = 0;
-
-        function stepRobot() {
-          const p0 = pts[segIndex];
-          const p1 = pts[segIndex + 1];
-          const segLen = Math.max(0.01, Math.hypot(p1.x - p0.x, p1.y - p0.y));
-          segProgress += speedPctPerFrame / segLen;
-
-          if (segProgress >= 1.0) {
-            segIndex++;
-            segProgress = 0;
-            if (segIndex >= pts.length - 1) {
-              finishLeg();
-              return;
-            }
-          }
-          const curP0 = pts[segIndex];
-          const curP1 = pts[segIndex + 1];
-          if (badgeEl) {
-            const onBridge = (curP0.id && curP0.id.includes("_BRIDGE_")) || (curP1.id && curP1.id.includes("_BRIDGE_"));
-            badgeEl.textContent = onBridge ? "🌉 Crossing Bridge" : leg.badge;
-          }
-          setAvatarPos({
-            x: curP0.x + (curP1.x - curP0.x) * segProgress,
-            y: curP0.y + (curP1.y - curP0.y) * segProgress
-          });
-          state.robotAnimTimer = requestAnimationFrame(stepRobot);
-        }
-        state.robotAnimTimer = requestAnimationFrame(stepRobot);
-      }
-
-      runLeg(0);
     }
 
+    function buildRobotSimulationTimeline(routeData, room, routeMode, stairSpecs) {
+      const phases = [];
+      let cumMeters = 0;
+      const viaNode = routeData.viaNode;
+      const viaLabel = routeData.viaLabel || (routeMode === "LIFT" ? "Block A Lift" : "Nearest Stairs");
+      const walkSpeedMps = Math.max(4.5, Math.min(8.5, Math.max(routeData.totalMeters, 10) / 9.5));
+      const climbSpeedMps = 3.2;
+
+      const pushWalkSegments = (pts, floor) => {
+        if (!Array.isArray(pts) || pts.length < 2) return;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i], p1 = pts[i + 1];
+          const segMeters = Math.hypot(p1.x - p0.x, p1.y - p0.y) * PCT_TO_METERS;
+          if (segMeters < 0.02) continue;
+          const isBridge = Boolean((p0.id && p0.id.includes("_BRIDGE_")) || (p1.id && p1.id.includes("_BRIDGE_")));
+          const duration = Math.max(0.14, segMeters / walkSpeedMps);
+          phases.push({
+            kind: "walk",
+            floor,
+            p0,
+            p1,
+            isBridge,
+            meters: segMeters,
+            cumStartM: cumMeters,
+            cumEndM: cumMeters + segMeters,
+            duration
+          });
+          cumMeters += segMeters;
+        }
+      };
+
+      if (!routeData.sameFloor && routeData.startPts) {
+        pushWalkSegments(routeData.startPts, routeData.startInfo.floor);
+        const startF = routeData.startInfo.floor;
+        const targetF = room.floor;
+        const stepDir = targetF > startF ? 1 : -1;
+        const spec = Array.isArray(stairSpecs) ? stairSpecs.find(s => s.wp === viaNode) : null;
+        const anchorPt = (viaNode && CORRIDOR_NODES[viaNode]) ? CORRIDOR_NODES[viaNode] : { x: 46.0, y: 37.8 };
+        for (let f = startF; f !== targetF; f += stepDir) {
+          const stepMeters = 6.5;
+          phases.push({
+            kind: "climb",
+            mode: routeMode,
+            fromFloor: f,
+            toFloor: f + stepDir,
+            startFloor: startF,
+            targetFloor: targetF,
+            dir: stepDir,
+            viaNode,
+            viaLabel,
+            stairSpec: spec || null,
+            anchorPt,
+            meters: stepMeters,
+            cumStartM: cumMeters,
+            cumEndM: cumMeters + stepMeters,
+            duration: stepMeters / climbSpeedMps
+          });
+          cumMeters += stepMeters;
+        }
+      }
+
+      pushWalkSegments(routeData.pts, room.floor);
+      return {
+        phases,
+        totalRawMeters: cumMeters,
+        totalDuration: phases.reduce((acc, p) => acc + p.duration, 0)
+      };
+    }
+
+    function startRobotSimulation() {
+      if (!state.selectedRoom) return;
+      const simBtn = document.getElementById("btnSimulateRobot");
+
+      // If currently active and not arrived, toggle Pause/Resume smoothly
+      if (state.robotSimCtrl && state.robotSimCtrl.active && !state.robotSimCtrl.arrived) {
+        state.robotPaused = !state.robotPaused;
+        if (simBtn) simBtn.textContent = state.robotPaused ? "▶ Resume" : "⏸ Pause";
+        if (!state.robotPaused) {
+          state.robotSimCtrl.lastTs = performance.now();
+          state.robotAnimTimer = requestAnimationFrame(state.robotSimCtrl.tick);
+        } else if (state.robotAnimTimer) {
+          cancelAnimationFrame(state.robotAnimTimer);
+          state.robotAnimTimer = null;
+        }
+        return;
+      }
+
+      stopRobotSimulation(false);
+      const room = state.selectedRoom;
+      const routeData = calculateFullRoute(room);
+      const robotEl = document.getElementById("robotAvatar");
+      const headingEl = document.getElementById("robotHeadingArrow");
+      const badgeEl = document.getElementById("robotAvatarBadge");
+      const stepsEl = document.getElementById("routeStepsBar");
+      const fillEl = document.getElementById("simProgressFill");
+      if (!robotEl) return;
+
+      const stairSpecs = window.FTMK_STAIR_SPECS || [];
+      const timeline = buildRobotSimulationTimeline(routeData, room, state.routeMode, stairSpecs);
+      const totalMeters = routeData.totalMeters;
+      const viaLong = routeData.viaLabel || (state.routeMode === "LIFT" ? "Block A Lift" : "Nearest Stairs");
+
+      state.followCamera = true;
+      state.robotPaused = false;
+      updateFollowCameraButtonUi();
+      if (simBtn) simBtn.textContent = "⏸ Pause";
+
+      robotEl.classList.remove("hidden");
+      if (timeline.phases.length === 0) {
+        const s0 = getStackShiftForFloor(room.floor);
+        robotEl.style.left = +(room.x + s0.dx).toFixed(2) + "%";
+        robotEl.style.top = +(room.y + s0.dy).toFixed(2) + "%";
+        if (badgeEl) badgeEl.textContent = `✓ Arrived (0m)`;
+        if (stepsEl) stepsEl.innerHTML = `<span class="font-bold text-emerald-400">Arrived (0m):</span> Already at <strong>${room.name} (Aras ${room.floor})</strong>.`;
+        if (fillEl) fillEl.style.width = "100%";
+        if (simBtn) simBtn.textContent = "↻ Replay";
+        window.__SIMULATION_STATE = { active: false, arrived: true, routeMode: state.routeMode, viaLabel: viaLong, currentFloor: room.floor, activeFloor: state.activeFloor };
+        return;
+      }
+
+      if (state.viewMode !== "STACK_4F" && state.zoom < 1.32) {
+        state.zoom = 1.42;
+      }
+
+      let phaseIndex = 0;
+      let phaseElapsed = 0;
+      let currentAngleDeg = 0;
+      let initializedAngle = false;
+
+      const shortestAngleDelta = (from, to) => ((((to - from) % 360) + 540) % 360) - 180;
+
+      const applyFloorIfNeeded = (targetFloor) => {
+        if (state.viewMode === "STACK_4F") return;
+        if (state.activeFloor !== targetFloor) {
+          state.activeFloor = targetFloor;
+          renderMapAndRoute();
+        }
+      };
+
+      const positionRobotAt = (rawX, rawY, shift, dxScreen, dyScreen, dt) => {
+        const rx = +(rawX + shift.dx).toFixed(2);
+        const ry = +(rawY + shift.dy).toFixed(2);
+        robotEl.style.left = rx + "%";
+        robotEl.style.top = ry + "%";
+
+        if (headingEl && (Math.abs(dxScreen) > 1e-4 || Math.abs(dyScreen) > 1e-4)) {
+          const targetDeg = (Math.atan2(dyScreen, dxScreen) * 180) / Math.PI;
+          if (!initializedAngle) {
+            currentAngleDeg = targetDeg;
+            initializedAngle = true;
+          } else {
+            const blend = Math.min(1.0, 1.0 - Math.exp(-14.0 * Math.max(0.005, dt)));
+            currentAngleDeg += shortestAngleDelta(currentAngleDeg, targetDeg) * blend;
+          }
+          headingEl.style.transform = `translate(-50%, -50%) rotate(${currentAngleDeg.toFixed(1)}deg)`;
+        }
+
+        if (state.followCamera) {
+          smoothFollowMapOnPct(rx, ry, dt);
+        }
+      };
+
+      // Initialize first frame cleanly on start point
+      const pFirst = timeline.phases[0];
+      applyFloorIfNeeded(pFirst.floor || pFirst.fromFloor);
+      if (state.followCamera) {
+        const sInit = getStackShiftForFloor(pFirst.floor || pFirst.fromFloor);
+        const initX = (pFirst.p0 ? pFirst.p0.x : pFirst.anchorPt.x) + sInit.dx;
+        const initY = (pFirst.p0 ? pFirst.p0.y : pFirst.anchorPt.y) + sInit.dy;
+        focusMapOnPct(initX, initY, state.viewMode === "STACK_4F" ? null : Math.max(state.zoom, 1.42));
+      }
+
+      const simCtrl = {
+        active: true,
+        arrived: false,
+        lastTs: performance.now(),
+        tick: (now) => {
+          if (!simCtrl.active || state.robotPaused) return;
+          const dt = Math.min(0.05, Math.max(0.001, (now - simCtrl.lastTs) / 1000));
+          simCtrl.lastTs = now;
+
+          phaseElapsed += dt;
+          while (phaseIndex < timeline.phases.length && phaseElapsed >= timeline.phases[phaseIndex].duration) {
+            phaseElapsed -= timeline.phases[phaseIndex].duration;
+            phaseIndex++;
+          }
+
+          if (phaseIndex >= timeline.phases.length) {
+            hideStairTransitionBanner();
+            const destShift = getStackShiftForFloor(room.floor);
+            positionRobotAt(room.x, room.y, destShift, 0, 0, 0.05);
+            if (badgeEl) badgeEl.textContent = `✓ Arrived (${totalMeters}m)`;
+            if (stepsEl) {
+              stepsEl.innerHTML = `<span class="font-bold text-emerald-400">Arrived (${totalMeters}m):</span> Reached <strong>${room.name} (Aras ${room.floor}, ${room.block})</strong> from <strong>${routeData.startInfo.label}</strong>.`;
+            }
+            if (fillEl) fillEl.style.width = "100%";
+            if (simBtn) simBtn.textContent = "↻ Replay";
+            simCtrl.active = false;
+            simCtrl.arrived = true;
+            window.__SIMULATION_STATE = {
+              active: false, arrived: true, routeMode: state.routeMode, viaLabel: viaLong,
+              currentFloor: room.floor, activeFloor: state.activeFloor
+            };
+            return;
+          }
+
+          const phase = timeline.phases[phaseIndex];
+          const t = Math.min(1.0, Math.max(0.0, phaseElapsed / phase.duration));
+          const coveredRaw = phase.cumStartM + (phase.cumEndM - phase.cumStartM) * t;
+          const pctProgress = timeline.totalRawMeters > 0 ? Math.min(1.0, coveredRaw / timeline.totalRawMeters) : 1.0;
+          const shownMeters = Math.min(totalMeters, Math.round(pctProgress * totalMeters));
+          const remSecs = Math.max(0, Math.round((1.0 - pctProgress) * routeData.estSeconds));
+          if (fillEl) fillEl.style.width = (pctProgress * 100).toFixed(1) + "%";
+
+          if (phase.kind === "walk") {
+            hideStairTransitionBanner();
+            applyFloorIfNeeded(phase.floor);
+            const shift = getStackShiftForFloor(phase.floor);
+            const curX = phase.p0.x + (phase.p1.x - phase.p0.x) * t;
+            const curY = phase.p0.y + (phase.p1.y - phase.p0.y) * t;
+            const dxScr = (phase.p1.x - phase.p0.x) * 11.0;
+            const dyScr = (phase.p1.y - phase.p0.y) * 7.78;
+            positionRobotAt(curX, curY, shift, dxScr, dyScr, dt);
+
+            if (badgeEl) {
+              badgeEl.textContent = phase.isBridge
+                ? `🌉 Bridge (${shownMeters}/${totalMeters}m)`
+                : `Aras ${phase.floor} • ${shownMeters}/${totalMeters}m`;
+            }
+            if (stepsEl) {
+              stepsEl.innerHTML = phase.isBridge
+                ? `<span class="font-bold text-sky-400">Crossing Bridge (Aras ${phase.floor}):</span> ${shownMeters} / ${totalMeters} m (~${remSecs}s left) → <strong>${room.name}</strong>`
+                : `<span class="font-bold text-emerald-400">Escorting (Aras ${phase.floor}):</span> ${shownMeters} / ${totalMeters} m (~${remSecs}s left) → <strong>${room.name}</strong>`;
+            }
+            window.__SIMULATION_STATE = {
+              active: true, routeMode: state.routeMode, viaLabel: viaLong,
+              currentFloor: phase.floor, activeFloor: state.activeFloor, meters: shownMeters
+            };
+          } else {
+            // Visible Step-by-Step 3D Stair Climbing / Lift Floor Transition
+            showStairTransitionBanner(phase.mode, phase.fromFloor, phase.toFloor, phase.targetFloor, phase.startFloor);
+            const dirTxt = phase.dir > 0 ? "Up" : "Down";
+            const viaIcon = phase.mode === "LIFT" ? "↕" : "🪜";
+
+            if (state.viewMode === "STACK_4F") {
+              const s0 = getStackShiftForFloor(phase.fromFloor);
+              const s1 = getStackShiftForFloor(phase.toFloor);
+              const baseX = phase.stairSpec ? phase.stairSpec.cx : phase.anchorPt.x;
+              const baseY = phase.stairSpec ? phase.stairSpec.cy : phase.anchorPt.y;
+              // Zig-zag switchback stair climb wave along vertical stack connector
+              const zig = phase.mode === "STAIRS" ? Math.sin(t * Math.PI * 3.0) * 0.65 : 0;
+              const climbX = baseX + s0.dx + (s1.dx - s0.dx) * t + zig;
+              const climbY = baseY + s0.dy + (s1.dy - s0.dy) * t - (phase.mode === "STAIRS" ? Math.abs(Math.sin(t * Math.PI * 6.0)) * 0.35 : 0);
+              const dxs = ((s1.dx - s0.dx) + zig * 0.2) * 11.0;
+              const dys = (s1.dy - s0.dy) * 7.78;
+              positionRobotAt(climbX, climbY, { dx: 0, dy: 0 }, dxs, dys, dt);
+            } else if (phase.mode === "STAIRS" && phase.stairSpec) {
+              const halfT = t < 0.5 ? (t * 2.0) : ((t - 0.5) * 2.0);
+              const displayFloor = t < 0.5 ? phase.fromFloor : phase.toFloor;
+              applyFloorIfNeeded(displayFloor);
+              const stCorners = makePctRectPoints(phase.stairSpec.cx, phase.stairSpec.cy, phase.stairSpec.w * 0.6, phase.stairSpec.hp * 0.85, phase.stairSpec.ang);
+              const treadStart = { x: (stCorners[3][0] + stCorners[2][0]) * 0.5, y: (stCorners[3][1] + stCorners[2][1]) * 0.5 };
+              const treadEnd = { x: (stCorners[0][0] + stCorners[1][0]) * 0.5, y: (stCorners[0][1] + stCorners[1][1]) * 0.5 };
+              const flightA = phase.dir > 0 ? treadStart : treadEnd;
+              const flightB = phase.dir > 0 ? treadEnd : treadStart;
+              // Smoothly step along stair treads while gently stepping vertically per tread
+              const stepBob = Math.abs(Math.sin(halfT * Math.PI * 5.0)) * -0.28;
+              const curX = flightA.x + (flightB.x - flightA.x) * halfT;
+              const curY = flightA.y + (flightB.y - flightA.y) * halfT + stepBob;
+              positionRobotAt(curX, curY, { dx: 0, dy: 0 }, (flightB.x - flightA.x) * 11.0, (flightB.y - flightA.y) * 7.78, dt);
+            } else {
+              const displayFloor = t < 0.5 ? phase.fromFloor : phase.toFloor;
+              applyFloorIfNeeded(displayFloor);
+              positionRobotAt(phase.anchorPt.x, phase.anchorPt.y, { dx: 0, dy: 0 }, 0, phase.dir > 0 ? -1 : 1, dt);
+            }
+
+            if (badgeEl) {
+              badgeEl.textContent = `${viaIcon} ${dirTxt} Aras ${phase.fromFloor}→${phase.toFloor} (${shownMeters}/${totalMeters}m)`;
+            }
+            if (stepsEl) {
+              stepsEl.innerHTML = `<span class="font-bold text-amber-400">Climbing ${viaLong}:</span> Moving ${dirTxt.toLowerCase()} from <strong>Aras ${phase.fromFloor}</strong> → <strong>Aras ${phase.toFloor}</strong> (${shownMeters}/${totalMeters}m)`;
+            }
+            window.__SIMULATION_STATE = {
+              active: true, climbing: true, routeMode: state.routeMode, viaLabel: viaLong,
+              currentFloor: t < 0.5 ? phase.fromFloor : phase.toFloor, activeFloor: state.activeFloor, meters: shownMeters
+            };
+          }
+
+          state.robotAnimTimer = requestAnimationFrame(simCtrl.tick);
+        }
+      };
+
+      state.robotSimCtrl = simCtrl;
+      state.robotAnimTimer = requestAnimationFrame(simCtrl.tick);
+    }
+
+    document.getElementById("btnFollowCamera")?.addEventListener("click", () => {
+      state.followCamera = !state.followCamera;
+      updateFollowCameraButtonUi();
+    });
+
     function setRouteMode(mode) {
+      stopRobotSimulation(true);
       state.routeMode = (mode === "STAIRS") ? "STAIRS" : "LIFT";
       const btnLift = document.getElementById("btnModeLift");
       const btnStairs = document.getElementById("btnModeStairs");
