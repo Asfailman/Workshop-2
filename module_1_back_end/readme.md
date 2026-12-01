@@ -1,86 +1,97 @@
-# Module 1 Backend (Member 3)
+# Module 1 Backend (`module_1_back_end/`)
 
-Backend skeleton for Module 1: **Conversational AI and Intelligent Guidance**.
-
-This repository covers ONLY Module 1.
-
-## Scope of this Backend
-
-- Receive user message from Android (Member 1).
-- Pass message to AI/NLP logic (Member 2).
-- Look up destination information from the Knowledge Base.
-- Return a guidance reply to Android.
+FastAPI microservice for **Conversational AI, Speech-to-Text, Indoor Routing, and Destination Recommendations** for the FTMK Campus Guidance Bot.
 
 ## Status
+- **Backend API & Services:** Implemented (`FastAPI` + `Ollama` + `Whisper STT` + `Dijkstra Routing` + `RecommendationEngine`)
+- **Knowledge Base:** Populated (`locations.json`, `campus_map.json`, `campus_coordinates.json`, `map_geometry.json`)
+- **API Contract:** Documented in [`docs/api_contract.md`](docs/api_contract.md)
+- **Robot Integration:** Documented in [`../docs/ROBOT_INTEGRATION_GUIDE.md`](../docs/ROBOT_INTEGRATION_GUIDE.md)
 
-- API contract: DRAFT (not final)
-- Backend logic: NOT IMPLEMENTED (placeholders only)
-- Knowledge base: EMPTY (locations.json is `[]`)
+---
 
 ## How to Run
 
-### Option 1 (Easiest — from workspace root `Workshop-2/`):
+### Prerequisites
+1. Install Python dependencies from the repository root (`Workshop-2/`):
+   ```powershell
+   pip install -r requirements.txt
+   ```
+2. Download the Whisper base model (`models/ggml-base.bin`):
+   ```powershell
+   python scripts/setup/download_models.py
+   ```
+3. Ensure **Ollama** is running with `llama3.2:3b` (`ollama pull llama3.2:3b`).
 
-    python scripts/run_backend.py
+### Start the Server
+- **Option 1 (Recommended — from repository root `Workshop-2/`):**
+  ```powershell
+  python scripts/run_backend.py
+  ```
+- **Option 2 (From inside `module_1_back_end/`):**
+  ```powershell
+  cd module_1_back_end
+  python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+  ```
+- **Option 3 (Windows batch launcher):**
+  Run [`../scripts/run_backend.bat`](../scripts/run_backend.bat) or [`../scripts/run_all.bat`](../scripts/run_all.bat).
 
-### Option 2 (From inside `module_1_back_end/`):
+Interactive API docs: `http://127.0.0.1:8000/docs`
 
-    cd module_1_back_end
-    python -m uvicorn backend.main:app --reload
+---
 
-Then open:
+## Directory Structure
 
-    http://127.0.0.1:8000/docs
+```text
+module_1_back_end/
+├── backend/
+│   ├── main.py                        # FastAPI entrypoint, CORS, startup model warm-up
+│   ├── core/
+│   │   └── config.py                  # Robot host/port config (ROBOT_IP, ROBOT_PORT)
+│   ├── api/v1/
+│   │   ├── router.py                  # Registers /health, /route, /assistant, /destinations, /recommend
+│   │   ├── health.py                  # GET /api/v1/health
+│   │   ├── assistant.py               # /query, /chat/voice, /stt, /reset
+│   │   ├── destinations.py            # GET /api/v1/destinations/ and /{destination_id}
+│   │   ├── route.py                   # POST /api/v1/route/
+│   │   └── recommend.py               # POST / GET /api/v1/recommend/
+│   ├── schemas/
+│   │   ├── assistant.py               # AssistantQueryRequest/Response, STTResponse, Reset
+│   │   └── recommendation.py          # RecommendRequest/Response
+│   ├── services/
+│   │   ├── assistant_service.py       # Integrates NLPModule, CampusNLP, RoutingService, Recommendations
+│   │   ├── destination_service.py     # Knowledge base lookup & search
+│   │   ├── routing_service.py         # Dijkstra indoor routing & step instructions
+│   │   └── stt_service.py             # Whisper.cpp + faster-whisper CUDA STT pipeline
+│   └── knowledge_base/
+│       ├── loader.py                  # Loads JSON datasets
+│       ├── repository.py              # Location search & retrieval
+│       └── data/
+│           ├── locations.json         # Campus rooms, labs, blocks, aliases
+│           ├── campus_map.json        # Topological graph nodes & edges
+│           ├── campus_coordinates.json# Coordinate metadata
+│           └── map_geometry.json      # Canonical 3D map geometry shared with ftmk_map.html
+├── docs/
+│   ├── api_contract.md                # Full REST API request/response contract
+│   └── Change_Logs.txt                # Version history
+├── readme.md
+└── requirements.txt                   # Inherits root ../requirements.txt
+```
 
+---
 
-## File Structure
+## Active API Endpoints
 
-    module-1-backend/
-    ├── backend/
-    │   ├── main.py                  FastAPI entrypoint
-    │   ├── core/
-    │   │   └── config.py            env / robot IP settings
-    │   ├── api/v1/
-    │   │   ├── router.py            includes all routes
-    │   │   ├── health.py            GET /api/v1/health
-    │   │   ├── assistant.py         POST /api/v1/assistant/query
-    │   │   └── destinations.py      GET  /api/v1/destinations/{id}
-    │   ├── services/
-    │   │   ├── assistant_service.py      Member 2 plugs AI/NLP here
-    │   │   └── destination_service.py    KB lookup logic
-    │   └── knowledge_base/
-    │       ├── loader.py            reads JSON
-    │       ├── repository.py        search / get locations
-    │       └── data/
-    │           └── locations.json   room/lab data (currently empty)
-    ├── docs/
-    │   ├── api_contract.md          DRAFT contract (not final)
-    │   └── Change_Logs.txt          Version history
-    └── readme.md
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/health` | Health status check (`{"status": "ok"}`) |
+| `POST` | `/api/v1/assistant/query` | Text query → AI reply, intent, `handoff`, and `route_info` |
+| `POST` | `/api/v1/assistant/chat/voice` | Voice audio upload → Whisper STT + optional guidance/route |
+| `POST` | `/api/v1/assistant/stt` | Standalone Speech-to-Text transcription |
+| `POST` | `/api/v1/assistant/reset` | Reset conversation context for a `session_id` |
+| `GET` | `/api/v1/destinations/` | Search or list destinations (`?query=...`) |
+| `GET` | `/api/v1/destinations/{destination_id}` | Get specific destination details by ID |
+| `POST` | `/api/v1/route/` | Calculate shortest indoor route (`start_id`, `destination_id`) |
+| `POST` / `GET` | `/api/v1/recommend/` | Ranked destination recommendations |
 
-## API Endpoints (Module 1 only)
-
-| Method | Path                            | Purpose                             | Status       | Owner       |
-|--------|---------------------------------|-------------------------------------|--------------|-------------|
-| GET    | `/api/v1/health`                | Check backend is alive              | ✅ Active    | Member 3    |
-| POST   | `/api/v1/assistant/query`       | User message → AI reply + guidance  | ✅ Connected | Member 2+3  |
-| POST   | `/api/v1/assistant/reset`       | Reset conversation context          | ✅ Active    | Member 2+3  |
-| GET    | `/api/v1/destinations/{id}`     | Look up a room/lab from KB          | ⏳ In Prog.  | Member 3    |
-
-> **Note for Team Members:**
-> Make sure **Ollama** is running with `llama3.2:3b` before testing the `/assistant/query` endpoint. See the root [README.md](../README.md) for full setup instructions.
-
-## Team Roles (Module 1)
-
-- **Member 1** — Android UI + user input + calls `POST /assistant/query`
-- **Member 2** — AI/NLP logic inside `assistant_service.py`
-- **Member 3** — Backend API + Knowledge Base (this repo)
-- **Member 4** — Integration, contract coordination
-
-## Rules
-
-1. API contract is **DRAFT**. Do not finalize alone. Member 4 coordinates.
-2. Do not rename fields silently — it breaks Member 1 and Member 2.
-3. `tools/` is OPTIONAL Python for experiments only. Do not import it into `backend/`.
-4. Every member tests their own part before handing over for integration.
-5. Push your work to your own branch: `member3-backend`.
+See [`../README.md`](../README.md) for full project setup and [`../docs/ROBOT_INTEGRATION_GUIDE.md`](../docs/ROBOT_INTEGRATION_GUIDE.md) for humanoid robot integration.

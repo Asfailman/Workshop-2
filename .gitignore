@@ -201,3 +201,18 @@ service_account.json
 .cursor/
 .gemini/
 
+# ==========================================
+# AI Agent Tooling, Node & Runtime Artifacts
+# ==========================================
+.agents/agents/
+.agents/rules/
+.agents/workflows/
+.agents/ecc-install-state.json
+.claude/
+.codex/
+node_modules/
+ngrok.exe
+*.ggml
+.ollama/
+*debug_audio*.wav
+

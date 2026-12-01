@@ -184,5 +184,6 @@ print(cleaned)
 
 ## 7. Integration with Robot & Android App
 
-- **Android App (`aiguidance_bot`)**: Captures user speech word-by-word with `SpeechRecognizer`, pre-corrects terms locally using `CampusSpeechCorrector.kt`, and communicates with the backend via `POST /api/v1/assistant/chat`.
-- **Backend API (`module_1_back_end`)**: Wraps `nlp_module.py` and `campus_nlp.py` into a high-performance async FastAPI service with full session management, audio transcription endpoints (`/chat/voice`, `/stt`), and Dijkstra shortest-path navigation handoffs.
+- **Android App ([`aiguidance_bot`](../app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt))**: Captures user speech with `WavRecorder.kt` / Android audio, pre-corrects terms locally using `CampusSpeechCorrector.kt`, communicates with the backend via `POST /api/v1/assistant/chat/voice` and `POST /api/v1/assistant/query`, and receives 3D map telemetry via [`RobotNavigationBridge.kt`](../app/src/main/java/com/example/aiguidance_bot/telemetry/RobotNavigationBridge.kt).
+- **Backend API ([`module_1_back_end`](../module_1_back_end/readme.md))**: Wraps `nlp_module.py` and `campus_nlp.py` into an async FastAPI service with session management, Whisper STT endpoints (`/api/v1/assistant/chat/voice`, `/api/v1/assistant/stt`), and Dijkstra shortest-path navigation handoffs (`handoff` / `route_info`).
+- **Humanoid Robot Integration**: See [`../docs/ROBOT_INTEGRATION_GUIDE.md`](../docs/ROBOT_INTEGRATION_GUIDE.md) and [`../module_1_back_end/docs/api_contract.md`](../module_1_back_end/docs/api_contract.md) for wiring the backend/Android route payloads to a physical robot base.

@@ -6,6 +6,8 @@ AI-Powered Intelligent Guidance and Navigation Application Using an Autonomous S
 ## Module
 Conversational AI and Intelligent Guidance
 
+> For live REST API schemas, Whisper voice endpoints, and humanoid robot handoff payloads, see [`../module_1_back_end/docs/api_contract.md`](../module_1_back_end/docs/api_contract.md) and [`../docs/ROBOT_INTEGRATION_GUIDE.md`](../docs/ROBOT_INTEGRATION_GUIDE.md).
+
 ---
 
 ## 1. Overview & Responsibilities

@@ -1,6 +1,6 @@
 # AI Guidance Bot (Workshop 2)
 
-An intelligent conversational guidance and campus navigation system combining a modern **Android mobile client**, an **Ollama-powered NLP assistant**, and a **FastAPI backend microservice**.
+An intelligent conversational guidance and campus navigation system for **FTMK / FAIX, Universiti Teknikal Malaysia Melaka (UTeM)** combining a **Kotlin Android mobile client**, an **Ollama + Whisper Speech-to-Text AI pipeline**, and a **FastAPI backend microservice** designed for **humanoid robot integration**.
 
 ---
 
@@ -8,71 +8,55 @@ An intelligent conversational guidance and campus navigation system combining a 
 
 ```text
 ┌───────────────────────┐
-│   Android Mobile App  │ (Kotlin, MVVM, OkHttp, Material Design)
-│        (app/)         │
+│   Android Mobile App  │ (Kotlin, MVVM, OkHttp, Material Design, 3D WebView Map)
+│        (app/)         │   └─ RobotNavigationBridge.kt (JS -> Robot Telemetry)
 └──────────┬────────────┘
-           │ HTTP POST (JSON)
+           │ HTTP POST / Multipart Audio (JSON)
            ▼
 ┌───────────────────────┐
-│    FastAPI Backend    │ (FastAPI, Uvicorn, Pydantic)
-│  (module_1_back_end/) │
+│    FastAPI Backend    │ (FastAPI, Uvicorn, Pydantic, Whisper STT, Dijkstra)
+│  (module_1_back_end/) │   └─ Returns `handoff` + `route_info` for robot dispatch
 └──────────┬────────────┘
            │ Python Bridge
            ▼
 ┌───────────────────────┐
-│   AI / NLP Module     │ (Ollama, llama3.2:3b, Multi-turn Context)
+│   AI / NLP Module     │ (Ollama llama3.2:3b, CampusNLP, RecommendationEngine)
 │        (AI/)          │
 └───────────────────────┘
 ```
 
-The system is organized into cleanly separated directories:
-
-1. **Android App (`app/`)**:
-   - Modern chat interface built with Kotlin and Material components.
-   - Communicates with the backend using [ApiService.kt](app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt).
-   - Supports contextual quick actions, bot suggestions, interactive 3D floor map, and guidance requests.
-
-2. **Backend Service (`module_1_back_end/`)**:
-   - FastAPI server exposing RESTful endpoints for Android clients.
-   - Manages routing, destination lookup, Whisper STT, and forwards queries to the AI module.
-   - Pre-configured entry point at [backend/main.py](module_1_back_end/backend/main.py) and runnable via [scripts/run_backend.py](scripts/run_backend.py).
-
-3. **AI & NLP Module (`AI/`)**:
-   - Natural Language Processing engine powered by **Ollama (`llama3.2:3b`)** and deterministic campus routing/NLP.
-   - Handles intent classification, general Q&A, multi-turn conversation context, and entity extraction.
-   - Includes standalone interactive CLI tester at [AI/main.py](AI/main.py).
-
-4. **Scripts (`scripts/`), Tests (`tests/`), Docs (`docs/`), & Workspace Skills (`.agents/skills/`)**:
-   - `scripts/`: Windows `.bat` launchers (`run_all.bat`, `run_backend.bat`, `run_ngrok.bat`, `status_check.bat`, `stop_all.bat`), Python runner (`run_backend.py`), and `setup/download_models.py`.
-   - `tests/`: Speech-to-text benchmark & verification tests (`test_voice_stt.py`).
-   - `docs/legacy_daman_starter/`: Archived starter reference files from early DAMAN prototyping.
-   - `.agents/skills/`: Adapted engineering skills (`improve-codebase-architecture`, `code-review`, `diagnosing-bugs`, `to-spec`, `implement`, `tdd`).
+### Directory Overview
+1. **[`app/`](app/build.gradle.kts)** — Android app (**Campus Bot**, `compileSdk = 37`, `minSdk = 26`, `targetSdk = 37`, Java 11). Includes [`ApiService.kt`](app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt), Whisper push-to-talk voice capture, Appearance & Accessibility settings (Bright/Dark theme and 14sp/16sp/20sp font sizing for robot screens), Clear Chat confirmation, interactive 3D floor map [`ftmk_map.html`](app/src/main/assets/ftmk_map.html), and [`RobotNavigationBridge.kt`](app/src/main/java/com/example/aiguidance_bot/telemetry/RobotNavigationBridge.kt).
+2. **[`module_1_back_end/`](module_1_back_end/readme.md)** — FastAPI server exposing query, voice STT, routing, destination lookup, and recommendation endpoints.
+3. **[`AI/`](AI/README.md)** — `NLPModule` (Ollama `llama3.2:3b`), `CampusNLP` (STT phonetic repair + entity extraction), and `RecommendationEngine`.
+4. **[`models/`](models/README.md)** — Local Whisper.cpp `.bin` model weights (downloaded via script, excluded from Git).
+5. **[`scripts/`](scripts/run_backend.py)** — Windows `.bat` launchers, Python runner, and `setup/download_models.py`.
+6. **[`docs/`](docs/ROBOT_INTEGRATION_GUIDE.md)** — Humanoid robot integration guide and [`docs/legacy_daman_starter/`](docs/legacy_daman_starter/README_FOR_STUDENTS.txt) hardware starter files.
+7. **[`tests/`](tests/test_map_robot_simulation.py)** — Voice STT, map simulation, chat parity, and routing unit tests.
 
 ---
 
-## 🛠️ Prerequisites & Initial Setup
+## 🛠️ Prerequisites
 
-Ensure the following tools are installed on your machine:
+Install these tools on the setup machine before running the project:
 
 1. **Python 3.10+**
-2. **Ollama**:
-   - Download from [https://ollama.com](https://ollama.com).
-   - Pull the required LLM model:
-     ```powershell
-     ollama run llama3.2:3b
-     ```
-   *(Keep Ollama running in the background while working with the AI or Backend).*
-3. **Android Studio** (Ladybug or later recommended) with **JDK 17+** and **Android SDK 34+**.
-4. *(Optional for remote mobile testing)* **ngrok**:
-   - Download from [ngrok.com](https://ngrok.com) for public URL tunneling.
+2. **Ollama** — download from [ollama.com](https://ollama.com), then pull the LLM model:
+   ```powershell
+   ollama pull llama3.2:3b
+   ```
+   *(Keep Ollama running in the background while using the AI CLI or FastAPI backend. You can override the model name via the `OLLAMA_MODEL` environment variable.)*
+3. **Node.js 18+** — required to run the JavaScript map-parity and robot simulation tests (`tests/test_map_robot_simulation.py`, `tests/test_map_chat_parity.py`).
+4. **Android Studio** (Ladybug or newer recommended) with **JDK 11+** (JDK 17 recommended) and **Android SDK 37** (`minSdk = 26`).
+5. *(Optional for mobile testing over mobile data)* **ngrok** — download from [ngrok.com](https://ngrok.com).
+6. *(Optional for GPU-accelerated STT)* **NVIDIA GPU + CUDA 12 runtime** (auto-detected by [`stt_service.py`](module_1_back_end/backend/services/stt_service.py)).
 
 ---
 
-## 🚀 Getting Started
+## 🚀 Step-by-Step Setup Guide
 
-### 1. Set Up Python Dependencies
-
-From the repository root directory (`Workshop-2`):
+### 1. Set Up Python Virtual Environment & Dependencies
+From the repository root (`Workshop-2/`):
 
 ```powershell
 # Create virtual environment
@@ -81,7 +65,7 @@ python -m venv venv
 # Activate it:
 # Windows (PowerShell):
 .\venv\Scripts\Activate.ps1
-# Windows (Command Prompt):
+# Windows (Command Prompt — use this if PowerShell blocks .ps1 scripts):
 .\venv\Scripts\activate.bat
 # macOS / Linux:
 source venv/bin/activate
@@ -90,115 +74,130 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Verify AI & NLP Engine (CLI Mode)
+> **Windows PowerShell tip:** If PowerShell blocks `Activate.ps1` with a script-execution error, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first, or use Command Prompt (`.\venv\Scripts\activate.bat`).
 
-You can test the conversational AI logic standalone in your terminal before running the backend:
+### 2. Download Speech-to-Text (Whisper) Models
+Model binaries are excluded from Git due to GitHub's 100 MB limit. Download the required fast base model (`models/ggml-base.bin`, ~148 MB):
 
 ```powershell
-cd AI
-python main.py
+python scripts/setup/download_models.py
 ```
 
-Type any guidance question (e.g. `"Where is the library?"`) to inspect prompt behavior, intent classification, and entity extraction.
+*(Optional)* Download both `ggml-base.bin` and `ggml-large-v3-turbo-q5_0.bin` (~574 MB):
+```powershell
+python scripts/setup/download_models.py --all
+```
+See [`models/README.md`](models/README.md) for Ollama and `faster-whisper` GPU cache details.
 
-### 3. Run the Backend Server
+### 3. Verify AI & NLP Engine (Standalone CLI)
+Make sure Ollama is running (`ollama run llama3.2:3b`), then test the conversational engine from the root directory:
 
-Start the backend using any of the following options:
+```powershell
+python -m AI.main
+```
 
-- **Option A (Python script):**
+### 4. Start the FastAPI Backend Server
+Start the backend on port `8000` using any of these options:
+
+- **Option A (Python runner from repo root):**
   ```powershell
   python scripts/run_backend.py
   ```
-- **Option B (Batch script):**
-  - Double-click **`scripts/run_backend.bat`**, OR
-- **Option C (Manual uvicorn command):**
+- **Option B (Windows batch launcher):**
+  Run [`scripts/run_backend.bat`](scripts/run_backend.bat), or [`scripts/run_all.bat`](scripts/run_all.bat) to start both the backend and ngrok tunnel. Helper scripts [`scripts/status_check.bat`](scripts/status_check.bat) and [`scripts/stop_all.bat`](scripts/stop_all.bat) check/stop running processes.
+- **Option C (Manual Uvicorn):**
   ```powershell
   cd module_1_back_end
   python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
   ```
 
-Interactive API documentation will be available at:
-- **Swagger UI:** `http://localhost:8000/docs`
-- **Redoc:** `http://localhost:8000/redoc`
+Interactive API docs will open at:
+- **Swagger UI:** `http://127.0.0.1:8000/docs`
+- **ReDoc:** `http://127.0.0.1:8000/redoc`
 
-#### How to Test via Swagger:
-1. Open `http://localhost:8000/docs` in your browser.
-2. Select `POST /api/v1/assistant/query` > **Try it out**.
-3. Send a test JSON request:
-   ```json
-   {
-     "session_id": "test_session",
-     "message": "Where is the library?",
-     "current_location_id": "MAIN_ENTRANCE"
-   }
-   ```
-4. Verify you receive the generated AI reply and extracted destination.
+Quick Swagger test on `POST /api/v1/assistant/query`:
+```json
+{
+  "session_id": "test_session",
+  "message": "Bring me to AI Lab 1",
+  "current_location_id": "MAIN_ENTRANCE"
+}
+```
 
 ---
 
-## 📱 Connecting the Android App
+## 📱 Connecting & Building the Android App
 
-### ApiService.kt Location
-```text
-app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt
-```
+1. Open the `Workshop-2` root folder in **Android Studio** and let Gradle sync (uses [`app/build.gradle.kts`](app/build.gradle.kts)).
+2. **Important:** [`ApiService.kt`](app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt) currently has a developer ngrok URL hardcoded in `apiUrl`. **Update `apiUrl` before building** to point to your own backend:
+   - **Same Wi-Fi / LAN:**
+     ```kotlin
+     private val apiUrl = "http://<YOUR_PC_LOCAL_IP>:8000/api/v1/assistant/query"
+     ```
+     *(Find your IP with `ipconfig` on Windows.)*
+   - **Public URL via ngrok:**
+     Run `ngrok http 8000` (or update [`scripts/run_ngrok.bat`](scripts/run_ngrok.bat) with your ngrok domain) and set:
+     ```kotlin
+     private val apiUrl = "https://<your-ngrok-domain>/api/v1/assistant/query"
+     ```
+3. Build & install on an Android device or emulator (API 26+).
 
-### Option A: Testing on Local Wi-Fi
-1. Find your PC's local IP address (e.g., run `ipconfig`).
-2. In `app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt`, set:
-   ```kotlin
-   private val apiUrl = "http://YOUR_PC_LOCAL_IP:8000/api/v1/assistant/query"
-   ```
-3. Ensure your phone and PC are connected to the same Wi-Fi network.
+---
 
-### Option B: Testing with Public URL (ngrok) — Recommended
-1. Run **`scripts/run_all.bat`** (or run `scripts/run_ngrok.bat` alongside `scripts/run_backend.bat`).
-2. Copy your public `https://...` ngrok forwarding URL.
-3. In `ApiService.kt`, set:
-   ```kotlin
-   private val apiUrl = "https://your-ngrok-subdomain.ngrok-free.dev/api/v1/assistant/query"
-   ```
-4. Build and install the app in Android Studio. You can now test from any network or mobile data.
+## 🤖 Humanoid Robot Integration
+
+To integrate this codebase with your humanoid robot platform, see the dedicated **[`docs/ROBOT_INTEGRATION_GUIDE.md`](docs/ROBOT_INTEGRATION_GUIDE.md)**, which documents:
+- **Robot IP/Port config:** [`module_1_back_end/backend/core/config.py`](module_1_back_end/backend/core/config.py) (`ROBOT_IP`, `ROBOT_PORT`)
+- **Backend navigation handoff:** `handoff` and `route_info` returned by `/api/v1/assistant/query`, `/api/v1/assistant/chat/voice`, and `POST /api/v1/route/`
+- **Android 3D map telemetry bridge:** [`RobotNavigationBridge.kt`](app/src/main/java/com/example/aiguidance_bot/telemetry/RobotNavigationBridge.kt) (`onRouteCalculated` JSON with `robot_waypoints`)
+- **Hardware base-motion starter:** [`docs/legacy_daman_starter/`](docs/legacy_daman_starter/README_FOR_STUDENTS.txt) (`DamanRobotController.kt`, `robot_control.py`)
 
 ---
 
 ## 📡 Key API Endpoints
 
+Full request/response JSON schemas are documented in [`module_1_back_end/docs/api_contract.md`](module_1_back_end/docs/api_contract.md).
+
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/v1/health` | Service health status check |
-| `POST` | `/api/v1/assistant/query` | Main query endpoint for Android assistant messages |
-| `POST` | `/api/v1/assistant/reset` | Reset dialogue context for a specific session |
-| `GET` | `/api/v1/destinations` | List available campus destinations and landmarks |
-| `GET` | `/api/v1/destinations/{id}` | Retrieve specific destination details |
-| `POST` | `/api/v1/route` | Compute navigation route between points |
-| `POST` | `/api/v1/recommend` | Destination recommendation endpoint |
+| `POST` | `/api/v1/assistant/query` | Text query → AI reply, intent, `handoff`, and `route_info` |
+| `POST` | `/api/v1/assistant/chat/voice` | Multipart audio upload → Whisper STT + AI guidance/route |
+| `POST` | `/api/v1/assistant/stt` | Standalone Speech-to-Text audio transcription |
+| `POST` | `/api/v1/assistant/reset` | Reset dialogue context for a specific `session_id` |
+| `GET` | `/api/v1/destinations/` | List or search campus destinations (`?query=...`) |
+| `GET` | `/api/v1/destinations/{destination_id}` | Retrieve specific destination details |
+| `POST` | `/api/v1/route/` | Compute shortest indoor route (`start_id`, `destination_id`) |
+| `POST` / `GET` | `/api/v1/recommend/` | Ranked campus destination recommendations |
 
 ---
 
-## 👥 Team Roles (Module 1)
+## 🧪 Running Tests & Verification
 
-* **Member 1 (Android UI):** Consumes `POST /api/v1/assistant/query` and manages the user interface.
-* **Member 2 (AI / NLP):** Maintains `AI/nlp_module.py` and model responses.
-* **Member 3 (Backend API):** Maintains `module_1_back_end/` endpoints, session handling, and knowledge base.
-* **Member 4 (Integration):** Validates API contracts and coordinates multi-module integration.
+From the repository root (`Workshop-2/`):
+
+```powershell
+# Recommendation engine unit tests
+python -m AI.recommendation.tests.test_recommendation
+
+# Backend routing & assistant verification tests
+python -m unittest tests/test_all_locations_directions.py
+python -m unittest tests/test_nearest_toilet.py
+python -m unittest tests/test_stairs_priority.py
+
+# Map / robot simulation & chat parity tests (requires Node.js 18+)
+python -m unittest tests/test_map_robot_simulation.py
+python -m unittest tests/test_map_chat_parity.py
+
+# Voice STT benchmark (requires models/ggml-base.bin)
+python tests/test_voice_stt.py
+```
 
 ---
 
 ## ⚠️ Common Issues & Troubleshooting
 
-* **Error: `ConnectionRefusedError` or `Ollama service unavailable`**:
-  Make sure Ollama is open and running on your machine, and that you ran `ollama run llama3.2:3b`.
-* **Port Conflict**:
-  If port `8000` is already in use by another application, change the port in `scripts/run_backend.py` (e.g. `port=8080`) or pass `--port 8080` to uvicorn.
-
----
-
-## 🧹 Pull Request Checklist
-
-Before submitting a Pull Request to `main`:
-- [x] No IDE configuration files (`.idea/`, `local.properties`) committed.
-- [x] No build artifacts or cache files (`.gradle/`, `build/`, `__pycache__/`) committed.
-- [x] `requirements.txt` contains all necessary dependencies (`fastapi`, `uvicorn`, `ollama`, `pydantic`, `requests`).
-- [x] Python modules include valid `__init__.py` files.
-- [x] Android app compiles cleanly and connects to backend endpoints.
+* **`ConnectionRefusedError` or Ollama unavailable:** Ensure Ollama is running and `ollama pull llama3.2:3b` completed.
+* **First voice request is slow or STT falls back:** Run `python scripts/setup/download_models.py` so `models/ggml-base.bin` exists locally.
+* **Port `8000` already in use:** Run [`scripts/stop_all.bat`](scripts/stop_all.bat) or pass `--port 8080` to `uvicorn` and update `ApiService.kt`.
+* **Android cannot reach backend:** Verify Windows Firewall allows port `8000` on Private networks, or use ngrok.

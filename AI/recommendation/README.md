@@ -31,3 +31,5 @@ result = engine.recommend(
 )
 print(result["top_match"])
 ```
+
+For full project setup, backend endpoints, and robot integration, see [`../../README.md`](../../README.md) and [`../../module_1_back_end/docs/api_contract.md`](../../module_1_back_end/docs/api_contract.md).
