@@ -28,12 +28,15 @@ class ChatViewModel(
     val isLoading: LiveData<Boolean> get() = _isLoading
 
     init {
+        clearChat()
+    }
+
+    fun clearChat() {
         val welcomeMsg = ChatMessage(
             text = "Welcome to FAIX (Faculty of Artificial Intelligence and Cybersecurity), UTeM 👋\n\nI'm your AI Campus Guidance Assistant. Hold the mic to speak, type a question, or tap a quick suggestion below to find labs, lecture rooms, lobby food, or step-by-step directions.",
             sender = Sender.AI
         )
-        _messages.value?.add(welcomeMsg)
-        _messages.value = _messages.value
+        _messages.value = mutableListOf(welcomeMsg)
     }
 
     private fun createAiMessage(

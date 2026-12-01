@@ -3,6 +3,7 @@ package com.example.aiguidance_bot.ui
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -25,6 +26,8 @@ import java.util.Locale
 
 class ChatAdapter(
     private var messages: List<ChatMessage> = emptyList(),
+    private var fontSizeSp: Float = 16f,
+    private var isDarkMode: Boolean = false,
     private val onSpeakStep: ((String) -> Unit)? = null
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
@@ -32,6 +35,12 @@ class ChatAdapter(
 
     fun submitMessages(newMessages: List<ChatMessage>) {
         messages = newMessages.toList()
+        notifyDataSetChanged()
+    }
+
+    fun updateSettings(newFontSizeSp: Float, newIsDarkMode: Boolean) {
+        this.fontSizeSp = newFontSizeSp
+        this.isDarkMode = newIsDarkMode
         notifyDataSetChanged()
     }
 
@@ -64,8 +73,8 @@ class ChatAdapter(
         val message = messages[position]
 
         when (holder) {
-            is UserMessageViewHolder -> holder.bind(message)
-            is AiMessageViewHolder -> holder.bind(message)
+            is UserMessageViewHolder -> holder.bind(message, fontSizeSp, isDarkMode)
+            is AiMessageViewHolder -> holder.bind(message, fontSizeSp, isDarkMode)
         }
     }
 
@@ -78,9 +87,13 @@ class ChatAdapter(
         private val tvTimestamp: TextView =
             itemView.findViewById(R.id.tvUserTimestamp)
 
-        fun bind(message: ChatMessage) {
+        fun bind(message: ChatMessage, fontSizeSp: Float, isDarkMode: Boolean) {
             tvMessage.text = message.text
+            tvMessage.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
             tvTimestamp.text = timeFormat.format(Date(message.timestamp))
+            tvTimestamp.setTextColor(
+                Color.parseColor(if (isDarkMode) "#CBD5E1" else "#64748B")
+            )
         }
     }
 
@@ -104,9 +117,23 @@ class ChatAdapter(
         private val btnSpeakStep: Button = itemView.findViewById(R.id.btnSpeakStep)
         private val btnNextStep: Button = itemView.findViewById(R.id.btnNextStep)
 
-        fun bind(message: ChatMessage) {
+        fun bind(message: ChatMessage, fontSizeSp: Float, isDarkMode: Boolean) {
             tvMessage.text = MarkdownTextFormatter.format(message.text)
+            tvMessage.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
             tvTimestamp.text = timeFormat.format(Date(message.timestamp))
+
+            val bubbleCard = tvMessage.parent as? MaterialCardView
+            if (isDarkMode) {
+                bubbleCard?.setCardBackgroundColor(Color.parseColor("#363D47"))
+                bubbleCard?.strokeColor = Color.parseColor("#475569")
+                tvMessage.setTextColor(Color.WHITE)
+                tvTimestamp.setTextColor(Color.parseColor("#CBD5E1"))
+            } else {
+                bubbleCard?.setCardBackgroundColor(Color.WHITE)
+                bubbleCard?.strokeColor = Color.parseColor("#E2E8F0")
+                tvMessage.setTextColor(Color.parseColor("#1E293B"))
+                tvTimestamp.setTextColor(Color.parseColor("#64748B"))
+            }
 
             val steps = message.routeSteps
             if (!steps.isNullOrEmpty()) {
