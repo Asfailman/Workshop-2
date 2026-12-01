@@ -33,15 +33,15 @@ Place downloaded `.bin` files directly inside `models/`.
 
 ---
 
-## 2. Faster-Whisper CUDA GPU Acceleration (Optional)
+## 2. Faster-Whisper CUDA GPU Acceleration (Recommended — Best Accuracy & Fastest)
 
-If your machine has an NVIDIA GPU (`nvidia-smi` detected + CUDA 12 runtime DLLs), [`stt_service.py`](../module_1_back_end/backend/services/stt_service.py) attempts to load `faster-whisper` (`small`, `float16`, `local_files_only=True`) at startup for ~0.18s transcription.
+If your machine has an NVIDIA GPU (`nvidia-smi` detected + CUDA 12 runtime DLLs), [`stt_service.py`](../module_1_back_end/backend/services/stt_service.py) loads **`faster-whisper` (`small`, `float16`, `local_files_only=True`)** on CUDA with Silero VAD (`vad_filter=True`, `threshold=0.30`) and RMS auto-gain, achieving **~0.10–0.19s** warm transcription on an RTX 5060.
 
 To pre-cache the `"small"` model once while online:
 ```powershell
 python -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu')"
 ```
-If no NVIDIA GPU or local cache is present, the backend automatically uses `pywhispercpp` (`models/ggml-base.bin`).
+If no NVIDIA GPU or local cache is present, the backend automatically uses `pywhispercpp` (`models/ggml-base.bin`, ~0.32s on CPU; or `ggml-large-v3-turbo-q5_0.bin` via `WHISPER_MODEL=turbo`, ~12.8s on CPU).
 
 ---
 

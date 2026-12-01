@@ -76,17 +76,29 @@ pip install -r requirements.txt
 
 > **Windows PowerShell tip:** If PowerShell blocks `Activate.ps1` with a script-execution error, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first, or use Command Prompt (`.\venv\Scripts\activate.bat`).
 
-### 2. Download Speech-to-Text (Whisper) Models
-Model binaries are excluded from Git due to GitHub's 100 MB limit. Download the required fast base model (`models/ggml-base.bin`, ~148 MB):
+### 2. Download & Configure Speech-to-Text (Whisper) Models
+Model binaries are excluded from Git due to GitHub's 100 MB limit.
 
-```powershell
-python scripts/setup/download_models.py
-```
+#### Recommended STT Model (Best Voice Detection & Fastest Speed)
+| Engine / Model | Hardware | Measured Speed (5.4s audio) | Notes |
+|---|---|---|---|
+| **`faster-whisper` (`small`, `float16`)** *(Recommended)* | NVIDIA CUDA GPU (RTX 5060) | **~0.10–0.19s** (warm) | Best accuracy for soft voices, Malaysian English & Malay campus terms; uses Silero VAD + RMS auto-gain |
+| `pywhispercpp` (`models/ggml-base.bin`, ~148 MB) | CPU fallback | **~0.32s** | Fast automatic fallback when no CUDA GPU is available |
+| `pywhispercpp` (`models/ggml-large-v3-turbo-q5_0.bin`, ~574 MB) | CPU (`WHISPER_MODEL=turbo`) | **~12.8s** | High-accuracy CPU fallback (too slow for live chat without CUDA) |
 
-*(Optional)* Download both `ggml-base.bin` and `ggml-large-v3-turbo-q5_0.bin` (~574 MB):
-```powershell
-python scripts/setup/download_models.py --all
-```
+1. **Download the CPU fallback model (`models/ggml-base.bin`):**
+   ```powershell
+   python scripts/setup/download_models.py
+   ```
+2. **Pre-cache the Recommended GPU model (`faster-whisper` `small`):**
+   ```powershell
+   python -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu')"
+   ```
+   *(When an NVIDIA GPU + CUDA 12 runtime is present, [`stt_service.py`](module_1_back_end/backend/services/stt_service.py) automatically loads `faster-whisper` `small` on CUDA GPU.)*
+3. *(Optional)* Download both `ggml-base.bin` and `ggml-large-v3-turbo-q5_0.bin` (~574 MB):
+   ```powershell
+   python scripts/setup/download_models.py --all
+   ```
 See [`models/README.md`](models/README.md) for Ollama and `faster-whisper` GPU cache details.
 
 ### 3. Verify AI & NLP Engine (Standalone CLI)

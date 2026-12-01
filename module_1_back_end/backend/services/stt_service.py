@@ -166,9 +166,9 @@ def _ensure_16k_mono_wav(input_wav_path: str, output_wav_path: str) -> Tuple[str
         # Only trim excessive silence on longer clips (>= 3.5s) with generous 300ms padding
         # so short words like 'hello' never lose their soft /h/ onset.
         if duration_sec >= 3.5 and len(audio) > 8000:
-            peak_global = int(np.max(np.abs(audio)))
-            if peak_global > 300:
-                silence_thresh = max(100, int(peak_global * 0.02))
+            rms_global = float(np.sqrt(np.mean(audio.astype(np.float64) ** 2)))
+            if rms_global >= 30.0:
+                silence_thresh = max(40, int(rms_global * 0.20))
                 active_idx = np.where(np.abs(audio) >= silence_thresh)[0]
                 if len(active_idx) > 0:
                     pad = int(0.30 * 16000)
@@ -178,12 +178,18 @@ def _ensure_16k_mono_wav(input_wav_path: str, output_wav_path: str) -> Tuple[str
                         audio = audio[start_i:end_i]
                         duration_sec = len(audio) / 16000.0
 
-        # Auto-Gain: only boost genuinely quiet recordings (peak < 3000) to avoid clipping normal speech
-        max_val = int(np.max(np.abs(audio))) if len(audio) > 0 else 0
-        if 0 < max_val < 3000:
-            gain = min(3.5, 12000.0 / float(max_val))
-            audio = np.clip(audio * gain, -32768, 32767).astype(np.int16)
-            print(f"[STTService] Applied Auto-Gain {gain:.2f}x (original peak: {max_val})")
+        # RMS-aware Auto-Gain: boosts genuine quiet speech (~100-300 RMS) even if a mic tap spiked peak,
+        # while ignoring pure ambient silence (< 25 RMS) so background hiss is never amplified.
+        if len(audio) > 0:
+            rms_val = float(np.sqrt(np.mean(audio.astype(np.float64) ** 2)))
+            p99_val = float(np.percentile(np.abs(audio), 99))
+            if 25.0 <= rms_val < 2200.0:
+                target_gain = 3000.0 / rms_val
+                safe_cap = (24000.0 / p99_val) if p99_val > 1.0 else 16.0
+                gain = min(16.0, target_gain, safe_cap)
+                if gain > 1.15:
+                    audio = np.clip(audio.astype(np.float64) * gain, -32768, 32767).astype(np.int16)
+                    print(f"[STTService] Applied RMS Auto-Gain {gain:.2f}x (rms={rms_val:.1f}, p99={p99_val:.0f})")
 
         with wave.open(output_wav_path, "wb") as out_wf:
             out_wf.setnchannels(1)
@@ -403,8 +409,11 @@ class STTService:
             raw_text = ""
             engine_used = f"whisper-cpp-ggml-{model_key}"
 
-            # 3A. Ultra-fast CUDA GPU path (faster-whisper small, ~0.16s) if warmed up
+            # 3A. Ultra-fast CUDA GPU path (faster-whisper small, ~0.10-0.19s) — lazily initialize if needed
             detected_lang = language or "auto"
+            if prefer_local and not self._fw_gpu_ready and self._gpu_available:
+                self._init_faster_whisper_gpu()
+
             if prefer_local and self._fw_gpu_ready and self._fw_gpu_model is not None and np is not None:
                 try:
                     import wave
@@ -414,33 +423,47 @@ class STTService:
                     if language and language.lower() not in ["auto", "", "detect", "none"]:
                         fw_lang = language.split("-")[0].lower()
 
-                    def _run_fw(lang_code: Optional[str], prompt: Optional[str] = None):
-                        segs_iter, inf = self._fw_gpu_model.transcribe(
-                            audio_f32,
-                            beam_size=1,
-                            language=lang_code,
-                            task="transcribe",
-                            initial_prompt=prompt,
-                            condition_on_previous_text=False,
-                            repetition_penalty=1.15,
-                            no_repeat_ngram_size=3,
-                            no_speech_threshold=0.60,
-                        )
+                    sensitive_vad_params = {
+                        "threshold": 0.30,
+                        "min_speech_duration_ms": 120,
+                        "min_silence_duration_ms": 400,
+                        "speech_pad_ms": 250,
+                    }
+
+                    def _run_fw(lang_code: Optional[str], prompt: Optional[str] = None, use_vad: bool = True):
+                        kwargs = {
+                            "beam_size": 1,
+                            "language": lang_code,
+                            "task": "transcribe",
+                            "initial_prompt": prompt,
+                            "condition_on_previous_text": False,
+                            "no_speech_threshold": 0.75,
+                            "log_prob_threshold": -1.2,
+                            "vad_filter": use_vad,
+                        }
+                        if use_vad:
+                            kwargs["vad_parameters"] = sensitive_vad_params
+                        segs_iter, inf = self._fw_gpu_model.transcribe(audio_f32, **kwargs)
                         segs = list(segs_iter)
                         text_out = " ".join(s.text for s in segs).strip()
                         avg_lp = (sum(s.avg_logprob for s in segs) / len(segs)) if segs else -99.0
                         return text_out, inf, avg_lp
 
-                    # Run pure auto-detect without Malay-biased prompt when language="auto"
-                    raw_text, info, auto_lp = _run_fw(fw_lang, CAMPUS_INITIAL_PROMPT if fw_lang else None)
+                    # Primary fast pass with sensitive Silero VAD (~0.10-0.19s on RTX 5060)
+                    raw_text, info, auto_lp = _run_fw(fw_lang, CAMPUS_INITIAL_PROMPT if fw_lang else None, use_vad=True)
                     detected_lang = info.language
 
-                    # Malaysian-accented English is often misclassified by small Whisper as 'ms'/'id'
-                    # with much worse log-probability. When auto-detect picks a non-'en' language
-                    # without overwhelming confidence, verify against 'en' (~0.15s) and pick the best!
+                    # Retry without VAD if VAD filtered out ultra-soft speech
+                    if not raw_text:
+                        raw_text, info, auto_lp = _run_fw(
+                            fw_lang or "en", CAMPUS_INITIAL_PROMPT, use_vad=False
+                        )
+                        detected_lang = info.language
+
+                    # Verify against 'en' if auto-detect picked a non-'en' language with low confidence
                     if fw_lang is None and info.language != "en":
                         if info.language not in ("ms", "id") or info.language_probability < 0.92 or auto_lp < -0.75:
-                            en_text, en_info, en_lp = _run_fw("en", CAMPUS_INITIAL_PROMPT)
+                            en_text, en_info, en_lp = _run_fw("en", CAMPUS_INITIAL_PROMPT, use_vad=True)
                             if en_text and (
                                 info.language not in ("ms", "id")
                                 or en_lp >= auto_lp - 0.05

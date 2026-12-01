@@ -50,10 +50,10 @@ class WavRecorder {
         val minBuf = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioFormat)
         val bufferSize = if (minBuf > 0) (minBuf * 2).coerceAtLeast(4096) else 4096
 
-        // Try VOICE_RECOGNITION (ideal for Whisper speech) then fallback to MIC
+        // Prefer MIC (hardware AGC keeps normal speech audible) then VOICE_RECOGNITION / DEFAULT
         val sources = intArrayOf(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
             MediaRecorder.AudioSource.MIC,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
             MediaRecorder.AudioSource.DEFAULT
         )
 
@@ -134,14 +134,14 @@ class WavRecorder {
                         i += 2
                     }
                     val rms = if (sampleCount > 0) kotlin.math.sqrt(sumSq / sampleCount).toInt() else 0
-                    if (rms >= 320) {
+                    if (rms >= 65) {
                         speechDetected = true
                     }
                     onAmplitude?.invoke(rms)
 
                     if (onSilenceDetected != null && !silenceNotified) {
                         val now = System.currentTimeMillis()
-                        if (rms >= 450) {
+                        if (rms >= 120) {
                             hasDetectedSpeech = true
                             silenceStartMs = 0L
                         } else if (hasDetectedSpeech && now - recordingStartMs > 600L) {
