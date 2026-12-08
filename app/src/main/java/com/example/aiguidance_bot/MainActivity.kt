@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.speech.RecognitionListener
@@ -107,9 +108,7 @@ class MainActivity : AppCompatActivity() {
             val candidates = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) ?: arrayListOf()
             val rawText = candidates.firstOrNull()?.trim()
             if (!rawText.isNullOrBlank()) {
-                if (::textToSpeech.isInitialized && textToSpeech.isSpeaking) {
-                    textToSpeech.stop()
-                }
+                stopSpeech()
                 val spokenText = CampusSpeechCorrector.correctTranscript(rawText)
                 if (::etMessageInput.isInitialized) {
                     etMessageInput.setText(spokenText)
@@ -224,9 +223,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        if (::textToSpeech.isInitialized && textToSpeech.isSpeaking) {
-            textToSpeech.stop()
-        }
+        stopSpeech()
 
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             launchVoicePrompt()
@@ -294,9 +291,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchVoicePrompt() {
-        if (::textToSpeech.isInitialized && textToSpeech.isSpeaking) {
-            textToSpeech.stop()
-        }
+        stopSpeech()
         val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-MY")
@@ -403,9 +398,7 @@ class MainActivity : AppCompatActivity() {
         if (wavRecorder.isCurrentlyRecording()) return true
 
         try {
-            if (::textToSpeech.isInitialized && textToSpeech.isSpeaking) {
-                textToSpeech.stop()
-            }
+            stopSpeech()
             voiceRecordingFile = File(cacheDir, "robot_voice_${System.currentTimeMillis()}.wav")
             val started = wavRecorder.startRecording(
                 outputFile = voiceRecordingFile!!,
@@ -575,15 +568,34 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun speakText(rawText: String, utteranceId: String = "step_${System.currentTimeMillis()}") {
-        if (!isTtsReady) return
-        val speechText = sanitizeForSpeech(rawText)
-        if (speechText.isNotBlank()) {
-            textToSpeech.speak(
-                speechText,
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                utteranceId
-            )
+        val speechText = sanitizeForSpeech(rawText).take(3900)
+        if (speechText.isBlank()) return
+        if (isTtsReady) {
+            textToSpeech.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        }
+    }
+
+    private fun stopSpeech() {
+        if (::textToSpeech.isInitialized) textToSpeech.stop()
+    }
+
+    private val localNetworkPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                Toast.makeText(
+                    this,
+                    "Allow local network access to reach the backend.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+    private fun requestLocalNetworkPermission() {
+        if (Build.VERSION.SDK_INT < 37) return
+        if (BuildConfig.WORKSHOP_BACKEND_URL.isBlank()) return
+        val permission = "android.permission.ACCESS_LOCAL_NETWORK"
+        if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+            localNetworkPermissionLauncher.launch(permission)
         }
     }
 
@@ -599,10 +611,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         initSpeechRecognizer()
+        if (savedInstanceState == null) requestLocalNetworkPermission()
 
         textToSpeech = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val result = textToSpeech.setLanguage(Locale.US)
+                val result = textToSpeech.setLanguage(Locale.forLanguageTag(BuildConfig.SPEECH_LOCALE))
                 isTtsReady = result != TextToSpeech.LANG_MISSING_DATA &&
                         result != TextToSpeech.LANG_NOT_SUPPORTED
             }
@@ -712,9 +725,7 @@ class MainActivity : AppCompatActivity() {
         btnSend.setOnClickListener {
             closeAttachmentMenu()
             stopLiveSpeechRecognition()
-            if (::textToSpeech.isInitialized && textToSpeech.isSpeaking) {
-                textToSpeech.stop()
-            }
+            stopSpeech()
             if (wavRecorder.isCurrentlyRecording()) {
                 finishVoiceCapture(cancel = false, enforceMinHold = false)
                 return@setOnClickListener

@@ -26,7 +26,7 @@ An intelligent conversational guidance and campus navigation system for **FTMK /
 ```
 
 ### Directory Overview
-1. **[`app/`](app/build.gradle.kts)** — Android app (**Campus Bot**, `compileSdk = 37`, `minSdk = 26`, `targetSdk = 37`, Java 11). Includes [`ApiService.kt`](app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt), Whisper push-to-talk voice capture, Appearance & Accessibility settings (Bright/Dark theme and 14sp/16sp/20sp font sizing for robot screens), Clear Chat confirmation, interactive 3D floor map [`ftmk_map.html`](app/src/main/assets/ftmk_map.html), and [`RobotNavigationBridge.kt`](app/src/main/java/com/example/aiguidance_bot/telemetry/RobotNavigationBridge.kt).
+1. **[`app/`](app/build.gradle.kts)** — Android app (**Campus Bot**, `compileSdk = 35`, `minSdk = 23`, `targetSdk = 35`, Java 11). Includes [`ApiService.kt`](app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt) (configured via `workshopBackendUrl` in [`gradle.properties`](gradle.properties)), Whisper push-to-talk voice capture, Appearance & Accessibility settings (Bright/Dark theme and 14sp/16sp/20sp font sizing for robot screens), Clear Chat confirmation, interactive 3D floor map [`ftmk_map.html`](app/src/main/assets/ftmk_map.html), and [`RobotNavigationBridge.kt`](app/src/main/java/com/example/aiguidance_bot/telemetry/RobotNavigationBridge.kt).
 2. **[`module_1_back_end/`](module_1_back_end/readme.md)** — FastAPI server exposing query, voice STT, routing, destination lookup, and recommendation endpoints.
 3. **[`AI/`](AI/README.md)** — `NLPModule` (Ollama `llama3.2:3b`), `CampusNLP` (STT phonetic repair + entity extraction), and `RecommendationEngine`.
 4. **[`models/`](models/README.md)** — Local Whisper.cpp `.bin` model weights (downloaded via script, excluded from Git).
@@ -47,7 +47,7 @@ Install these tools on the setup machine before running the project:
    ```
    *(Keep Ollama running in the background while using the AI CLI or FastAPI backend. You can override the model name via the `OLLAMA_MODEL` environment variable.)*
 3. **Node.js 18+** — required to run the JavaScript map-parity and robot simulation tests (`tests/test_map_robot_simulation.py`, `tests/test_map_chat_parity.py`).
-4. **Android Studio** (Ladybug or newer recommended) with **JDK 11+** (JDK 17 recommended) and **Android SDK 37** (`minSdk = 26`).
+4. **Android Studio** (Ladybug or newer recommended) with **JDK 17** as the Gradle JDK and **Android SDK Platform 35** (`minSdk = 23` for DAMAN tablet compatibility). See [`RUN_ON_ROBOT.md`](RUN_ON_ROBOT.md) for tablet setup steps.
 5. *(Optional for mobile testing over mobile data)* **ngrok** — download from [ngrok.com](https://ngrok.com).
 6. *(Optional for GPU-accelerated STT)* **NVIDIA GPU + CUDA 12 runtime** (auto-detected by [`stt_service.py`](module_1_back_end/backend/services/stt_service.py)).
 
@@ -141,18 +141,19 @@ Quick Swagger test on `POST /api/v1/assistant/query`:
 ## 📱 Connecting & Building the Android App
 
 1. Open the `Workshop-2` root folder in **Android Studio** and let Gradle sync (uses [`app/build.gradle.kts`](app/build.gradle.kts)).
-2. **Important:** [`ApiService.kt`](app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt) currently has a developer ngrok URL hardcoded in `apiUrl`. **Update `apiUrl` before building** to point to your own backend:
+2. **Important:** [`ApiService.kt`](app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt) reads `BuildConfig.WORKSHOP_BACKEND_URL` from `workshopBackendUrl` in [`gradle.properties`](gradle.properties). **Update `workshopBackendUrl` before building** to point to your own backend:
    - **Same Wi-Fi / LAN:**
-     ```kotlin
-     private val apiUrl = "http://<YOUR_PC_LOCAL_IP>:8000/api/v1/assistant/query"
+     ```properties
+     workshopBackendUrl=http://<YOUR_PC_LOCAL_IP>:8000
      ```
      *(Find your IP with `ipconfig` on Windows.)*
    - **Public URL via ngrok:**
      Run `ngrok http 8000` (or update [`scripts/run_ngrok.bat`](scripts/run_ngrok.bat) with your ngrok domain) and set:
-     ```kotlin
-     private val apiUrl = "https://<your-ngrok-domain>/api/v1/assistant/query"
+     ```properties
+     workshopBackendUrl=https://<your-ngrok-domain>
      ```
-3. Build & install on an Android device or emulator (API 26+).
+   - *(Optional)* Set `speechLocale` in [`gradle.properties`](gradle.properties) (defaults to `en-US`).
+3. Build & install on an Android device, DAMAN tablet, or emulator (API 23+). See [`RUN_ON_ROBOT.md`](RUN_ON_ROBOT.md) for DAMAN tablet instructions.
 
 ---
 

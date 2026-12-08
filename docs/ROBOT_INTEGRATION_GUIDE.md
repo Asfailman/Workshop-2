@@ -119,3 +119,34 @@ The folder [`docs/legacy_daman_starter/`](legacy_daman_starter/README_FOR_STUDEN
 2. Verify both the backend PC, Android device, and robot controller are reachable on the same LAN/Wi-Fi subnet.
 3. Notice FTMK multi-floor routes include `STAIRS` transitions — filter or pause autonomous wheeled/legged base dispatch at stair checkpoints unless your humanoid platform supports stair traversal or human handover.
 4. Test with low speed and clamped step distances first in an open corridor.
+
+---
+
+## 6. Local Simulation Mode (No DAMAN Tablet Permission Required)
+
+When testing on your PC + Android Emulator without SV permission to run on the physical DAMAN tablet:
+
+1. **Start the Mock DAMAN BridgeServer** on port `8088`:
+   ```powershell
+   python scripts/mock_daman_bridge.py
+   ```
+   Open `http://127.0.0.1:8088/` in a browser to view the live 2D pose trail, E-stop control, and command log.
+2. **Start the FastAPI Backend** on port `8000` (`ROBOT_MODE` defaults to `"simulation"` targeting `127.0.0.1:8088`):
+   ```powershell
+   python scripts/run_backend.py
+   ```
+   Test the new robot endpoints in Swagger (`http://127.0.0.1:8000/docs`):
+   - `GET /api/v1/robot/status` — check bridge reachability & simulated state
+   - `POST /api/v1/robot/plan` — preview safe DAMAN commands (stops at `STAIRS`)
+   - `POST /api/v1/robot/dispatch` — execute planned commands against the mock bridge
+   - `POST /api/v1/robot/stop` — send immediate `stop`
+3. **Run Android Studio Emulator** (optional):
+   In `gradle.properties`, set:
+   ```properties
+   workshopBackendUrl=http://10.0.2.2:8000
+   robotBridgeUrl=http://10.0.2.2:8088
+   robotSimulationMode=true
+   ```
+   Open any route in the 3D Map screen and tap **Simulate Run** in the bottom HUD to stream `robot_waypoints` directly to the local simulator.
+4. **Switching to Real Hardware Later (With SV Permission):**
+   Set `ROBOT_MODE=hardware` and `ROBOT_IP=<DAMAN_LAN_IP>` for the backend, and set `robotBridgeUrl=http://<DAMAN_LAN_IP>:8088` and `robotSimulationMode=false` in `gradle.properties`.

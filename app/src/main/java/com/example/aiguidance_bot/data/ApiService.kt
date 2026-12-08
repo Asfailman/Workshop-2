@@ -1,5 +1,6 @@
 package com.example.aiguidance_bot.data
 
+import com.example.aiguidance_bot.BuildConfig
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,8 +32,16 @@ class ApiService {
 
     private val gson = Gson()
 
-    private val apiUrl =
-        "https://dazzling-endurance-huddle.ngrok-free.dev/api/v1/assistant/query"
+    companion object {
+        private const val DEFAULT_BACKEND_URL = "https://dazzling-endurance-huddle.ngrok-free.dev"
+    }
+
+    private fun endpoint(path: String): String {
+        val baseUrl = BuildConfig.WORKSHOP_BACKEND_URL.trim().trimEnd('/').ifEmpty {
+            DEFAULT_BACKEND_URL
+        }
+        return "$baseUrl/api/v1/assistant/$path"
+    }
 
     suspend fun sendMessage(prompt: String): String = sendMessageDetailed(prompt).reply
 
@@ -51,7 +60,7 @@ class ApiService {
                 )
 
                 val request = Request.Builder()
-                    .url(apiUrl)
+                    .url(endpoint("query"))
                     .addHeader("ngrok-skip-browser-warning", "true")
                     .post(body)
                     .build()
@@ -111,7 +120,7 @@ class ApiService {
     ): AssistantVoiceResponse =
         withContext(Dispatchers.IO) {
             try {
-                val voiceUrl = apiUrl.replace("/assistant/query", "/assistant/chat/voice")
+                val voiceUrl = endpoint("chat/voice")
                 val requestBody = MultipartBody.Builder()
                     .setType(MultipartBody.FORM)
                     .addFormDataPart("session_id", "android_session")

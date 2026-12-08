@@ -1,0 +1,380 @@
+package com.example.aiguidance_bot.telemetry
+
+import com.example.aiguidance_bot.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+data class DamanCommand(
+    val command: String,
+    val amount: Int,
+    val speed: Int = DamanRobotController.DEFAULT_SPEED
+)
+
+data class WaypointSegment(
+    val nodeId: String,
+    val segmentDistanceM: Double,
+    val headingDeg: Double
+)
+
+data class PatrolMapPoint(
+    val label: String,
+    val xPct: Double,
+    val yPct: Double,
+    val floor: Int = 1,
+    val locationId: String? = null
+)
+
+data class DamanDispatchSummary(
+    val success: Boolean,
+    val executedCount: Int,
+    val totalCommands: Int,
+    val message: String
+)
+
+/**
+ * Pure Kotlin planner converting 3D-map robot_waypoints or closed-loop patrol points
+ * [A, B, C, D] -> A into DAMAN-safe base commands within BridgeServer limits
+ * (forward/backward: 2..50 cm, left/right: 1..90 deg, speed: 1..600).
+ */
+object DamanWaypointPlanner {
+    const val LINEAR_MIN_CM = 2
+    const val LINEAR_MAX_CM = 50
+    const val TURN_MIN_DEG = 1
+    const val TURN_MAX_DEG = 90
+    const val SPEED_MIN = 1
+    const val SPEED_MAX = 600
+    const val PCT_TO_METERS = 1.45
+
+    fun clampSpeed(speed: Int): Int = speed.coerceIn(SPEED_MIN, SPEED_MAX)
+
+    fun normalizeAngleDeg(angleDeg: Double): Double {
+        var wrapped = (angleDeg + 180.0) % 360.0
+        if (wrapped < 0.0) wrapped += 360.0
+        wrapped -= 180.0
+        return if (wrapped == -180.0) 180.0 else wrapped
+    }
+
+    fun chunkTurn(deltaDeg: Double, speed: Int = DamanRobotController.DEFAULT_SPEED): List<DamanCommand> {
+        val safeSpeed = clampSpeed(speed)
+        val rounded = normalizeAngleDeg(deltaDeg).roundToInt()
+        if (rounded == 0) return emptyList()
+
+        val cmd = if (rounded > 0) "right" else "left"
+        var remaining = abs(rounded)
+        val out = mutableListOf<DamanCommand>()
+        while (remaining >= TURN_MIN_DEG) {
+            val step = min(TURN_MAX_DEG, remaining)
+            out.add(DamanCommand(cmd, step, safeSpeed))
+            remaining -= step
+        }
+        return out
+    }
+
+    fun chunkForward(distanceM: Double, speed: Int = DamanRobotController.DEFAULT_SPEED): List<DamanCommand> {
+        val safeSpeed = clampSpeed(speed)
+        val totalCm = (distanceM.coerceAtLeast(0.0) * 100.0).roundToInt()
+        if (totalCm < LINEAR_MIN_CM) return emptyList()
+
+        val out = mutableListOf<DamanCommand>()
+        var remaining = totalCm
+        while (remaining >= LINEAR_MIN_CM) {
+            val step = if (remaining > LINEAR_MAX_CM && (remaining - LINEAR_MAX_CM) < LINEAR_MIN_CM) {
+                LINEAR_MAX_CM - (LINEAR_MIN_CM - (remaining - LINEAR_MAX_CM))
+            } else {
+                min(LINEAR_MAX_CM, remaining)
+            }
+            out.add(DamanCommand("forward", step, safeSpeed))
+            remaining -= step
+        }
+        return out
+    }
+
+    fun plan(
+        waypoints: List<WaypointSegment>,
+        speed: Int = DamanRobotController.DEFAULT_SPEED
+    ): List<DamanCommand> {
+        val safeSpeed = clampSpeed(speed)
+        val commands = mutableListOf<DamanCommand>()
+        var currentHeading: Double? = null
+
+        for (wp in waypoints) {
+            if (wp.segmentDistanceM <= 0.0) continue
+            val prev = currentHeading
+            if (prev == null) {
+                currentHeading = wp.headingDeg
+            } else {
+                val delta = normalizeAngleDeg(wp.headingDeg - prev)
+                commands.addAll(chunkTurn(delta, safeSpeed))
+                currentHeading = wp.headingDeg
+            }
+            commands.addAll(chunkForward(wp.segmentDistanceM, safeSpeed))
+        }
+
+        commands.add(DamanCommand("stop", 0, safeSpeed))
+        return commands
+    }
+
+    /**
+     * Compile ordered map points [A, B, C, D] into a closed patrol loop returning to A
+     * and realigning back to [initialHeadingDeg] so continuous laps do not drift angularly.
+     */
+    fun planClosedLoop(
+        points: List<PatrolMapPoint>,
+        initialHeadingDeg: Double = 0.0,
+        speed: Int = DamanRobotController.DEFAULT_SPEED,
+        pctToMeters: Double = PCT_TO_METERS
+    ): List<DamanCommand> {
+        require(points.size >= 2) { "At least 2 points are required for a patrol loop." }
+        val distinctFloors = points.map { it.floor }.toSet()
+        require(distinctFloors.size <= 1) {
+            "Multi-floor patrol loops ($distinctFloors) are blocked for safety (stairs)."
+        }
+
+        val metricPts = points.map { Pair(it.xPct * pctToMeters, it.yPct * pctToMeters) }.toMutableList()
+        val first = metricPts.first()
+        val last = metricPts.last()
+        if (hypot(last.first - first.first, last.second - first.second) > 0.05) {
+            metricPts.add(first)
+        }
+
+        val safeSpeed = clampSpeed(speed)
+        val commands = mutableListOf<DamanCommand>()
+        var currentHeading = initialHeadingDeg
+
+        for (i in 1 until metricPts.size) {
+            val dx = metricPts[i].first - metricPts[i - 1].first
+            val dy = metricPts[i].second - metricPts[i - 1].second
+            val segM = hypot(dx, dy)
+            if (segM < (LINEAR_MIN_CM / 100.0)) continue
+
+            val targetHeading = Math.toDegrees(atan2(dy, dx))
+            val delta = normalizeAngleDeg(targetHeading - currentHeading)
+            commands.addAll(chunkTurn(delta, safeSpeed))
+            currentHeading = targetHeading
+            commands.addAll(chunkForward(segM, safeSpeed))
+        }
+
+        val realignDelta = normalizeAngleDeg(initialHeadingDeg - currentHeading)
+        commands.addAll(chunkTurn(realignDelta, safeSpeed))
+        return commands
+    }
+}
+
+/**
+ * HTTP client targeting either the local Mock DAMAN BridgeServer (simulation mode)
+ * or the physical DAMAN BridgeServer on port 8088 (`POST /manual/base`), plus
+ * backend patrol loop endpoints (`/api/v1/robot/patrol/...`).
+ */
+class DamanRobotController(
+    private val baseUrl: String = BuildConfig.ROBOT_BRIDGE_URL,
+    private val backendBaseUrl: String = BuildConfig.WORKSHOP_BACKEND_URL,
+    private val defaultSpeed: Int = DEFAULT_SPEED
+) {
+    companion object {
+        const val DEFAULT_SPEED = 200
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+    }
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .writeTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .build()
+
+    private fun backendRobotUrl(path: String): String {
+        val base = backendBaseUrl.trim().trimEnd('/')
+        return "$base/api/v1/robot/$path"
+    }
+
+    suspend fun sendCommand(command: DamanCommand): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val safeAmount = when (command.command) {
+                "forward", "backward" -> command.amount.coerceIn(
+                    DamanWaypointPlanner.LINEAR_MIN_CM,
+                    DamanWaypointPlanner.LINEAR_MAX_CM
+                )
+                "left", "right" -> command.amount.coerceIn(
+                    DamanWaypointPlanner.TURN_MIN_DEG,
+                    DamanWaypointPlanner.TURN_MAX_DEG
+                )
+                else -> 0
+            }
+            val safeSpeed = DamanWaypointPlanner.clampSpeed(command.speed)
+
+            val payload = JSONObject()
+                .put("command", command.command)
+                .put("amount", safeAmount)
+                .put("speed", safeSpeed)
+                .toString()
+
+            val targetUrl = "${baseUrl.trim().trimEnd('/')}/manual/base"
+            val request = Request.Builder()
+                .url(targetUrl)
+                .post(payload.toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(
+                        IOException("Bridge HTTP ${response.code}: $body")
+                    )
+                }
+                Result.success(body)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun stop(): Result<String> = sendCommand(DamanCommand("stop", 0, defaultSpeed))
+
+    suspend fun dispatchSequence(
+        commands: List<DamanCommand>,
+        stepDelayMs: Long = 60L,
+        onProgress: (executed: Int, total: Int, command: DamanCommand) -> Unit = { _, _, _ -> }
+    ): DamanDispatchSummary {
+        if (commands.isEmpty()) {
+            return DamanDispatchSummary(false, 0, 0, "No movement commands to dispatch.")
+        }
+
+        var executed = 0
+        for ((index, cmd) in commands.withIndex()) {
+            val result = sendCommand(cmd)
+            if (result.isFailure) {
+                val err = result.exceptionOrNull()?.message ?: "Bridge unreachable"
+                return DamanDispatchSummary(
+                    success = false,
+                    executedCount = executed,
+                    totalCommands = commands.size,
+                    message = "Failed at step ${index + 1}/${commands.size}: $err"
+                )
+            }
+            executed += 1
+            onProgress(executed, commands.size, cmd)
+            if (stepDelayMs > 0 && index < commands.lastIndex) {
+                delay(stepDelayMs)
+            }
+        }
+
+        return DamanDispatchSummary(
+            success = true,
+            executedCount = executed,
+            totalCommands = commands.size,
+            message = "Executed $executed/${commands.size} commands"
+        )
+    }
+
+    /**
+     * Direct client-side fallback continuous loop if the backend patrol runner is unreachable.
+     */
+    suspend fun runLocalPatrolLoop(
+        commands: List<DamanCommand>,
+        stepDelayMs: Long = 80L,
+        dwellMs: Long = 500L,
+        onLapProgress: (lap: Int, step: Int, total: Int, cmd: DamanCommand) -> Unit
+    ): Result<Unit> {
+        if (commands.isEmpty()) return Result.failure(IllegalArgumentException("No patrol commands."))
+        var lap = 1
+        while (coroutineContext.isActive) {
+            for ((idx, cmd) in commands.withIndex()) {
+                if (!coroutineContext.isActive) break
+                val res = sendCommand(cmd)
+                if (res.isFailure) {
+                    stop()
+                    return Result.failure(res.exceptionOrNull() ?: IOException("Bridge failed"))
+                }
+                onLapProgress(lap, idx + 1, commands.size, cmd)
+                if (stepDelayMs > 0) delay(stepDelayMs)
+            }
+            if (dwellMs > 0 && coroutineContext.isActive) delay(dwellMs)
+            lap += 1
+        }
+        stop()
+        return Result.success(Unit)
+    }
+
+    private suspend fun postBackendJson(path: String, jsonBody: JSONObject): Result<JSONObject> =
+        withContext(Dispatchers.IO) {
+            try {
+                val request = Request.Builder()
+                    .url(backendRobotUrl(path))
+                    .addHeader("ngrok-skip-browser-warning", "true")
+                    .post(jsonBody.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        return@withContext Result.failure(IOException("Backend HTTP ${response.code}: $raw"))
+                    }
+                    Result.success(if (raw.isNotBlank()) JSONObject(raw) else JSONObject())
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    suspend fun startBackendRecording(name: String): Result<JSONObject> =
+        postBackendJson("patrol/record/start", JSONObject().put("name", name))
+
+    suspend fun sendBackendTeleop(command: String, amount: Int, speed: Int = defaultSpeed): Result<JSONObject> =
+        postBackendJson(
+            "teleop",
+            JSONObject()
+                .put("command", command)
+                .put("amount", amount)
+                .put("speed", speed)
+        )
+
+    suspend fun stopBackendRecording(autoCloseLoop: Boolean = true): Result<JSONObject> =
+        postBackendJson(
+            "patrol/record/stop",
+            JSONObject().put("auto_close_loop", autoCloseLoop)
+        )
+
+    suspend fun saveBackendPointsPatrol(name: String, points: List<PatrolMapPoint>): Result<JSONObject> {
+        val arr = JSONArray()
+        points.forEach { pt ->
+            arr.put(
+                JSONObject()
+                    .put("label", pt.label)
+                    .put("x_pct", pt.xPct)
+                    .put("y_pct", pt.yPct)
+                    .put("floor", pt.floor)
+                    .apply { if (!pt.locationId.isNullOrBlank()) put("location_id", pt.locationId) }
+            )
+        }
+        return postBackendJson(
+            "patrol/save",
+            JSONObject()
+                .put("name", name)
+                .put("points", arr)
+        )
+    }
+
+    suspend fun startBackendPatrol(name: String, maxLaps: Int? = null): Result<JSONObject> {
+        val body = JSONObject().put("name", name)
+        if (maxLaps != null) body.put("max_laps", maxLaps)
+        return postBackendJson("patrol/start", body)
+    }
+
+    suspend fun stopBackendPatrol(): Result<JSONObject> =
+        postBackendJson("patrol/stop", JSONObject())
+}

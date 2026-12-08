@@ -1,17 +1,42 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+}
+
+fun quotedProperty(name: String, default: String = ""): String {
+    val value = providers.gradleProperty(name).getOrElse(default).trim()
+    require(value.none { it.isISOControl() }) { "Invalid control character in $name" }
+    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
 
 android {
     namespace = "com.example.aiguidance_bot"
-    compileSdk {
-        version = release(37)
+    compileSdk = 35
+
+    buildFeatures {
+        buildConfig = true
     }
 
     defaultConfig {
+        buildConfigField(
+            "String",
+            "WORKSHOP_BACKEND_URL",
+            quotedProperty("workshopBackendUrl", "https://dazzling-endurance-huddle.ngrok-free.dev")
+        )
+        buildConfigField(
+            "String",
+            "ROBOT_BRIDGE_URL",
+            quotedProperty("robotBridgeUrl", "http://10.0.2.2:8088")
+        )
+        buildConfigField(
+            "Boolean",
+            "ROBOT_SIMULATION_MODE",
+            providers.gradleProperty("robotSimulationMode").getOrElse("true").toBoolean().toString()
+        )
+        buildConfigField("String", "SPEECH_LOCALE", quotedProperty("speechLocale", "en-US"))
         applicationId = "com.example.aiguidance_bot"
-        minSdk = 26
-        targetSdk = 37
+        minSdk = 23
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
 
@@ -20,14 +45,16 @@ android {
 
     buildTypes {
         release {
-            optimization {
-                enable = false
-            }
+            isMinifyEnabled = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+    kotlinOptions {
+        jvmTarget = "11"
     }
 }
 
@@ -43,7 +70,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.code.gson:gson:2.10.1")
-    implementation("org.maplibre.gl:android-sdk:11.8.0")
+    implementation("org.maplibre.gl:android-sdk:11.0.0")
     implementation("androidx.cardview:cardview:1.0.0")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)

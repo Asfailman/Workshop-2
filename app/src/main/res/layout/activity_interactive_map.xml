@@ -92,6 +92,152 @@
                 android:textColor="#94A3B8"
                 android:layout_marginTop="4dp"
                 android:textSize="12sp"/>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="8dp">
+
+                <TextView
+                    android:id="@+id/tvSimStatus"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Sim Mode: Ready (select a route)"
+                    android:textColor="#CBD5E1"
+                    android:textSize="12sp"/>
+
+                <Button
+                    android:id="@+id/btnSimulateDispatch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:text="Simulate Run"
+                    android:textSize="12sp"
+                    android:enabled="false"
+                    android:layout_marginEnd="6dp"/>
+
+                <Button
+                    android:id="@+id/btnRobotStop"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:text="Stop"
+                    android:textSize="12sp"
+                    android:backgroundTint="#DC2626"/>
+            </LinearLayout>
+
+            <!-- Closed-Loop Patrol (A -> B -> C -> D -> A) & Live Teleop Recorder -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="6dp">
+
+                <TextView
+                    android:id="@+id/tvPatrolPoints"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Patrol Loop: tap map points"
+                    android:textColor="#94A3B8"
+                    android:textSize="11sp"
+                    android:maxLines="2"
+                    android:ellipsize="end"/>
+
+                <Button
+                    android:id="@+id/btnAddPatrolPoint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:text="+ Add Pt"
+                    android:textSize="11sp"
+                    android:paddingHorizontal="8dp"
+                    android:layout_marginEnd="4dp"/>
+
+                <Button
+                    android:id="@+id/btnClearPatrol"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:text="Clear"
+                    android:textSize="11sp"
+                    android:paddingHorizontal="8dp"
+                    android:layout_marginEnd="4dp"/>
+
+                <Button
+                    android:id="@+id/btnStartPatrolLoop"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:text="Loop"
+                    android:textSize="11sp"
+                    android:enabled="false"
+                    android:paddingHorizontal="10dp"
+                    android:backgroundTint="#059669"
+                    android:layout_marginEnd="4dp"/>
+
+                <Button
+                    android:id="@+id/btnToggleTeleop"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:text="Teleop"
+                    android:textSize="11sp"
+                    android:paddingHorizontal="8dp"/>
+            </LinearLayout>
+
+            <!-- Collapsible Live Teleop D-Pad & Recorder -->
+            <LinearLayout
+                android:id="@+id/layoutTeleopControls"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:visibility="gone"
+                android:layout_marginTop="6dp">
+
+                <Button
+                    android:id="@+id/btnTeleopLeft"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:text="↺ 45°"
+                    android:textSize="11sp"
+                    android:layout_marginEnd="3dp"/>
+
+                <Button
+                    android:id="@+id/btnTeleopFwd"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:text="↑ 50cm"
+                    android:textSize="11sp"
+                    android:layout_marginEnd="3dp"/>
+
+                <Button
+                    android:id="@+id/btnTeleopBack"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:text="↓ 30cm"
+                    android:textSize="11sp"
+                    android:layout_marginEnd="3dp"/>
+
+                <Button
+                    android:id="@+id/btnTeleopRight"
+                    android:layout_width="0dp"
+                    android:layout_height="34dp"
+                    android:layout_weight="1"
+                    android:text="↻ 45°"
+                    android:textSize="11sp"
+                    android:layout_marginEnd="4dp"/>
+
+                <Button
+                    android:id="@+id/btnTeleopRecord"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:text="● Rec"
+                    android:textSize="11sp"
+                    android:backgroundTint="#B91C1C"/>
+            </LinearLayout>
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 
