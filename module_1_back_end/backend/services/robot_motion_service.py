@@ -14,7 +14,12 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import requests
 
-from backend.core.config import ROBOT_DEFAULT_SPEED, ROBOT_MODE, get_robot_base_url
+from backend.core.config import (
+    ROBOT_DEFAULT_SPEED,
+    ROBOT_GESTURE_PATH,
+    ROBOT_MODE,
+    get_robot_base_url,
+)
 from backend.services.routing_service import RoutingService
 
 LINEAR_MIN_CM = 2
@@ -268,6 +273,136 @@ class RobotMotionService:
             "total_commands": len(commands),
             "last_pose": last_pose,
             "results": results,
+        }
+
+    def plan_user_approach(
+        self,
+        bearing_deg: float,
+        estimated_distance_cm: float,
+        stop_distance_cm: float = 15.0,
+        speed: int = ROBOT_DEFAULT_SPEED,
+    ) -> Dict[str, Any]:
+        """Plan clamped turn + forward steps to stop within `stop_distance_cm` of a summoning user."""
+        safe_speed = clamp_speed(speed)
+        safe_stop_cm = max(5.0, float(stop_distance_cm))
+        est_cm = max(0.0, float(estimated_distance_cm))
+        commands: List[Dict[str, Any]] = []
+
+        if abs(bearing_deg) >= 2.0:
+            commands.extend(chunk_turn_commands(bearing_deg, speed=safe_speed))
+
+        travel_cm = max(0.0, est_cm - safe_stop_cm)
+        if travel_cm >= LINEAR_MIN_CM:
+            commands.extend(chunk_forward_commands(travel_cm / 100.0, speed=safe_speed))
+
+        commands.append({"command": "stop", "amount": 0, "speed": safe_speed})
+        planned_forward_cm = sum(
+            c["amount"] for c in commands if c["command"] == "forward"
+        )
+        within_stop_zone = est_cm <= safe_stop_cm or planned_forward_cm == 0
+
+        return {
+            "status": "planned",
+            "mode": ROBOT_MODE,
+            "bearing_deg": round(float(bearing_deg), 2),
+            "estimated_distance_cm": round(est_cm, 1),
+            "stop_distance_cm": round(safe_stop_cm, 1),
+            "planned_forward_cm": planned_forward_cm,
+            "within_stop_zone": within_stop_zone,
+            "commands": commands,
+            "command_count": len(commands),
+        }
+
+    def plan_return_to_pose(
+        self,
+        current_pose: Dict[str, Any],
+        anchor_pose: Dict[str, Any],
+        speed: int = ROBOT_DEFAULT_SPEED,
+    ) -> Dict[str, Any]:
+        """Plan clamped DAMAN commands to return from `current_pose` to `anchor_pose`."""
+        safe_speed = clamp_speed(speed)
+        cur_x = float(current_pose.get("x_m", 0.0) or 0.0)
+        cur_y = float(current_pose.get("y_m", 0.0) or 0.0)
+        cur_heading = float(current_pose.get("heading_deg", 0.0) or 0.0)
+
+        anc_x = float(anchor_pose.get("x_m", 0.0) or 0.0)
+        anc_y = float(anchor_pose.get("y_m", 0.0) or 0.0)
+        anc_heading = float(anchor_pose.get("heading_deg", 0.0) or 0.0)
+
+        dx = anc_x - cur_x
+        dy = anc_y - cur_y
+        dist_m = math.hypot(dx, dy)
+        commands: List[Dict[str, Any]] = []
+
+        if dist_m >= (LINEAR_MIN_CM / 100.0):
+            target_heading = math.degrees(math.atan2(dy, dx))
+            commands.extend(chunk_turn_commands(target_heading - cur_heading, speed=safe_speed))
+            cur_heading = target_heading
+            commands.extend(chunk_forward_commands(dist_m, speed=safe_speed))
+
+        commands.extend(chunk_turn_commands(anc_heading - cur_heading, speed=safe_speed))
+        commands.append({"command": "stop", "amount": 0, "speed": safe_speed})
+
+        return {
+            "status": "planned",
+            "mode": ROBOT_MODE,
+            "distance_m": round(dist_m, 3),
+            "anchor_pose": {"x_m": anc_x, "y_m": anc_y, "heading_deg": anc_heading},
+            "commands": commands,
+            "command_count": len(commands),
+        }
+
+    def dispatch_gesture(
+        self,
+        gesture: str,
+        hold_seconds: float = 1.5,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Send an upper-body gesture command (e.g. `hands_up`) to the configured BridgeServer."""
+        clean_gesture = gesture.strip().lower()
+        if not clean_gesture:
+            raise ValueError("Gesture name must not be empty.")
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        path = ROBOT_GESTURE_PATH if ROBOT_GESTURE_PATH.startswith("/") else f"/{ROBOT_GESTURE_PATH}"
+        endpoint = f"{target_base}{path}"
+        post_fn = http_post or requests.post
+        payload = {"gesture": clean_gesture, "hold_seconds": float(hold_seconds)}
+
+        try:
+            resp = post_fn(endpoint, json=payload, timeout=5)
+        except Exception as exc:
+            return {
+                "status": "error",
+                "target_url": endpoint,
+                "gesture": clean_gesture,
+                "error": str(exc),
+            }
+
+        status_code = getattr(resp, "status_code", 200)
+        body = resp.json() if hasattr(resp, "json") else {}
+        if status_code in (404, 405, 501):
+            return {
+                "status": "unsupported_by_bridge",
+                "http_status": status_code,
+                "target_url": endpoint,
+                "gesture": clean_gesture,
+                "detail": "BridgeServer does not expose a gesture endpoint; base motion still succeeded.",
+            }
+        if status_code >= 400:
+            return {
+                "status": "rejected",
+                "http_status": status_code,
+                "target_url": endpoint,
+                "gesture": clean_gesture,
+                "error": body.get("detail", f"HTTP {status_code}"),
+            }
+        return {
+            "status": "dispatched",
+            "mode": ROBOT_MODE,
+            "target_url": endpoint,
+            "gesture": clean_gesture,
+            "response": body,
         }
 
 

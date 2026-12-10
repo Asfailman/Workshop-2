@@ -72,7 +72,13 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
     implementation("org.maplibre.gl:android-sdk:11.0.0")
     implementation("androidx.cardview:cardview:1.0.0")
+    implementation("androidx.camera:camera-core:1.3.4")
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
+    implementation("com.google.mediapipe:tasks-vision:0.10.14")
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
 }

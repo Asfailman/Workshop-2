@@ -12,6 +12,8 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -29,6 +31,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,11 +40,15 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.aiguidance_bot.data.PreferencesHelper
 import com.example.aiguidance_bot.data.Sender
+import com.example.aiguidance_bot.telemetry.ConversationIdleManager
+import com.example.aiguidance_bot.telemetry.DamanRobotController
 import com.example.aiguidance_bot.ui.ChatAdapter
 import com.example.aiguidance_bot.ui.ChatViewModel
 import com.example.aiguidance_bot.utils.CampusSpeechCorrector
 import com.example.aiguidance_bot.utils.StepPreviewHelper
 import com.example.aiguidance_bot.utils.WavRecorder
+import com.example.aiguidance_bot.vision.HandGestureDetector
+import com.example.aiguidance_bot.vision.HandSummonEvent
 import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -84,6 +91,42 @@ class MainActivity : AppCompatActivity() {
     private var wordRevealJob: Job? = null
     private val displayedLiveWords = mutableListOf<String>()
     private var lastPreviewByteCount = 0
+
+    // Camera hand-up gesture watch mode + robot summon controller
+    private val robotController by lazy { DamanRobotController() }
+    private var handGestureDetector: HandGestureDetector? = null
+    private var isRobotWatchActive = false
+    private var isHandlingSummon = false
+    private var isInSummonedConversation = false
+    private var hasAskedQuestionInSummon = false
+    private var wasLoadingMessages = false
+    private var lastSimPingAtMs = 0L
+    private var idleReturnJob: Job? = null
+    private lateinit var cardGestureWatch: MaterialCardView
+    private lateinit var previewGestureCam: PreviewView
+    private lateinit var tvGestureWatchStatus: TextView
+    private lateinit var cardIdleTimer: MaterialCardView
+    private lateinit var tvIdleTimer: TextView
+    private lateinit var layoutRobotSplash: View
+    private lateinit var tvSplashTitle: TextView
+    private lateinit var tvSplashSubtitle: TextView
+    private lateinit var pbSplash: ProgressBar
+    private lateinit var btnSplashOpenChat: Button
+
+    private enum class RobotScreenState { CHATBOT, PATROLLING, APPROACHING, RETURNING }
+
+    private val cameraWatchPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                startRobotWatchMode()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Camera permission is required for hand-up gesture watch.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
 
     private val cameraLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
@@ -190,16 +233,24 @@ class MainActivity : AppCompatActivity() {
                         val text = matches?.firstOrNull()?.trim()
                         if (!text.isNullOrBlank()) {
                             val corrected = CampusSpeechCorrector.correctTranscript(text)
-                            etMessageInput.setText(corrected)
-                            etMessageInput.setSelection(corrected.length)
+                            etMessageInput.text.clear()
+                            if (isInSummonedConversation && isThankYouMessage(corrected)) {
+                                chatViewModel.appendUserMessage(corrected)
+                                completeConversationAndReturn(fromThankYou = true)
+                                return
+                            }
+                            if (isInSummonedConversation) {
+                                hasAskedQuestionInSummon = true
+                                resetConversationIdleTimer(forceSimPing = true)
+                            }
                             // Auto-send as soon as user stops talking!
                             chatViewModel.sendMessage(corrected)
-                            etMessageInput.text.clear()
                         }
                     }
                 }
 
                 override fun onPartialResults(partialResults: Bundle?) {
+                    resetConversationIdleTimer()
                     if (::etMessageInput.isInitialized) {
                         val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         val partial = matches?.firstOrNull()?.trim()
@@ -391,6 +442,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startVoiceCapture(handsFree: Boolean): Boolean {
+        resetConversationIdleTimer()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return false
@@ -499,6 +551,7 @@ class MainActivity : AppCompatActivity() {
         voicePreviewJob?.cancel()
         voiceTimerJob?.cancel()
         wordRevealJob?.cancel()
+        idleReturnJob?.cancel()
 
         val heldMs = System.currentTimeMillis() - recordingStartedAtMs
         val hadSpeech = wavRecorder.hasSpeechDetected()
@@ -629,10 +682,53 @@ class MainActivity : AppCompatActivity() {
 
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewChat)
         etMessageInput = findViewById(R.id.etMessageInput)
+        etMessageInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                resetConversationIdleTimer()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
         val btnSend = findViewById<ImageView>(R.id.btnSend)
         val btnMenu = findViewById<ImageView>(R.id.btnMenu)
         val btnAdd = findViewById<ImageView>(R.id.btnAdd)
         val progressBar = findViewById<ProgressBar>(R.id.progressBar)
+        cardGestureWatch = findViewById(R.id.cardGestureWatch)
+        previewGestureCam = findViewById(R.id.previewGestureCam)
+        tvGestureWatchStatus = findViewById(R.id.tvGestureWatchStatus)
+        findViewById<Button>(R.id.btnStopGestureWatch).setOnClickListener {
+            stopRobotWatchMode()
+        }
+        cardIdleTimer = findViewById(R.id.cardIdleTimer)
+        tvIdleTimer = findViewById(R.id.tvIdleTimer)
+        layoutRobotSplash = findViewById(R.id.layoutRobotSplash)
+        tvSplashTitle = findViewById(R.id.tvSplashTitle)
+        tvSplashSubtitle = findViewById(R.id.tvSplashSubtitle)
+        pbSplash = findViewById(R.id.pbSplash)
+        btnSplashOpenChat = findViewById(R.id.btnSplashOpenChat)
+        btnSplashOpenChat.setOnClickListener {
+            stopRobotWatchMode()
+        }
+        findViewById<Button>(R.id.btnReturnNow).setOnClickListener {
+            if (isInSummonedConversation) {
+                ConversationIdleManager.triggerReturnNow(fromThankYou = true)
+            }
+        }
+        ConversationIdleManager.setReturnHandler { fromThankYou ->
+            completeConversationAndReturn(fromThankYou = fromThankYou)
+        }
+        lifecycleScope.launch {
+            ConversationIdleManager.state.collect { timerState ->
+                if (::cardIdleTimer.isInitialized) {
+                    cardIdleTimer.visibility = if (timerState.active) View.VISIBLE else View.GONE
+                    tvIdleTimer.text = if (timerState.paused) {
+                        "🎤 Listening... (paused)"
+                    } else {
+                        "⏱️ Idle: ${timerState.remainingSeconds}s"
+                    }
+                }
+            }
+        }
 
         // Integrated In-Layout Attachment Card & Live Voice Capture Card
         val cardAttachmentMenu = findViewById<View>(R.id.cardAttachmentMenu)
@@ -720,6 +816,10 @@ class MainActivity : AppCompatActivity() {
             if (!isLoading && ::etMessageInput.isInitialized && !wavRecorder.isCurrentlyRecording()) {
                 etMessageInput.hint = "Type or hold mic to speak..."
             }
+            if (wasLoadingMessages && !isLoading && isInSummonedConversation) {
+                resetConversationIdleTimer(forceSimPing = true)
+            }
+            wasLoadingMessages = isLoading
         }
 
         btnSend.setOnClickListener {
@@ -732,8 +832,17 @@ class MainActivity : AppCompatActivity() {
             }
             val text = etMessageInput.text.toString().trim()
             if (text.isNotEmpty()) {
-                chatViewModel.sendMessage(text)
                 etMessageInput.text.clear()
+                if (isInSummonedConversation && isThankYouMessage(text)) {
+                    chatViewModel.appendUserMessage(text)
+                    completeConversationAndReturn(fromThankYou = true)
+                    return@setOnClickListener
+                }
+                if (isInSummonedConversation) {
+                    hasAskedQuestionInSummon = true
+                    resetConversationIdleTimer(forceSimPing = true)
+                }
+                chatViewModel.sendMessage(text)
             }
         }
 
@@ -811,6 +920,12 @@ class MainActivity : AppCompatActivity() {
                 popupWindow.dismiss()
                 showSettingsDialog()
             }
+            popupView.findViewById<TextView>(R.id.tvMenuRobotWatch).text =
+                if (isRobotWatchActive) "Gesture Watch: ON" else "Gesture Watch: OFF"
+            popupView.findViewById<View>(R.id.menuRobotWatch).setOnClickListener {
+                popupWindow.dismiss()
+                toggleRobotWatchMode()
+            }
             popupView.findViewById<View>(R.id.menuFeedback).setOnClickListener {
                 Toast.makeText(this, "Feedback clicked", Toast.LENGTH_SHORT).show()
                 popupWindow.dismiss()
@@ -878,16 +993,215 @@ class MainActivity : AppCompatActivity() {
         voicePreviewJob?.cancel()
         voiceTimerJob?.cancel()
         wordRevealJob?.cancel()
+        idleReturnJob?.cancel()
         try {
             speechRecognizer?.destroy()
         } catch (_: Exception) {}
         speechRecognizer = null
         wavRecorder.stopRecording()
+        handGestureDetector?.release()
+        handGestureDetector = null
         if (::textToSpeech.isInitialized) {
             textToSpeech.stop()
             textToSpeech.shutdown()
         }
         super.onDestroy()
+    }
+
+    private fun toggleRobotWatchMode() {
+        if (isRobotWatchActive) {
+            stopRobotWatchMode()
+        } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            startRobotWatchMode()
+        } else {
+            cameraWatchPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun startRobotWatchMode() {
+        val detector = handGestureDetector ?: HandGestureDetector(
+            context = this,
+            onHandRaised = { event -> handleHandSummon(event) },
+            onStatusUpdate = { statusText, handDetected ->
+                runOnUiThread {
+                    if (::tvGestureWatchStatus.isInitialized) {
+                        tvGestureWatchStatus.text = statusText
+                        tvGestureWatchStatus.setTextColor(
+                            if (handDetected) Color.parseColor("#4ADE80") else Color.parseColor("#E2E8F0")
+                        )
+                    }
+                }
+            },
+            onError = { err ->
+                runOnUiThread {
+                    Toast.makeText(this, "Camera gesture error: ${err.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        ).also { handGestureDetector = it }
+
+        isRobotWatchActive = true
+        isHandlingSummon = false
+        updateRobotSplash(RobotScreenState.PATROLLING)
+        if (::cardGestureWatch.isInitialized) {
+            cardGestureWatch.visibility = View.VISIBLE
+            tvGestureWatchStatus.text = "Starting camera..."
+        }
+        detector.start(this, previewView = if (::previewGestureCam.isInitialized) previewGestureCam else null)
+        Toast.makeText(this, "Gesture Watch ON: raise hand to summon robot", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun stopRobotWatchMode(resetSummonFlag: Boolean = true, hideSplash: Boolean = true) {
+        isRobotWatchActive = false
+        if (resetSummonFlag) {
+            isHandlingSummon = false
+        }
+        handGestureDetector?.stop()
+        if (::cardGestureWatch.isInitialized) {
+            cardGestureWatch.visibility = View.GONE
+        }
+        if (hideSplash) {
+            updateRobotSplash(RobotScreenState.CHATBOT)
+        }
+        if (resetSummonFlag) {
+            Toast.makeText(this, "Gesture Watch OFF", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun updateRobotSplash(state: RobotScreenState) {
+        if (!::layoutRobotSplash.isInitialized) return
+        when (state) {
+            RobotScreenState.CHATBOT -> {
+                layoutRobotSplash.visibility = View.GONE
+            }
+            RobotScreenState.PATROLLING -> {
+                layoutRobotSplash.visibility = View.VISIBLE
+                tvSplashTitle.text = "Welcome to FAIX"
+                tvSplashSubtitle.text = "Raise your hand for calling me 🖐️"
+                pbSplash.visibility = View.GONE
+                btnSplashOpenChat.visibility = View.VISIBLE
+            }
+            RobotScreenState.APPROACHING -> {
+                layoutRobotSplash.visibility = View.VISIBLE
+                tvSplashTitle.text = "Coming to you now"
+                tvSplashSubtitle.text = "Open Palm detected — stopping right in front of you..."
+                pbSplash.visibility = View.VISIBLE
+                btnSplashOpenChat.visibility = View.GONE
+            }
+            RobotScreenState.RETURNING -> {
+                layoutRobotSplash.visibility = View.VISIBLE
+                tvSplashTitle.text = "Returning to patrol path"
+                tvSplashSubtitle.text = "Heading back to the recorded path..."
+                pbSplash.visibility = View.VISIBLE
+                btnSplashOpenChat.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun handleHandSummon(event: HandSummonEvent) {
+        runOnUiThread {
+            if (isHandlingSummon) return@runOnUiThread
+            isHandlingSummon = true
+            stopRobotWatchMode(resetSummonFlag = false, hideSplash = false)
+            updateRobotSplash(RobotScreenState.APPROACHING)
+            Toast.makeText(this, "🖐️ Open Palm detected! Coming to you now...", Toast.LENGTH_SHORT).show()
+
+            lifecycleScope.launch {
+                try {
+                    robotController.stop()
+                    val summonRes = robotController.summonRobotToUser(
+                        bearingDeg = event.bearingDeg,
+                        estimatedDistanceCm = event.estimatedDistanceCm,
+                        stopDistanceCm = 15.0,
+                        gesture = "hands_up"
+                    )
+                    updateRobotSplash(RobotScreenState.CHATBOT)
+                    if (summonRes.isFailure) {
+                        val errMsg = summonRes.exceptionOrNull()?.message ?: "Connection failed"
+                        chatViewModel.appendAiGreeting("⚠️ Robot/Simulator unreachable ($errMsg). Check workshopBackendUrl / robotBridgeUrl in gradle.properties.")
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Robot/Sim unreachable ($errMsg)",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    isInSummonedConversation = true
+                    hasAskedQuestionInSummon = false
+                    chatViewModel.appendAiGreeting("👋 Hello! How can I help you?")
+                    speakText("How can I help you?", "summon_greeting_${System.currentTimeMillis()}")
+                    etMessageInput.requestFocus()
+                    resetConversationIdleTimer(forceSimPing = true)
+                } finally {
+                    isHandlingSummon = false
+                }
+            }
+        }
+    }
+
+    private fun isThankYouMessage(text: String): Boolean =
+        Regex("\\b(thank\\s*you|thanks|thank\\s*u|thx|tq|terima\\s*kasih)\\b", RegexOption.IGNORE_CASE)
+            .containsMatchIn(text)
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        resetConversationIdleTimer()
+    }
+
+    private fun resetConversationIdleTimer(forceSimPing: Boolean = false) {
+        if (!isInSummonedConversation) return
+        val totalSeconds = (CONVERSATION_IDLE_TIMEOUT_MS / 1000L).toInt()
+        val now = System.currentTimeMillis()
+        if (forceSimPing || now - lastSimPingAtMs >= 1500L) {
+            lastSimPingAtMs = now
+            lifecycleScope.launch {
+                robotController.pingSimulatorActivity(totalSeconds.toDouble())
+            }
+        }
+        ConversationIdleManager.setPaused(wavRecorder.isCurrentlyRecording() || isListeningSpeech)
+        ConversationIdleManager.startOrReset(totalSeconds)
+    }
+
+    private fun completeConversationAndReturn(fromThankYou: Boolean = false) {
+        isInSummonedConversation = false
+        hasAskedQuestionInSummon = false
+        idleReturnJob?.cancel()
+        idleReturnJob = null
+        ConversationIdleManager.stop()
+        if (::cardIdleTimer.isInitialized) {
+            cardIdleTimer.visibility = View.GONE
+        }
+        val closingMessage = if (fromThankYou) {
+            "🤖 You're most welcome! Happy to help anytime. Thank you and have a great day at FAIX! ✨"
+        } else {
+            "🤖 Thank you for chatting with me! Returning to my patrol path now. ✨"
+        }
+        val spokenClosing = if (fromThankYou) {
+            "You're welcome! Thank you and have a great day!"
+        } else {
+            "Thank you! Returning to patrol path."
+        }
+        lifecycleScope.launch {
+            chatViewModel.appendAiGreeting(closingMessage)
+            speakText(spokenClosing, "return_patrol_${System.currentTimeMillis()}")
+            delay(THANK_YOU_EXIT_DELAY_MS)
+            updateRobotSplash(RobotScreenState.RETURNING)
+            robotController.returnToPatrolPath(resumePatrol = true)
+            chatViewModel.clearChat()
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                startRobotWatchMode()
+            } else {
+                updateRobotSplash(RobotScreenState.CHATBOT)
+            }
+        }
+    }
+
+    companion object {
+        // Edit these durations (in ms) to change idle & thank-you exit wait times
+        private const val CONVERSATION_IDLE_TIMEOUT_MS = 30_000L
+        private const val THANK_YOU_EXIT_DELAY_MS = 5_000L
     }
 
     private fun showClearChatConfirmationDialog() {

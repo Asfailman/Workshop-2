@@ -86,6 +86,8 @@ class RobotPatrolService:
         self._total_steps: int = 0
         self._last_pose: Optional[Dict[str, Any]] = None
         self._last_error: Optional[str] = None
+        self._summon_anchor_pose: Optional[Dict[str, Any]] = None
+        self._resume_patrol_name: Optional[str] = None
 
     # ------------------------------------------------------------------
     # JSON Persistence
@@ -631,8 +633,28 @@ class RobotPatrolService:
                 "total_steps": self._total_steps,
                 "last_pose": self._last_pose,
                 "last_error": self._last_error,
+                "summon_anchor_pose": self._summon_anchor_pose,
+                "resume_patrol_name": self._resume_patrol_name,
                 "recording": self.get_recording_status(),
             }
+
+    def save_summon_anchor(self, anchor_pose: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        with self._lock:
+            was_running = self._patrol_state == "RUNNING"
+            self._resume_patrol_name = self._active_patrol_name if was_running else None
+            pose = anchor_pose or self._last_pose or {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0}
+            self._summon_anchor_pose = dict(pose)
+            return {
+                "anchor_pose": dict(self._summon_anchor_pose),
+                "resume_patrol_name": self._resume_patrol_name,
+            }
+
+    def clear_summon_anchor(self) -> Optional[str]:
+        with self._lock:
+            name = self._resume_patrol_name
+            self._summon_anchor_pose = None
+            self._resume_patrol_name = None
+            return name
 
 
 robot_patrol_service = RobotPatrolService()

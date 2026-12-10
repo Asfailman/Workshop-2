@@ -39,6 +39,18 @@ class ChatViewModel(
         _messages.value = mutableListOf(welcomeMsg)
     }
 
+    fun appendAiGreeting(greetingText: String) {
+        val updatedList = _messages.value ?: mutableListOf()
+        updatedList.add(ChatMessage(text = greetingText, sender = Sender.AI))
+        _messages.value = updatedList
+    }
+
+    fun appendUserMessage(userText: String) {
+        val updatedList = _messages.value ?: mutableListOf()
+        updatedList.add(ChatMessage(text = userText, sender = Sender.USER))
+        _messages.value = updatedList
+    }
+
     private fun createAiMessage(
         userQuery: String,
         response: AssistantQueryResponse

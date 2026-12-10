@@ -310,11 +310,11 @@ class DamanRobotController(
         return Result.success(Unit)
     }
 
-    private suspend fun postBackendJson(path: String, jsonBody: JSONObject): Result<JSONObject> =
+    private suspend fun postJsonToUrl(url: String, jsonBody: JSONObject): Result<JSONObject> =
         withContext(Dispatchers.IO) {
             try {
                 val request = Request.Builder()
-                    .url(backendRobotUrl(path))
+                    .url(url)
                     .addHeader("ngrok-skip-browser-warning", "true")
                     .post(jsonBody.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .build()
@@ -322,7 +322,7 @@ class DamanRobotController(
                 client.newCall(request).execute().use { response ->
                     val raw = response.body?.string().orEmpty()
                     if (!response.isSuccessful) {
-                        return@withContext Result.failure(IOException("Backend HTTP ${response.code}: $raw"))
+                        return@withContext Result.failure(IOException("HTTP ${response.code}: $raw"))
                     }
                     Result.success(if (raw.isNotBlank()) JSONObject(raw) else JSONObject())
                 }
@@ -330,6 +330,15 @@ class DamanRobotController(
                 Result.failure(e)
             }
         }
+
+    private suspend fun postBackendJson(path: String, jsonBody: JSONObject): Result<JSONObject> =
+        postJsonToUrl(backendRobotUrl(path), jsonBody)
+
+    private suspend fun postBridgeJson(path: String, jsonBody: JSONObject): Result<JSONObject> {
+        val base = baseUrl.trim().trimEnd('/')
+        val cleanPath = path.trimStart('/')
+        return postJsonToUrl("$base/$cleanPath", jsonBody)
+    }
 
     suspend fun startBackendRecording(name: String): Result<JSONObject> =
         postBackendJson("patrol/record/start", JSONObject().put("name", name))
@@ -377,4 +386,53 @@ class DamanRobotController(
 
     suspend fun stopBackendPatrol(): Result<JSONObject> =
         postBackendJson("patrol/stop", JSONObject())
+
+    suspend fun sendBackendGesture(
+        gesture: String = "hands_up",
+        holdSeconds: Double = 1.5
+    ): Result<JSONObject> =
+        postBackendJson(
+            "gesture",
+            JSONObject()
+                .put("gesture", gesture)
+                .put("hold_seconds", holdSeconds)
+        )
+
+    suspend fun summonRobotToUser(
+        bearingDeg: Double,
+        estimatedDistanceCm: Double,
+        stopDistanceCm: Double = 15.0,
+        gesture: String = "hands_up",
+        dryRun: Boolean = false
+    ): Result<JSONObject> {
+        val body = JSONObject()
+            .put("bearing_deg", bearingDeg)
+            .put("estimated_distance_cm", estimatedDistanceCm)
+            .put("stop_distance_cm", stopDistanceCm)
+            .put("speed", defaultSpeed)
+            .put("gesture", gesture)
+            .put("dry_run", dryRun)
+        val backendRes = postBackendJson("summon", body)
+        if (backendRes.isSuccess) return backendRes
+        return postBridgeJson("sim/summon", body)
+    }
+
+    suspend fun returnToPatrolPath(
+        resumePatrol: Boolean = true,
+        dryRun: Boolean = false
+    ): Result<JSONObject> {
+        val body = JSONObject()
+            .put("speed", defaultSpeed)
+            .put("resume_patrol", resumePatrol)
+            .put("dry_run", dryRun)
+        val backendRes = postBackendJson("return", body)
+        if (backendRes.isSuccess) return backendRes
+        return postBridgeJson("sim/return", body)
+    }
+
+    suspend fun pingSimulatorActivity(idleTimeoutSeconds: Double): Result<JSONObject> =
+        postBridgeJson(
+            "sim/ping_activity",
+            JSONObject().put("idle_timeout_s", idleTimeoutSeconds)
+        )
 }

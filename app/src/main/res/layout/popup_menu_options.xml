@@ -90,6 +90,38 @@
                 app:tint="#94A3B8" />
         </LinearLayout>
 
+        <!-- Gesture Watch Mode -->
+        <LinearLayout
+            android:id="@+id/menuRobotWatch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp">
+
+            <ImageView
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_icon_circle_blue"
+                android:contentDescription="Gesture Watch Mode"
+                android:padding="8dp"
+                android:src="@android:drawable/ic_menu_camera"
+                app:tint="#1987b8" />
+
+            <TextView
+                android:id="@+id/tvMenuRobotWatch"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="12dp"
+                android:text="Gesture Watch: OFF"
+                android:textColor="#1E293B"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <!-- Feedback -->
         <LinearLayout
             android:id="@+id/menuFeedback"

@@ -3,9 +3,13 @@ package com.example.aiguidance_bot.ui
 import com.example.aiguidance_bot.R
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.example.aiguidance_bot.telemetry.ConversationIdleManager
+import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -77,6 +81,31 @@ class FtmkMapActivity : AppCompatActivity() {
         }
 
         setupFloorSwitcher()
+
+        val cardIdleTimer = findViewById<View>(R.id.cardIdleTimer)
+        val tvIdleTimer = findViewById<TextView>(R.id.tvIdleTimer)
+        findViewById<Button>(R.id.btnReturnNow).setOnClickListener {
+            ConversationIdleManager.triggerReturnNow(fromThankYou = true)
+            finish()
+        }
+        ConversationIdleManager.resetIfActive()
+        lifecycleScope.launch {
+            var sawActive = ConversationIdleManager.state.value.active
+            ConversationIdleManager.state.collect { st ->
+                cardIdleTimer.visibility = if (st.active) View.VISIBLE else View.GONE
+                tvIdleTimer.text = "⏱️ Idle: ${st.remainingSeconds}s"
+                if (st.active) {
+                    sawActive = true
+                } else if (sawActive) {
+                    finish()
+                }
+            }
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        ConversationIdleManager.resetIfActive()
     }
 
     private fun initMapLayers(style: Style) {

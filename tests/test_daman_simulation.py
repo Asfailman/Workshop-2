@@ -20,16 +20,27 @@ for p in (str(ROOT_DIR), str(BACKEND_DIR)):
 from scripts.mock_daman_bridge import (
     EStopRequest,
     ManualBaseRequest,
+    ManualGestureRequest,
     MockDamanState,
+    SimPatrolRequest,
+    SimPingActivityRequest,
+    SimReturnRequest,
+    SimSummonRequest,
     create_mock_bridge_app,
 )
 from backend.api.v1.robot import (
     RobotDispatchRequest,
+    RobotGestureRequest,
     RobotPlanRequest,
+    RobotReturnRequest,
+    RobotSummonRequest,
     dispatch_robot_motion,
     get_robot_status,
     plan_robot_motion,
+    return_robot_to_patrol,
     router as robot_router,
+    summon_robot_to_user,
+    trigger_robot_gesture,
 )
 from backend.services.robot_motion_service import (
     RobotMotionService,
@@ -349,6 +360,154 @@ class TestRobotPatrolService(unittest.TestCase):
             ["MAIN_ENTRANCE", "B_A_L1_C_ACT", "B_B_L1_PROGRAMMING_LAB_1", "MAIN_ENTRANCE"],
         )
         self.assertGreater(loc_patrol["command_count"], 5)
+
+    def test_gesture_and_user_approach_summon(self):
+        # 1. Mock bridge accepts upper-body gestures and blocks them on E-stop
+        res = _run_sync(self.sim_routes["/manual/gesture"](ManualGestureRequest(gesture="hands_up", hold_seconds=1.5)))
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["gesture"], "hands_up")
+        self.assertEqual(_run_sync(self.sim_routes["/sim/state"]())["last_gesture"], "hands_up")
+
+        _run_sync(self.sim_routes["/sim/estop"](EStopRequest(active=True)))
+        with self.assertRaises(HTTPException) as ctx:
+            _run_sync(self.sim_routes["/manual/gesture"](ManualGestureRequest(gesture="wave")))
+        self.assertEqual(ctx.exception.status_code, 409)
+        _run_sync(self.sim_routes["/sim/estop"](EStopRequest(active=False)))
+
+        # 2. Approach planner stops 15 cm short of user and clamps steps
+        motion = RobotMotionService()
+        plan = motion.plan_user_approach(bearing_deg=25.0, estimated_distance_cm=115.0, stop_distance_cm=15.0)
+        self.assertFalse(plan["within_stop_zone"])
+        self.assertEqual(plan["planned_forward_cm"], 100)
+        self.assertEqual(plan["commands"][0]["command"], "right")
+        self.assertEqual(plan["commands"][-1]["command"], "stop")
+
+        close_plan = motion.plan_user_approach(bearing_deg=0.0, estimated_distance_cm=12.0, stop_distance_cm=15.0)
+        self.assertTrue(close_plan["within_stop_zone"])
+        self.assertEqual(close_plan["planned_forward_cm"], 0)
+
+        # 3. /api/v1/robot/summon dry_run stops patrol and plans approach + hands_up gesture
+        summon_res = _run_sync(
+            summon_robot_to_user(
+                RobotSummonRequest(
+                    bearing_deg=-15.0,
+                    estimated_distance_cm=85.0,
+                    stop_distance_cm=15.0,
+                    gesture="hands_up",
+                    dry_run=True,
+                )
+            )
+        )
+        self.assertEqual(summon_res["plan"]["planned_forward_cm"], 70)
+        self.assertEqual(summon_res["gesture"]["gesture"], "hands_up")
+
+        # 4. Simulator standalone /sim/patrol and /sim/summon (stops 15 cm short of user)
+        patrol_on = _run_sync(self.sim_routes["/sim/patrol"](SimPatrolRequest(active=True, step_delay_s=0.05)))
+        self.assertTrue(patrol_on["patrol_active"])
+        time.sleep(0.08)
+
+        sim_summon = _run_sync(
+            self.sim_routes["/sim/summon"](
+                SimSummonRequest(bearing_deg=0.0, estimated_distance_cm=115.0, stop_distance_cm=15.0)
+            )
+        )
+        self.assertFalse(sim_summon["patrol_active"])
+        self.assertEqual(sim_summon["active_gesture"], "hands_up")
+        self.assertEqual(sim_summon["last_speech"], "How can I help you?")
+        self.assertIsNotNone(sim_summon["target_user"])
+        dx = sim_summon["target_user"]["x_m"] - sim_summon["pose"]["x_m"]
+        dy = sim_summon["target_user"]["y_m"] - sim_summon["pose"]["y_m"]
+        self.assertAlmostEqual((dx * dx + dy * dy) ** 0.5, 0.15, places=2)
+        self.assertTrue(sim_summon["conversation_active"])
+        self.assertIsNotNone(sim_summon["anchor_pose"])
+
+        # 5. Return to anchor pose & resume patrol
+        returned = _run_sync(self.sim_routes["/sim/return"](SimReturnRequest(resume_patrol=True)))
+        self.assertFalse(returned["conversation_active"])
+        self.assertTrue(returned["patrol_active"])
+        self.assertIsNone(returned["target_user"])
+        _run_sync(self.sim_routes["/sim/patrol"](SimPatrolRequest(active=False)))
+
+        # 6. /sim/state stays in conversation until /sim/return is triggered by the app
+        _run_sync(self.sim_routes["/sim/reset"]())
+        _run_sync(self.sim_routes["/sim/patrol"](SimPatrolRequest(active=True, step_delay_s=0.05)))
+        _run_sync(
+            self.sim_routes["/sim/summon"](
+                SimSummonRequest(bearing_deg=0.0, estimated_distance_cm=65.0, stop_distance_cm=15.0)
+            )
+        )
+        still_conversing = _run_sync(self.sim_routes["/sim/state"]())
+        self.assertTrue(still_conversing["conversation_active"])
+        _run_sync(self.sim_routes["/sim/return"](SimReturnRequest(resume_patrol=True)))
+        after_return = _run_sync(self.sim_routes["/sim/state"]())
+        self.assertFalse(after_return["conversation_active"])
+        self.assertTrue(after_return["patrol_active"])
+        _run_sync(self.sim_routes["/sim/patrol"](SimPatrolRequest(active=False)))
+
+        # 7. Backend plan_return_to_pose & /api/v1/robot/return dry_run
+        ret_plan = motion.plan_return_to_pose(
+            current_pose={"x_m": 1.0, "y_m": 0.0, "heading_deg": 0.0},
+            anchor_pose={"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0},
+        )
+        self.assertAlmostEqual(ret_plan["distance_m"], 1.0, places=2)
+        self.assertEqual(ret_plan["commands"][-1]["command"], "stop")
+        ret_api = _run_sync(return_robot_to_patrol(RobotReturnRequest(dry_run=True)))
+        self.assertEqual(ret_api["dispatch"]["status"], "dry_run")
+
+    def test_backend_summon_and_return_sync_with_mock_bridge(self):
+        from fastapi.testclient import TestClient
+        import backend.api.v1.robot as robot_api
+        from backend.services.robot_motion_service import robot_motion_service
+
+        sim_client = TestClient(self.sim_app)
+
+        def _sim_post(url, json=None, timeout=5):
+            path = "/" + url.split(":8088/", 1)[1]
+            return sim_client.post(path, json=json)
+
+        orig_dispatch = robot_motion_service.dispatch_commands
+        orig_gesture = robot_motion_service.dispatch_gesture
+        orig_post = robot_api.requests.post
+        try:
+            robot_motion_service.dispatch_commands = lambda cmds, **kw: orig_dispatch(cmds, http_post=_sim_post, **kw)
+            robot_motion_service.dispatch_gesture = lambda gesture, **kw: orig_gesture(gesture, http_post=_sim_post, **kw)
+            robot_api.requests.post = _sim_post
+
+            # Start demo patrol on simulator, then summon via backend /api/v1/robot/summon
+            sim_client.post("/sim/patrol", json={"active": True, "step_delay_s": 0.05})
+            time.sleep(0.08)
+
+            summon_res = _run_sync(
+                summon_robot_to_user(
+                    RobotSummonRequest(
+                        bearing_deg=10.0,
+                        estimated_distance_cm=95.0,
+                        stop_distance_cm=15.0,
+                        gesture="hands_up",
+                        dry_run=False,
+                        step_delay_s=0.0,
+                    )
+                )
+            )
+            self.assertEqual(summon_res["dispatch"]["status"], "dispatched")
+            snap = sim_client.get("/sim/state").json()
+            self.assertFalse(snap["patrol_active"])
+            self.assertTrue(snap["conversation_active"])
+            self.assertIsNotNone(snap["target_user"])
+            self.assertEqual(snap["last_speech"], "How can I help you?")
+
+            # Now return via backend /api/v1/robot/return and verify simulator returns & resumes patrol
+            ret_res = _run_sync(return_robot_to_patrol(RobotReturnRequest(resume_patrol=True, dry_run=False, step_delay_s=0.0)))
+            self.assertEqual(ret_res["dispatch"]["status"], "dispatched")
+            snap_after = sim_client.get("/sim/state").json()
+            self.assertFalse(snap_after["conversation_active"])
+            self.assertTrue(snap_after["patrol_active"])
+            self.assertIsNone(snap_after["target_user"])
+        finally:
+            robot_motion_service.dispatch_commands = orig_dispatch
+            robot_motion_service.dispatch_gesture = orig_gesture
+            robot_api.requests.post = orig_post
+            sim_client.post("/sim/patrol", json={"active": False})
 
 
 if __name__ == "__main__":

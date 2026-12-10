@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.example.aiguidance_bot.BuildConfig
 import com.example.aiguidance_bot.R
+import com.example.aiguidance_bot.telemetry.ConversationIdleManager
 import com.example.aiguidance_bot.telemetry.DamanCommand
 import com.example.aiguidance_bot.telemetry.DamanRobotController
 import com.example.aiguidance_bot.telemetry.DamanWaypointPlanner
@@ -88,6 +89,26 @@ class InteractiveMapActivity : AppCompatActivity() {
 
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { finish() }
         btnSimulateDispatch.setOnClickListener { dispatchPlannedRoute(modeLabel) }
+
+        val cardIdleTimer = findViewById<View>(R.id.cardIdleTimer)
+        val tvIdleTimer = findViewById<TextView>(R.id.tvIdleTimer)
+        findViewById<Button>(R.id.btnReturnNow).setOnClickListener {
+            ConversationIdleManager.triggerReturnNow(fromThankYou = true)
+            finish()
+        }
+        ConversationIdleManager.resetIfActive()
+        lifecycleScope.launch {
+            var sawActive = ConversationIdleManager.state.value.active
+            ConversationIdleManager.state.collect { st ->
+                cardIdleTimer.visibility = if (st.active) View.VISIBLE else View.GONE
+                tvIdleTimer.text = "⏱️ Idle: ${st.remainingSeconds}s"
+                if (st.active) {
+                    sawActive = true
+                } else if (sawActive) {
+                    finish()
+                }
+            }
+        }
         btnRobotStop.setOnClickListener { stopRobot(modeLabel) }
         btnAddPatrolPoint.setOnClickListener { addSelectedMapPoint(modeLabel) }
         btnClearPatrol.setOnClickListener { clearPatrolPoints() }
@@ -385,6 +406,11 @@ class InteractiveMapActivity : AppCompatActivity() {
         }
 
         webView.loadUrl("file:///android_asset/ftmk_map.html")
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        ConversationIdleManager.resetIfActive()
     }
 
     override fun onDestroy() {

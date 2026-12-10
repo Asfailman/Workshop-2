@@ -154,6 +154,28 @@ class PatrolStartRequest(BaseModel):
     max_laps: Optional[int] = Field(default=None, ge=1, description="Leave null to loop non-stop")
 
 
+class RobotGestureRequest(BaseModel):
+    gesture: str = Field(..., min_length=1, description="Upper-body gesture name (e.g. hands_up, wave)")
+    hold_seconds: float = Field(default=1.5, ge=0.0, le=10.0)
+
+
+class RobotSummonRequest(BaseModel):
+    bearing_deg: float = Field(default=0.0, ge=-180.0, le=180.0, description="User horizontal offset in degrees")
+    estimated_distance_cm: float = Field(..., ge=0.0, le=1000.0, description="Estimated user distance in cm")
+    stop_distance_cm: float = Field(default=15.0, ge=5.0, le=100.0, description="Target stop distance in cm")
+    speed: int = Field(default=ROBOT_DEFAULT_SPEED, ge=1, le=600)
+    gesture: str = Field(default="hands_up", description="Greeting gesture after stopping in front of user")
+    dry_run: bool = Field(default=False)
+    step_delay_s: float = Field(default=0.05, ge=0.0, le=2.0)
+
+
+class RobotReturnRequest(BaseModel):
+    speed: int = Field(default=ROBOT_DEFAULT_SPEED, ge=1, le=600)
+    resume_patrol: bool = Field(default=True, description="Resume the last active patrol after returning to anchor")
+    dry_run: bool = Field(default=False)
+    step_delay_s: float = Field(default=0.05, ge=0.0, le=2.0)
+
+
 @router.post("/teleop")
 async def send_teleop_command(req: TeleopCommandRequest):
     """Send a manual DAMAN drive command and record it if teleop recording is active."""
@@ -255,3 +277,137 @@ async def delete_patrol_path(name: str):
     if not robot_patrol_service.delete_patrol(name):
         raise HTTPException(status_code=404, detail=f"Patrol '{name}' not found.")
     return {"status": "deleted", "name": name}
+
+
+@router.post("/gesture")
+async def trigger_robot_gesture(req: RobotGestureRequest):
+    """Trigger an upper-body robot gesture (e.g. hands_up, wave) on the BridgeServer."""
+    try:
+        return robot_motion_service.dispatch_gesture(
+            gesture=req.gesture,
+            hold_seconds=req.hold_seconds,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/summon")
+async def summon_robot_to_user(req: RobotSummonRequest):
+    """Stop any active patrol, save anchor pose, approach user to within `stop_distance_cm`, and gesture."""
+    anchor_info = robot_patrol_service.save_summon_anchor()
+    if req.dry_run:
+        patrol_status = robot_patrol_service.stop_patrol()
+        plan = robot_motion_service.plan_user_approach(
+            bearing_deg=req.bearing_deg,
+            estimated_distance_cm=req.estimated_distance_cm,
+            stop_distance_cm=req.stop_distance_cm,
+            speed=req.speed,
+        )
+        return {
+            "anchor": anchor_info,
+            "patrol": patrol_status,
+            "plan": plan,
+            "dispatch": {"status": "dry_run", "executed_count": 0},
+            "gesture": {"status": "dry_run", "gesture": req.gesture},
+        }
+
+    plan = robot_motion_service.plan_user_approach(
+        bearing_deg=req.bearing_deg,
+        estimated_distance_cm=req.estimated_distance_cm,
+        stop_distance_cm=req.stop_distance_cm,
+        speed=req.speed,
+    )
+
+    if ROBOT_MODE == "simulation":
+        try:
+            sim_resp = requests.post(
+                f"{get_robot_base_url().rstrip('/')}/sim/summon",
+                json={
+                    "bearing_deg": req.bearing_deg,
+                    "estimated_distance_cm": req.estimated_distance_cm,
+                    "stop_distance_cm": req.stop_distance_cm,
+                    "speed": req.speed,
+                    "gesture": req.gesture,
+                },
+                timeout=8,
+            )
+            if getattr(sim_resp, "status_code", 500) < 400:
+                sim_state = sim_resp.json()
+                if isinstance(sim_state, dict) and sim_state.get("pose"):
+                    robot_patrol_service._last_pose = sim_state["pose"]
+                return {
+                    "anchor": anchor_info,
+                    "patrol": robot_patrol_service.get_patrol_status(),
+                    "plan": plan,
+                    "dispatch": {"status": "dispatched", "mode": "SIMULATION", "sim_state": sim_state},
+                    "gesture": {"status": "dispatched", "gesture": req.gesture},
+                }
+        except Exception:
+            pass
+
+    patrol_status = robot_patrol_service.stop_patrol()
+
+    dispatch_result = robot_motion_service.dispatch_commands(
+        plan["commands"],
+        step_delay_s=req.step_delay_s,
+    )
+    if isinstance(dispatch_result, dict) and dispatch_result.get("last_pose"):
+        robot_patrol_service._last_pose = dispatch_result["last_pose"]
+    gesture_result = robot_motion_service.dispatch_gesture(gesture=req.gesture)
+    return {
+        "anchor": anchor_info,
+        "patrol": patrol_status,
+        "plan": plan,
+        "dispatch": dispatch_result,
+        "gesture": gesture_result,
+    }
+
+
+@router.post("/return")
+async def return_robot_to_patrol(req: RobotReturnRequest):
+    """Return robot to the saved summon anchor pose and resume the recorded patrol."""
+    status = robot_patrol_service.get_patrol_status()
+    anchor_pose = status.get("summon_anchor_pose") or {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0}
+    current_pose = status.get("last_pose") or anchor_pose
+    plan = robot_motion_service.plan_return_to_pose(
+        current_pose=current_pose,
+        anchor_pose=anchor_pose,
+        speed=req.speed,
+    )
+    if req.dry_run:
+        return {
+            "plan": plan,
+            "dispatch": {"status": "dry_run", "executed_count": 0},
+            "resumed_patrol": None,
+        }
+
+    if ROBOT_MODE == "simulation":
+        try:
+            sim_resp = requests.post(
+                f"{get_robot_base_url().rstrip('/')}/sim/return",
+                json={"speed": req.speed, "resume_patrol": req.resume_patrol},
+                timeout=8,
+            )
+            if getattr(sim_resp, "status_code", 500) < 400:
+                robot_patrol_service.clear_summon_anchor()
+                return {
+                    "plan": plan,
+                    "dispatch": {"status": "dispatched", "mode": "SIMULATION", "sim_state": sim_resp.json()},
+                    "resumed_patrol": None,
+                }
+        except Exception:
+            pass
+
+    dispatch_result = robot_motion_service.dispatch_commands(
+        plan["commands"],
+        step_delay_s=req.step_delay_s,
+    )
+    resume_name = robot_patrol_service.clear_summon_anchor()
+    resumed_patrol = None
+    if req.resume_patrol and resume_name:
+        resumed_patrol = robot_patrol_service.start_patrol(name=resume_name)
+    return {
+        "plan": plan,
+        "dispatch": dispatch_result,
+        "resumed_patrol": resumed_patrol,
+    }
