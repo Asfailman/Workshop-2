@@ -90,65 +90,184 @@ object FtmkLocationDatabase {
         FtmkRoom("seminar_hall", "Dewan Seminar", "Seminar Hall", "Blok A", 4, "Hall", 0.45f, 0.20f),
         FtmkRoom("main_meeting_room", "Bilik Mesyuarat Utama", "Main Meeting Room", "Blok A", 4, "Meeting", 0.55f, 0.20f),
         FtmkRoom("prog_lab_3", "Makmal Pengaturcaraan 3", "Programming Lab 3", "Blok E1", 4, "Lab", 0.68f, 0.48f),
-        FtmkRoom("prog_lab_4", "Makmal Pengaturcaraan 4", "Programming Lab 4", "Blok E1", 4, "Lab", 0.74f, 0.58f),
-        FtmkRoom("bitd_workshop", "Bengkel BITD", "BITD Workshop", "Blok E1", 4, "Workshop", 0.80f, 0.68f),
-        FtmkRoom("advit_lab", "Makmal Penyelidikan AdViT", "AdViT Research Lab", "Blok E2", 4, "Research Lab", 0.65f, 0.60f),
-        FtmkRoom("inforsnet_lab", "Makmal Penyelidikan INFORSNET", "INFORSNET Research Lab", "Blok E2", 4, "Research Lab", 0.72f, 0.72f)
+        FtmkRoom("prog_lab_4", "Makmal Pengaturcaraan 4", "Programming Lab 4", "Blok C", 4, "Lab", 0.74f, 0.58f),
+        FtmkRoom("bitd_workshop", "Bengkel BITD", "BITD Workshop", "Blok C", 4, "Workshop", 0.80f, 0.68f),
+        FtmkRoom("advit_lab", "Makmal Penyelidikan AdViT", "AdViT Research Lab", "Blok B", 4, "Research Lab", 0.65f, 0.60f),
+        FtmkRoom("inforsnet_lab", "Makmal Penyelidikan INFORSNET", "INFORSNET Research Lab", "Blok B", 4, "Research Lab", 0.72f, 0.72f),
+
+        // SHARED FACILITIES: SURAU, TOILETS, STAIRS & BRIDGES (L1-L4)
+        FtmkRoom("surau_a_l1", "Surau Blok A (Aras 1)", "Surau / Prayer Room", "Blok A", 1, "Surau", 0.42f, 0.22f),
+        FtmkRoom("toilet_a", "Tandas Lobi Blok A", "Block A Lobby Restroom", "Blok A", 1, "Toilet", 0.48f, 0.24f),
+        FtmkRoom("toilet_b", "Tandas Blok B", "Block B Restroom", "Blok B", 1, "Toilet", 0.63f, 0.64f),
+        FtmkRoom("toilet_c", "Tandas Blok C", "Block C Restroom", "Blok C", 1, "Toilet", 0.74f, 0.63f),
+        FtmkRoom("toilet_e", "Tandas Sayap Kiri (Blok D/E)", "Left Wing Restroom", "Blok E", 1, "Toilet", 0.21f, 0.75f),
+        FtmkRoom("stairs_a", "Tangga Utama Blok A", "Block A Central Stairs", "Blok A", 1, "Stairs", 0.43f, 0.24f),
+        FtmkRoom("stairs_b", "Tangga Blok B / B2", "Block B / B2 Stairs", "Blok B", 1, "Stairs", 0.64f, 0.63f),
+        FtmkRoom("stairs_c", "Tangga Blok C", "Block C Stairs", "Blok C", 1, "Stairs", 0.72f, 0.61f),
+        FtmkRoom("stairs_d", "Tangga Blok D", "Block D Stairs", "Blok D", 1, "Stairs", 0.30f, 0.47f),
+        FtmkRoom("stairs_e", "Tangga Blok E / B2", "Block E / B2 Stairs", "Blok E", 1, "Stairs", 0.22f, 0.72f),
+        FtmkRoom("bridge_lw_upper", "Jejantas CLeaR / Cybersecurity / Multimedia 4", "Left Wing Skybridge (CLeaR / Cybersecurity / Multimedia 4)", "Blok D & E", 2, "Bridge", 0.29f, 0.54f),
+        FtmkRoom("bridge_rw_upper", "Jejantas AI Lab 3 / Database 3", "Right Wing Bridge (AI Lab 3 - Database Lab 3)", "Blok B & C", 2, "Bridge", 0.63f, 0.56f),
+        FtmkRoom("bridge_lw_end", "Jejantas Hujung Sayap Kiri", "Left Wing End Bridge (Toilet)", "Blok D & E", 1, "Bridge", 0.18f, 0.71f),
+        FtmkRoom("bridge_rw_end", "Jejantas Hujung Sayap Kanan", "Right Wing End Bridge", "Blok B & C", 1, "Bridge", 0.79f, 0.79f)
     )
+
+    private val backendIdToRoomId: Map<String, String> = mapOf(
+        "MAIN_ENTRANCE" to "lobi",
+        "B_A_L1_C_ACT" to "c_act",
+        "C-ACT" to "c_act",
+        "B_A_L2_DISCUSSION_ROOM" to "discussion_room",
+        "B_A_L3_ADMINISTRATIVE_DISCUSSION_ROOM" to "admin_discussion",
+        "B_A_L4_SEMINAR_HALL" to "seminar_hall",
+        "B_A_L4_MAIN_MEETING_ROOM" to "main_meeting_room",
+        "B_B_L1_LECTURE_ROOM_6" to "bk6",
+        "B_B_L1_LECTURE_ROOM_7" to "bk7",
+        "B_B_L1_PROGRAMMING_LAB_1" to "prog_lab_1",
+        "B_B_L1_PROGRAMMING_LAB_2" to "prog_lab_2",
+        "B_B_L1_BIOCORE_LAB" to "biocore_lab",
+        "B_B_L1_OPTIMASS_RESEARCH_LAB" to "optimass_lab",
+        "B_B_L1_VIVA_ROOM" to "bk6",
+        "B_B_L2_AI_LAB_1" to "ai_lab_1",
+        "B_B_L2_AI_LAB_2" to "ai_lab_2",
+        "B_B_L2_AI_LAB_3" to "ai_lab_3",
+        "B_B_L2_AI_LAB_4" to "ai_lab_4",
+        "B_B_L2_RECAP_ROOM" to "recap_room",
+        "B_B_L3_SKK_LAB" to "skk_workshop",
+        "B_B_L3_ROBOTICS_LAB" to "robotics_lab",
+        "B_B_L3_BITI_WORKSHOP" to "biti_workshop",
+        "B_B_L3_CMERP_LAB" to "cmerp_lab",
+        "B_B_L3_IS3_RESEARCH_LAB" to "is3_lab",
+        "B_B_L3_LECTURE_ROOM_15" to "skk_workshop",
+        "B_B_L4_INFORSNET_RESEARCH_LAB" to "inforsnet_lab",
+        "B_B_L4_LECTURE_ROOM_16" to "advit_lab",
+        "B_C_L2_C_ACT_ROOM" to "db_lab_1",
+        "B_E_L2_CCNA_CCNP_LAB" to "ccna_ccnp_lab",
+        "B_E_L3_CLOUD_COMPUTING_LAB" to "huawei_lab",
+        "B_C_L1_SOFTWARE_ENGINEERING_LAB_1" to "se_lab_1",
+        "B_C_L1_SOFTWARE_ENGINEERING_LAB_2" to "se_lab_2",
+        "B_C_L1_SOFTWARE_ENGINEERING_LAB_3" to "se_lab_3",
+        "B_C_L1_LECTURE_ROOM_1" to "bk1",
+        "B_C_L1_LECTURE_ROOM_2" to "bk2",
+        "B_C_L1_LECTURE_ROOM_3" to "bk3",
+        "B_C_L1_LECTURE_ROOM_4" to "bk4",
+        "B_C_L1_LECTURE_ROOM_5" to "bk5",
+        "B_C_L2_DATABASE_LAB_1" to "db_lab_1",
+        "B_C_L2_DATABASE_LAB_2" to "db_lab_2",
+        "B_C_L2_DATABASE_LAB_3" to "db_lab_3",
+        "B_C_L2_NETWORK_LAB_2" to "net_lab_2",
+        "B_C_L2_PET_RESEARCH_LAB" to "pet_lab",
+        "B_C_L3_SYSTEMS_AND_HARDWARE_LAB" to "systems_hardware_lab",
+        "B_C_L3_SYSTEMS_LAB" to "systems_lab",
+        "B_C_L3_NETWORK_LAB_1" to "net_lab_1",
+        "B_C_L3_EXECUTIVE_LAB" to "exec_lab",
+        "B_C_L3_STUDENTS_WORKSHOP" to "students_workshop",
+        "B_C_L4_PROGRAMMING_LAB_3" to "prog_lab_3",
+        "B_C_L4_PROGRAMMING_LAB_4" to "prog_lab_4",
+        "B_C_L4_BITD_WORKSHOP" to "bitd_workshop",
+        "B_D_L1_METAVERSE_STUDIO" to "vr_studio_1",
+        "B_D_L1_LECTURE_ROOM_14" to "bk14",
+        "B_D_L1_STUDENTS_COMMON_ROOM" to "students_common",
+        "B_D_L2_FTMK_CLEAR_ROOM" to "clear_room",
+        "B_D_L2_COMPUTER_GAMES_LAB" to "game_lab",
+        "B_D_L2_MULTIMEDIA_LAB_1" to "multimedia_lab_1",
+        "B_D_L2_MULTIMEDIA_LAB_2" to "multimedia_lab_2",
+        "B_D_L3_MULTIMEDIA_LAB_3" to "multimedia_lab_3",
+        "B_D_L3_MULTIMEDIA_LAB_4" to "multimedia_lab_4",
+        "B_D_L3_VIRTUAL_REALITY_LAB" to "vr_lab",
+        "B_D_L3_MINI_THEATRE" to "mini_theatre",
+        "B_D_L3_AUDIO_RECORDING_ROOM_1" to "audio_room_1",
+        "B_D_L3_AUDIO_RECORDING_ROOM_2" to "audio_room_2",
+        "B_D_L3_SHOOTING_STUDIO" to "shooting_studio",
+        "B_E_L1_GAME_ARENA" to "esport_lab",
+        "B_E_L1_LECTURE_ROOM_13" to "bk13",
+        "B_E_L1_MTDS_LAB" to "mtds_lab",
+        "B_E_L2_CYBERSECURITY_COMPETENCE_CENTER" to "cybersecurity_center",
+        "B_E_L2_CCNA_AND_CCNP_LAB" to "ccna_ccnp_lab",
+        "B_E_L2_FIBER_OPTIC_LAB" to "fiber_optic_lab",
+        "B_E_L3_WIRELESS_LAB" to "wireless_lab",
+        "B_E_L3_SECURITY_LAB_2" to "security_lab_2",
+        "SURAU_BLOCK_A_L1" to "surau_a_l1",
+        "TOILET_BLOCK_A_L1" to "toilet_a", "TOILET_BLOCK_A_L2" to "toilet_a", "TOILET_BLOCK_A_L3" to "toilet_a", "TOILET_BLOCK_A_L4" to "toilet_a",
+        "TOILET_BLOCK_B_L1" to "toilet_b", "TOILET_BLOCK_B_L2" to "toilet_b", "TOILET_BLOCK_B_L3" to "toilet_b", "TOILET_BLOCK_B_L4" to "toilet_b",
+        "TOILET_BLOCK_C_L1" to "toilet_c", "TOILET_BLOCK_C_L2" to "toilet_c", "TOILET_BLOCK_C_L3" to "toilet_c", "TOILET_BLOCK_C_L4" to "toilet_c",
+        "TOILET_BLOCK_D_L1" to "toilet_e", "TOILET_BLOCK_D_L2" to "toilet_e", "TOILET_BLOCK_D_L3" to "toilet_e", "TOILET_BLOCK_D_L4" to "toilet_e",
+        "TOILET_BLOCK_E_L1" to "toilet_e", "TOILET_BLOCK_E_L2" to "toilet_e", "TOILET_BLOCK_E_L3" to "toilet_e", "TOILET_BLOCK_E_L4" to "toilet_e",
+        "STAIRS_BLOCK_A_L1" to "stairs_a", "STAIRS_BLOCK_A_L2" to "stairs_a", "STAIRS_BLOCK_A_L3" to "stairs_a", "STAIRS_BLOCK_A_L4" to "stairs_a",
+        "STAIRS_BLOCK_B_L1" to "stairs_b", "STAIRS_BLOCK_B_L2" to "stairs_b", "STAIRS_BLOCK_B_L3" to "stairs_b", "STAIRS_BLOCK_B_L4" to "stairs_b",
+        "STAIRS_BLOCK_C_L1" to "stairs_c", "STAIRS_BLOCK_C_L2" to "stairs_c", "STAIRS_BLOCK_C_L3" to "stairs_c", "STAIRS_BLOCK_C_L4" to "stairs_c",
+        "STAIRS_BLOCK_D_L1" to "stairs_d", "STAIRS_BLOCK_D_L2" to "stairs_d", "STAIRS_BLOCK_D_L3" to "stairs_d", "STAIRS_BLOCK_D_L4" to "stairs_d",
+        "STAIRS_BLOCK_E_L1" to "stairs_e", "STAIRS_BLOCK_E_L2" to "stairs_e", "STAIRS_BLOCK_E_L3" to "stairs_e", "STAIRS_BLOCK_E_L4" to "stairs_e",
+        "BRIDGE_CYBER_CLEAR_L2" to "bridge_lw_upper", "BRIDGE_CYBER_CLEAR_L3" to "bridge_lw_upper", "BRIDGE_CYBER_CLEAR_L4" to "bridge_lw_upper",
+        "BRIDGE_AI3_DB3_L2" to "bridge_rw_upper", "BRIDGE_AI3_DB3_L3" to "bridge_rw_upper", "BRIDGE_AI3_DB3_L4" to "bridge_rw_upper",
+        "BRIDGE_LW_END_L1" to "bridge_lw_end", "BRIDGE_LW_END_L2" to "bridge_lw_end", "BRIDGE_LW_END_L3" to "bridge_lw_end", "BRIDGE_LW_END_L4" to "bridge_lw_end",
+        "BRIDGE_RW_END_L1" to "bridge_rw_end", "BRIDGE_RW_END_L2" to "bridge_rw_end", "BRIDGE_RW_END_L3" to "bridge_rw_end", "BRIDGE_RW_END_L4" to "bridge_rw_end"
+    )
+
+    fun findRoomByBackendId(backendId: String?): FtmkRoom? {
+        if (backendId.isNullOrBlank()) return null
+        val mapped = backendIdToRoomId[backendId.trim().uppercase()] ?: backendId.trim()
+        return rooms.find { it.id.equals(mapped, ignoreCase = true) }
+    }
 
     fun findRoomByQuery(query: String): FtmkRoom? {
         val cleanQuery = query.lowercase().replace("\\s+".toRegex(), "")
 
         // 1. Lecture Room / Bilik Kuliah Shortcuts: BM (BK1..BK14) & EN (LR1..LR14)
-        val bkMatch = reMatch("(?:bk|lr)(\\d+)", cleanQuery)
+        val bkMatch = reMatch("(?:bk|lr|bilikkuliah|lectureroom)(\\d+)", cleanQuery)
         if (bkMatch != null) {
             val room = rooms.find { it.id == "bk$bkMatch" || it.id == "bk${bkMatch}_10" }
             if (room != null) return room
         }
 
-        // 2. Artificial Intelligence / Kepintaran Buatan: BM (MKB1..MKB4) & EN (AI1..AI4)
-        val aiMatch = reMatch("(?:ai|mkb)(\\d+)", cleanQuery)
+        // 2. Artificial Intelligence / Kepintaran Buatan: "ai lab 1", "ai1", "mkb1"
+        val aiMatch = reMatch("(?:ai|mkb|artificialintelligence|makmalkepintaranbuatan)(?:lab|laboratory)?(\\d+)", cleanQuery)
         if (aiMatch != null) {
             val room = rooms.find { it.id == "ai_lab_$aiMatch" }
             if (room != null) return room
         }
 
-        // 3. Programming Lab / Makmal Pengaturcaraan: BM (MP1..MP4) & EN (PROG1..PROG4, PL1..PL4)
-        val progMatch = reMatch("(?:prog|mp|pl)(\\d+)", cleanQuery)
+        // 3. Programming Lab / Makmal Pengaturcaraan: "prog lab 1", "programming lab 1", "mp1"
+        val progMatch = reMatch("(?:prog(?:ramming)?|mp|pl|makmalpengaturcaraan)(?:lab|laboratory)?(\\d+)", cleanQuery)
         if (progMatch != null) {
             val room = rooms.find { it.id == "prog_lab_$progMatch" }
             if (room != null) return room
         }
 
-        // 4. Software Engineering / Kejuruteraan Perisian: BM (MKP1..MKP3) & EN (SE1..SE3, SEL1..SEL3)
-        val seMatch = reMatch("(?:se|sel|mkp)(\\d+)", cleanQuery)
+        // 4. Software Engineering / Kejuruteraan Perisian: "se lab 1", "software engineering lab 1"
+        val seMatch = reMatch("(?:se|sel|mkp|softwareengineering|kejuruteraanperisian)(?:lab|laboratory)?(\\d+)", cleanQuery)
         if (seMatch != null) {
             val room = rooms.find { it.id == "se_lab_$seMatch" }
             if (room != null) return room
         }
 
-        // 5. Database Lab / Pangkalan Data: BM (MPD1..MPD3) & EN (DB1..DB3, DBL1..DBL3)
-        val dbMatch = reMatch("(?:db|dbl|mpd)(\\d+)", cleanQuery)
+        // 5. Database Lab / Pangkalan Data: "db lab 1", "database lab 1"
+        val dbMatch = reMatch("(?:db|dbl|mpd|database|pangkalandata)(?:lab|laboratory)?(\\d+)", cleanQuery)
         if (dbMatch != null) {
             val room = rooms.find { it.id == "db_lab_$dbMatch" }
             if (room != null) return room
         }
 
-        // 6. Multimedia Lab: BM & EN (MM1..MM4, MML1..MML4)
-        val mmMatch = reMatch("(?:mm|mml)(\\d+)", cleanQuery)
+        // 6. Multimedia Lab: "mm lab 1", "multimedia lab 1"
+        val mmMatch = reMatch("(?:mm|mml|multimedia)(?:lab|laboratory)?(\\d+)", cleanQuery)
         if (mmMatch != null) {
             val room = rooms.find { it.id == "multimedia_lab_$mmMatch" }
             if (room != null) return room
         }
 
-        // 7. Network Lab / Rangkaian: BM (MR1, MR2) & EN (NET1, NET2, NL1, NL2)
-        val netMatch = reMatch("(?:net|nl|mr)(\\d+)", cleanQuery)
+        // 7. Network Lab / Rangkaian: "net lab 1", "network lab 1"
+        val netMatch = reMatch("(?:net|nl|mr|network|rangkaian)(?:lab|laboratory)?(\\d+)", cleanQuery)
         if (netMatch != null) {
             val room = rooms.find { it.id == "net_lab_$netMatch" }
             if (room != null) return room
         }
 
-        // 8. Meeting & Discussion Room Shortcuts (BM & EN)
+        // 8. Common Named Locations & Shortcuts
+        if (cleanQuery.contains("mainentrance") || cleanQuery.contains("lobiutama") || cleanQuery.contains("lobby")) {
+            return rooms.find { it.id == "lobi" }
+        }
+        if (cleanQuery.contains("cact") || cleanQuery.contains("c-act")) {
+            return rooms.find { it.id == "c_act" }
+        }
         if (cleanQuery.contains("bmu") || cleanQuery.contains("mmr") || cleanQuery.contains("mainmeeting")) {
             return rooms.find { it.id == "main_meeting_room" }
         }

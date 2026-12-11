@@ -27,8 +27,8 @@
             android:src="@android:drawable/ic_menu_revert" />
 
         <ImageView
-            android:layout_width="50dp"
-            android:layout_height="50dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_marginStart="12dp"
             android:src="@drawable/iconbot" />
 
@@ -48,12 +48,24 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tvHeaderSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Your Smart Navigation Assistant"
+                android:text="FAIX • AI Campus Guidance"
                 android:textColor="#E0F2FE"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <ImageView
+            android:id="@+id/btnRobotCamera"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="14dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Robot Camera"
+            android:padding="2dp"
+            android:src="@android:drawable/ic_menu_camera"
+            app:tint="@android:color/white" />
 
         <ImageView
             android:id="@+id/btnMenu"
@@ -64,6 +76,110 @@
 
     </LinearLayout>
 
+    <!-- Gesture Watch Status & Live Camera Preview Bar -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardGestureWatch"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="#0F172A"
+        app:cardCornerRadius="12dp"
+        app:cardElevation="3dp"
+        app:strokeColor="#38BDF8"
+        app:strokeWidth="1dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/headerLayout">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="8dp">
+
+            <androidx.camera.view.PreviewView
+                android:id="@+id/previewGestureCam"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                app:scaleType="fillCenter" />
+
+            <TextView
+                android:id="@+id/tvGestureWatchStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="10dp"
+                android:text="Watching for raised hand..."
+                android:textColor="#E2E8F0"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnStopGestureWatch"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="Stop"
+                android:textColor="#F87171"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Compact 30s Idle Countdown Bar -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardIdleTimer"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="4dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="#1E293B"
+        app:cardCornerRadius="8dp"
+        app:cardElevation="2dp"
+        app:strokeColor="#F59E0B"
+        app:strokeWidth="1dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/cardGestureWatch">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/tvIdleTimer"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="⏱️ Idle: 30s"
+                android:textColor="#FDE68A"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnReturnNow"
+                style="?android:attr/buttonBarButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="0dp"
+                android:text="Return"
+                android:textColor="#4ADE80"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerViewChat"
         android:layout_width="0dp"
@@ -73,7 +189,7 @@
         app:layout_constraintBottom_toTopOf="@id/progressBar"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/headerLayout" />
+        app:layout_constraintTop_toBottomOf="@id/cardIdleTimer" />
 
     <ProgressBar
         android:id="@+id/progressBar"
@@ -82,7 +198,7 @@
         android:layout_height="wrap_content"
         android:indeterminate="true"
         android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@id/layoutInput"
+        app:layout_constraintBottom_toTopOf="@id/quickChipsScroll"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
@@ -98,7 +214,7 @@
         app:cardElevation="8dp"
         app:strokeWidth="0dp"
         app:cardBackgroundColor="@android:color/white"
-        app:layout_constraintBottom_toTopOf="@id/layoutInput"
+        app:layout_constraintBottom_toTopOf="@id/quickChipsScroll"
         app:layout_constraintStart_toStartOf="parent"
         tools:visibility="visible">
 
@@ -225,8 +341,265 @@
                     android:src="@drawable/ic_chevron_right" />
             </LinearLayout>
 
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#F1F5F9"
+                android:layout_marginHorizontal="10dp" />
+
+            <!-- 4. Voice Command / Speech-to-Text -->
+            <LinearLayout
+                android:id="@+id/btnVoiceOption"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="?attr/selectableItemBackground"
+                android:paddingHorizontal="10dp">
+
+                <ImageView
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:padding="8dp"
+                    android:background="@drawable/bg_icon_badge"
+                    android:src="@drawable/ic_mic"
+                    app:tint="#1987b8"
+                    android:contentDescription="Voice Command" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="12dp"
+                    android:text="AI Whisper Voice"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="#1E293B" />
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/ic_chevron_right" />
+            </LinearLayout>
+
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+
+    <!-- Live Push-to-Talk Voice Capture & Word-by-Word Transcript Card -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardVoiceOverlay"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="8dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="#0F172A"
+        app:cardCornerRadius="18dp"
+        app:cardElevation="10dp"
+        app:strokeColor="#38BDF8"
+        app:strokeWidth="1.5dp"
+        app:layout_constraintBottom_toTopOf="@id/quickChipsScroll"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <!-- Header row: Pulsing indicator + Status + Timer + 5-Bar Live Wave -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/viewRecPulse"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:background="@drawable/circle_primary"
+                    android:backgroundTint="#EF4444" />
+
+                <TextView
+                    android:id="@+id/tvVoiceStatus"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="Listening... keep holding to speak"
+                    android:textColor="#E2E8F0"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/voiceWaveContainer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/waveBar1"
+                        android:layout_width="3dp"
+                        android:layout_height="6dp"
+                        android:layout_marginHorizontal="1.5dp"
+                        android:background="#38BDF8" />
+
+                    <View
+                        android:id="@+id/waveBar2"
+                        android:layout_width="3dp"
+                        android:layout_height="10dp"
+                        android:layout_marginHorizontal="1.5dp"
+                        android:background="#38BDF8" />
+
+                    <View
+                        android:id="@+id/waveBar3"
+                        android:layout_width="3dp"
+                        android:layout_height="14dp"
+                        android:layout_marginHorizontal="1.5dp"
+                        android:background="#38BDF8" />
+
+                    <View
+                        android:id="@+id/waveBar4"
+                        android:layout_width="3dp"
+                        android:layout_height="10dp"
+                        android:layout_marginHorizontal="1.5dp"
+                        android:background="#38BDF8" />
+
+                    <View
+                        android:id="@+id/waveBar5"
+                        android:layout_width="3dp"
+                        android:layout_height="6dp"
+                        android:layout_marginHorizontal="1.5dp"
+                        android:background="#38BDF8" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvVoiceTimer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="00:00"
+                    android:textColor="#38BDF8"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Word-by-word Streaming Speech Caption -->
+            <TextView
+                android:id="@+id/tvLiveTranscript"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="#1E293B"
+                android:minHeight="46dp"
+                android:padding="10dp"
+                android:text="Speak now — your words will appear here..."
+                android:textColor="#F8FAFC"
+                android:textSize="15sp"
+                android:lineSpacingExtra="3dp" />
+
+            <!-- Gesture Guidance Footer -->
+            <TextView
+                android:id="@+id/tvVoiceHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="Release mic to send to AI   •   ◀ Slide left to cancel"
+                android:textColor="#94A3B8"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- 1-Tap Quick Suggestion Chips for User-Friendly Guidance -->
+    <HorizontalScrollView
+        android:id="@+id/quickChipsScroll"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="#F8FAFC"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="6dp"
+        android:scrollbars="none"
+        app:layout_constraintBottom_toTopOf="@id/layoutInput"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/chipAiLab1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_input_container"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="📍 Find AI Lab 1"
+                android:textColor="#0F172A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/chipTwoPlaceRoute"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_input_container"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="🧭 AI Lab 1 → Prog Lab 2"
+                android:textColor="#0F172A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/chipFoodLobby"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_input_container"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="🍴 Food &amp; Lobby"
+                android:textColor="#0F172A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/chipAboutFaix"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_input_container"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="🏛️ About FAIX"
+                android:textColor="#0F172A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/chipOpeningHours"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_input_container"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="🕒 Lobby Hours"
+                android:textColor="#0F172A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </HorizontalScrollView>
 
     <!-- Bottom Input Bar -->
     <LinearLayout
@@ -268,19 +641,20 @@
                 android:layout_weight="1"
                 android:autofillHints=""
                 android:background="@android:color/transparent"
-                android:hint="Type a message..."
+                android:hint="Type or hold mic to speak..."
                 android:maxLines="4"
                 android:textSize="15sp"
                 tools:ignore="TouchTargetSizeCheck" />
 
             <ImageView
-                android:id="@+id/btnMic"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginStart="8dp"
-                android:src="@android:drawable/ic_btn_speak_now"
-                app:tint="#64748B"
-                android:contentDescription="Speech to Text" />
+                android:id="@+id/btnVoiceInput"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginStart="4dp"
+                android:padding="6dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Hold to speak"
+                android:src="@drawable/ic_mic" />
         </LinearLayout>
 
         <ImageView
@@ -291,6 +665,74 @@
             android:padding="10dp"
             android:src="@drawable/ic_send" />
 
+    </LinearLayout>
+
+    <!-- Robot Movement / Patrol / Approaching Splash Overlay -->
+    <LinearLayout
+        android:id="@+id/layoutRobotSplash"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="#0F172A"
+        android:clickable="true"
+        android:elevation="12dp"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/cardGestureWatch">
+
+        <ImageView
+            android:id="@+id/ivSplashBot"
+            android:layout_width="128dp"
+            android:layout_height="128dp"
+            android:contentDescription="FAIX Robot"
+            android:src="@drawable/iconbot" />
+
+        <TextView
+            android:id="@+id/tvSplashTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center"
+            android:text="Welcome to FAIX"
+            android:textColor="#38BDF8"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvSplashSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="Raise your hand for calling me 🖐️"
+            android:textColor="#E2E8F0"
+            android:textSize="16sp" />
+
+        <ProgressBar
+            android:id="@+id/pbSplash"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginTop="20dp"
+            android:indeterminate="true"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btnSplashOpenChat"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:backgroundTint="#1E293B"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="10dp"
+            android:text="Open Chatbot"
+            android:textColor="#94A3B8"
+            android:textSize="13sp" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

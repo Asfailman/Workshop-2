@@ -8,6 +8,7 @@ object PreferencesHelper {
     private const val PREF_NAME = "aiguidance_settings_prefs"
     private const val KEY_THEME_MODE = "theme_mode" // "BRIGHT" or "DARK"
     private const val KEY_FONT_SIZE_SP = "font_size_sp" // 14f, 16f, or 20f
+    private const val KEY_ROBOT_CAMERA_URL = "robot_camera_url"
 
     const val THEME_BRIGHT = "BRIGHT"
     const val THEME_DARK = "DARK"
@@ -34,6 +35,15 @@ object PreferencesHelper {
 
     fun setFontSizeSp(context: Context, fontSizeSp: Float) {
         getPrefs(context).edit().putFloat(KEY_FONT_SIZE_SP, fontSizeSp).apply()
+    }
+
+    fun getRobotCameraUrl(context: Context, fallback: String): String {
+        val saved = getPrefs(context).getString(KEY_ROBOT_CAMERA_URL, null)?.trim()
+        return if (!saved.isNullOrEmpty()) saved else fallback.trim()
+    }
+
+    fun setRobotCameraUrl(context: Context, url: String) {
+        getPrefs(context).edit().putString(KEY_ROBOT_CAMERA_URL, url.trim()).apply()
     }
 
     fun resetToDefaults(context: Context) {

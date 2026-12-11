@@ -1,7 +1,40 @@
-# AI Guidance Bot Backend & NLP Requirements
-fastapi>=0.100.0
-uvicorn>=0.23.0
+# =============================================================================
+# Universiti Teknikal Malaysia Melaka (UTeM) - Workshop 2
+# AI-Powered Intelligent Guidance and Navigation Application
+# =============================================================================
+# Non-pip prerequisites (install separately):
+#   - Python 3.10+
+#   - Ollama + llama3.2:3b  (ollama pull llama3.2:3b)
+#   - Node.js 18+           (required for map simulation / parity tests)
+#   - Android Studio        (JDK 11+, Android SDK 37 / minSdk 26)
+#   - Optional: ngrok (public mobile testing), NVIDIA CUDA 12 (GPU Whisper STT)
+# =============================================================================
+
+# --- Core Backend API Framework ---
+fastapi>=0.110.0
+uvicorn[standard]>=0.28.0
 pydantic>=2.0.0
+python-multipart>=0.0.9
 requests>=2.31.0
-ollama>=0.3.0
+httpx>=0.27.0
 python-dotenv>=1.0.0
+
+# --- Conversational AI & LLM (Ollama) ---
+ollama>=0.4.0
+
+# --- Speech-To-Text (Primary Engines & Audio Processing) ---
+pywhispercpp>=1.5.0
+faster-whisper>=1.0.0
+SpeechRecognition>=3.14.0
+soundfile>=0.12.1
+numpy>=1.26.0
+cffi>=1.17.0
+
+# --- Optional Fallback STT Engines (Commented out to keep install lightweight) ---
+# Uncomment only if you specifically need PyTorch-based Whisper (~2+ GB) or Vosk:
+# openai-whisper>=20231117
+# vosk>=0.3.45
+
+# --- Testing & Quality Assurance ---
+pytest>=8.0.0
+pytest-asyncio>=0.23.0

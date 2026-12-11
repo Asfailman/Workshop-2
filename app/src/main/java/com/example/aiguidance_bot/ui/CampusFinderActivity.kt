@@ -63,7 +63,7 @@ class CampusFinderActivity : AppCompatActivity() {
         btnBack.setOnClickListener { finish() }
 
         recommendationAdapter = RecommendationAdapter(emptyList()) { selectedDest ->
-            val intent = Intent(this, InteractiveMapActivity::class.java).apply {
+            val intent = Intent(this, FtmkMapActivity::class.java).apply {
                 putExtra("DESTINATION_NAME", selectedDest.name)
             }
             startActivity(intent)
