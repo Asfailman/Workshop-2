@@ -89,6 +89,17 @@ class RobotPatrolService:
         self._summon_anchor_pose: Optional[Dict[str, Any]] = None
         self._resume_patrol_name: Optional[str] = None
 
+        # Obstacle avoidance state
+        self._obstacle_blocked: bool = False
+        self._obstacle_source: Optional[str] = None
+        self._obstacle_distance_cm: Optional[float] = None
+        self._obstacle_left_clear: bool = True
+        self._obstacle_right_clear: bool = True
+        self._obstacle_updated_at: float = 0.0
+        self._obstacle_ttl_s: float = 2.0
+        self._avoiding_obstacle: bool = False
+        self._avoidance_count: int = 0
+
     # ------------------------------------------------------------------
     # JSON Persistence
     # ------------------------------------------------------------------
@@ -477,6 +488,7 @@ class RobotPatrolService:
         max_laps: Optional[int] = None,
         base_url: Optional[str] = None,
         http_post: Optional[Callable[..., Any]] = None,
+        http_get: Optional[Callable[..., Any]] = None,
     ) -> Dict[str, Any]:
         patrol = self.get_patrol(name)
         if patrol is None:
@@ -503,10 +515,11 @@ class RobotPatrolService:
             target_base = (base_url or get_robot_base_url()).rstrip("/")
             endpoint = f"{target_base}/manual/base"
             post_fn = http_post or requests.post
+            get_fn = http_get or requests.get
 
             self._runner_thread = threading.Thread(
                 target=self._patrol_loop_worker,
-                args=(commands, float(step_delay_s), max(0.0, lap_dwell), max_laps, endpoint, post_fn),
+                args=(commands, float(step_delay_s), max(0.0, lap_dwell), max_laps, target_base, endpoint, post_fn, get_fn),
                 daemon=True,
                 name=f"DamanPatrol-{patrol['name']}",
             )
@@ -520,8 +533,10 @@ class RobotPatrolService:
         step_delay_s: float,
         dwell_seconds: float,
         max_laps: Optional[int],
+        target_base: str,
         endpoint: str,
         post_fn: Callable[..., Any],
+        get_fn: Callable[..., Any],
     ) -> None:
         lap = 0
         try:
@@ -547,21 +562,29 @@ class RobotPatrolService:
                         "amount": int(cmd.get("amount", 0)),
                         "speed": clamp_speed(int(cmd.get("speed", ROBOT_DEFAULT_SPEED))),
                     }
-                    resp = post_fn(endpoint, json=payload, timeout=5)
-                    status_code = getattr(resp, "status_code", 200)
-                    body = resp.json() if hasattr(resp, "json") else {}
 
-                    if status_code >= 400:
-                        detail = body.get("detail", f"HTTP {status_code}") if isinstance(body, dict) else f"HTTP {status_code}"
-                        self._send_stop_best_effort(endpoint, post_fn)
-                        with self._lock:
-                            self._patrol_state = "ERROR"
-                            self._last_error = f"Bridge rejected command #{idx + 1}: {detail}"
+                    if payload["command"] == "forward":
+                        obstacle = self._check_obstacle(target_base, get_fn)
+                        if obstacle.get("blocked"):
+                            rejoined = self._avoid_obstacle_and_rejoin(
+                                target_base=target_base,
+                                endpoint=endpoint,
+                                post_fn=post_fn,
+                                get_fn=get_fn,
+                                initial_obstacle=obstacle,
+                                speed=payload["speed"],
+                            )
+                            if not rejoined:
+                                return
+
+                    ok = self._execute_patrol_command(
+                        endpoint=endpoint,
+                        post_fn=post_fn,
+                        payload=payload,
+                        step_label=f"#{idx + 1}",
+                    )
+                    if not ok:
                         return
-
-                    if isinstance(body, dict) and "pose" in body:
-                        with self._lock:
-                            self._last_pose = body["pose"]
 
                     if step_delay_s > 0 and self._stop_event.wait(step_delay_s):
                         self._send_stop_best_effort(endpoint, post_fn)
@@ -589,6 +612,171 @@ class RobotPatrolService:
             with self._lock:
                 self._patrol_state = "ERROR"
                 self._last_error = str(exc)
+
+    def _execute_patrol_command(
+        self,
+        endpoint: str,
+        post_fn: Callable[..., Any],
+        payload: Dict[str, Any],
+        step_label: str = "step",
+    ) -> bool:
+        resp = post_fn(endpoint, json=payload, timeout=5)
+        status_code = getattr(resp, "status_code", 200)
+        body = resp.json() if hasattr(resp, "json") else {}
+
+        if status_code >= 400:
+            detail = body.get("detail", f"HTTP {status_code}") if isinstance(body, dict) else f"HTTP {status_code}"
+            self._send_stop_best_effort(endpoint, post_fn)
+            with self._lock:
+                self._patrol_state = "ERROR"
+                self._last_error = f"Bridge rejected command {step_label}: {detail}"
+            return False
+
+        with self._lock:
+            if isinstance(body, dict) and "pose" in body:
+                self._last_pose = body["pose"]
+            else:
+                self._apply_dead_reckoning_pose(payload)
+        return True
+
+    def _apply_dead_reckoning_pose(self, payload: Dict[str, Any]) -> None:
+        pose = dict(self._last_pose or {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0})
+        cmd = payload.get("command", "")
+        amt = float(payload.get("amount", 0))
+        heading = float(pose.get("heading_deg", 0.0))
+        rad = math.radians(heading)
+        if cmd == "forward":
+            pose["x_m"] = round(float(pose.get("x_m", 0.0)) + (amt / 100.0) * math.cos(rad), 4)
+            pose["y_m"] = round(float(pose.get("y_m", 0.0)) + (amt / 100.0) * math.sin(rad), 4)
+        elif cmd == "backward":
+            pose["x_m"] = round(float(pose.get("x_m", 0.0)) - (amt / 100.0) * math.cos(rad), 4)
+            pose["y_m"] = round(float(pose.get("y_m", 0.0)) - (amt / 100.0) * math.sin(rad), 4)
+        elif cmd == "right":
+            pose["heading_deg"] = round(normalize_angle_deg(heading + amt), 2)
+        elif cmd == "left":
+            pose["heading_deg"] = round(normalize_angle_deg(heading - amt), 2)
+        self._last_pose = pose
+
+    def report_obstacle(
+        self,
+        blocked: bool,
+        source: str = "tablet_camera",
+        distance_cm: Optional[float] = None,
+        left_clear: bool = True,
+        right_clear: bool = True,
+    ) -> Dict[str, Any]:
+        with self._lock:
+            self._obstacle_blocked = bool(blocked)
+            self._obstacle_source = source
+            self._obstacle_distance_cm = distance_cm
+            self._obstacle_left_clear = bool(left_clear)
+            self._obstacle_right_clear = bool(right_clear)
+            self._obstacle_updated_at = time.monotonic()
+            return self.get_patrol_status()
+
+    def _check_obstacle(self, target_base: str, get_fn: Callable[..., Any]) -> Dict[str, Any]:
+        with self._lock:
+            if self._obstacle_blocked and (time.monotonic() - self._obstacle_updated_at) <= self._obstacle_ttl_s:
+                return {
+                    "blocked": True,
+                    "source": self._obstacle_source or "tablet_camera",
+                    "distance_cm": self._obstacle_distance_cm,
+                    "left_clear": self._obstacle_left_clear,
+                    "right_clear": self._obstacle_right_clear,
+                }
+
+        try:
+            resp = get_fn(f"{target_base}/sensors/obstacle", timeout=0.4)
+            if getattr(resp, "status_code", 500) < 400:
+                data = resp.json() if hasattr(resp, "json") else {}
+                if isinstance(data, dict):
+                    dist = data.get("front_distance_cm")
+                    blocked = bool(data.get("blocked")) or (
+                        dist is not None and float(dist) < 65.0
+                    )
+                    with self._lock:
+                        self._obstacle_blocked = blocked
+                        self._obstacle_source = "bridge_sensor" if blocked else None
+                        self._obstacle_distance_cm = float(dist) if dist is not None else None
+                        self._obstacle_left_clear = bool(data.get("left_clear", True))
+                        self._obstacle_right_clear = bool(data.get("right_clear", True))
+                        self._obstacle_updated_at = time.monotonic()
+                    return {
+                        "blocked": blocked,
+                        "source": "bridge_sensor",
+                        "distance_cm": float(dist) if dist is not None else None,
+                        "left_clear": bool(data.get("left_clear", True)),
+                        "right_clear": bool(data.get("right_clear", True)),
+                    }
+        except Exception:
+            pass
+
+        return {"blocked": False, "left_clear": True, "right_clear": True}
+
+    def _avoid_obstacle_and_rejoin(
+        self,
+        target_base: str,
+        endpoint: str,
+        post_fn: Callable[..., Any],
+        get_fn: Callable[..., Any],
+        initial_obstacle: Dict[str, Any],
+        speed: int,
+    ) -> bool:
+        self._send_stop_best_effort(endpoint, post_fn)
+        with self._lock:
+            self._avoiding_obstacle = True
+            self._avoidance_count += 1
+            pre_avoid_pose = dict(self._last_pose or {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0})
+
+        try:
+            turn_cmd = "left" if initial_obstacle.get("left_clear", True) else (
+                "right" if initial_obstacle.get("right_clear", True) else None
+            )
+            if turn_cmd is None:
+                with self._lock:
+                    self._patrol_state = "ERROR"
+                    self._last_error = "Obstacle detected on all sides; patrol paused for safety."
+                return False
+
+            opposite_cmd = "right" if turn_cmd == "left" else "left"
+            detour_steps = [
+                {"command": turn_cmd, "amount": 45, "speed": speed},
+                {"command": "forward", "amount": 45, "speed": speed},
+                {"command": opposite_cmd, "amount": 45, "speed": speed},
+                {"command": "forward", "amount": 45, "speed": speed},
+            ]
+
+            for step in detour_steps:
+                if self._stop_event.is_set():
+                    self._send_stop_best_effort(endpoint, post_fn)
+                    with self._lock:
+                        self._patrol_state = "IDLE"
+                    return False
+                if not self._execute_patrol_command(endpoint, post_fn, step, step_label="detour"):
+                    return False
+
+            with self._lock:
+                current_pose = dict(self._last_pose or pre_avoid_pose)
+            rejoin_plan = self.motion_service.plan_return_to_pose(
+                current_pose=current_pose,
+                anchor_pose=pre_avoid_pose,
+                speed=speed,
+            )
+            for cmd in rejoin_plan.get("commands", []):
+                if self._stop_event.is_set():
+                    self._send_stop_best_effort(endpoint, post_fn)
+                    with self._lock:
+                        self._patrol_state = "IDLE"
+                    return False
+                if not self._execute_patrol_command(endpoint, post_fn, cmd, step_label="rejoin"):
+                    return False
+
+            with self._lock:
+                self._obstacle_blocked = False
+            return True
+        finally:
+            with self._lock:
+                self._avoiding_obstacle = False
 
     @staticmethod
     def _send_stop_best_effort(endpoint: str, post_fn: Callable[..., Any]) -> None:
@@ -635,6 +823,13 @@ class RobotPatrolService:
                 "last_error": self._last_error,
                 "summon_anchor_pose": self._summon_anchor_pose,
                 "resume_patrol_name": self._resume_patrol_name,
+                "obstacle": {
+                    "blocked": self._obstacle_blocked,
+                    "avoiding": self._avoiding_obstacle,
+                    "avoidance_count": self._avoidance_count,
+                    "source": self._obstacle_source,
+                    "distance_cm": self._obstacle_distance_cm,
+                },
                 "recording": self.get_recording_status(),
             }
 

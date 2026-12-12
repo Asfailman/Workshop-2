@@ -58,7 +58,11 @@ class RobotCameraActivity : AppCompatActivity() {
     private lateinit var layoutAdminControls: LinearLayout
     private lateinit var tvControlStatus: TextView
 
-    private val robotController = DamanRobotController()
+    private val robotController by lazy {
+        DamanRobotController(
+            baseUrlProvider = { PreferencesHelper.getRobotBridgeUrl(this, BuildConfig.ROBOT_BRIDGE_URL) }
+        )
+    }
     private var holdJob: Job? = null
     private var activeDirection: String? = null
 
@@ -136,6 +140,7 @@ class RobotCameraActivity : AppCompatActivity() {
             tvCameraTitle.text = "Robot Camera (Admin)"
             tvCameraStatus.text = "Admin Control Mode"
             layoutAdminControls.visibility = View.VISIBLE
+            tvControlStatus.text = "Bridge: ${currentBridgeUrl().ifBlank { "Not set" }} • Hold to move"
             setupAdminHoldControls()
         } else {
             tvCameraTitle.text = "Robot Camera View"
@@ -198,9 +203,9 @@ class RobotCameraActivity : AppCompatActivity() {
                 )
                 if (res.isFailure) {
                     val err = res.exceptionOrNull()?.message ?: "Bridge unreachable"
-                    tvControlStatus.text = "Move $label failed: $err"
+                    tvControlStatus.text = "Move $label failed (${currentBridgeUrl()}): $err • Tap URL to set IP:8088"
                 } else {
-                    tvControlStatus.text = "Moving: $label"
+                    tvControlStatus.text = "Moving: $label (${currentBridgeUrl()})"
                 }
                 delay(HOLD_PULSE_INTERVAL_MS)
             }
@@ -228,6 +233,10 @@ class RobotCameraActivity : AppCompatActivity() {
 
     private fun currentCameraUrl(): String {
         return PreferencesHelper.getRobotCameraUrl(this, BuildConfig.ROBOT_CAMERA_URL)
+    }
+
+    private fun currentBridgeUrl(): String {
+        return PreferencesHelper.getRobotBridgeUrl(this, BuildConfig.ROBOT_BRIDGE_URL)
     }
 
     private fun loadCameraStream() {
@@ -258,19 +267,58 @@ class RobotCameraActivity : AppCompatActivity() {
     }
 
     private fun showSetCameraUrlDialog() {
-        val input = EditText(this).apply {
-            hint = "http://<ROBOT_IP>:8080/video_feed"
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 16)
+        }
+
+        val cameraLabel = TextView(this).apply {
+            text = "Robot Tablet Camera URL"
+            textSize = 13f
+        }
+        val cameraInput = EditText(this).apply {
+            hint = "http://<TABLET_IP>:8090/video_feed"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setText(currentCameraUrl())
-            setPadding(48, 32, 48, 32)
+        }
+        container.addView(cameraLabel)
+        container.addView(cameraInput)
+
+        val bridgeInput: EditText? = if (BuildConfig.IS_ADMIN) {
+            val bridgeLabel = TextView(this).apply {
+                text = "Robot Bridge Control URL"
+                textSize = 13f
+                setPadding(0, 24, 0, 0)
+            }
+            val input = EditText(this).apply {
+                hint = "http://192.168.1.50:8088"
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                setText(currentBridgeUrl())
+            }
+            container.addView(bridgeLabel)
+            container.addView(input)
+            input
+        } else {
+            null
+        }
+
+        val dialogTitle = if (BuildConfig.IS_ADMIN) "Robot URLs (Camera & Bridge)" else "Robot Camera Stream URL"
+        val dialogMessage = if (BuildConfig.IS_ADMIN) {
+            "Enter the robot tablet camera URL (port 8090) and robot bridge URL (port 8088). Leave blank to use gradle.properties."
+        } else {
+            "Enter the robot's live camera URL (saved on this device). Leave blank to use gradle.properties."
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Robot Camera Stream URL")
-            .setMessage("Enter the robot's live camera URL (saved on this device). Leave blank to use gradle.properties.")
-            .setView(input)
-            .setPositiveButton("Connect") { _, _ ->
-                PreferencesHelper.setRobotCameraUrl(this, input.text?.toString().orEmpty())
+            .setTitle(dialogTitle)
+            .setMessage(dialogMessage)
+            .setView(container)
+            .setPositiveButton("Save & Connect") { _, _ ->
+                PreferencesHelper.setRobotCameraUrl(this, cameraInput.text?.toString().orEmpty())
+                if (bridgeInput != null) {
+                    PreferencesHelper.setRobotBridgeUrl(this, bridgeInput.text?.toString().orEmpty())
+                    tvControlStatus.text = "Bridge: ${currentBridgeUrl().ifBlank { "Not set" }} • Hold to move"
+                }
                 loadCameraStream()
             }
             .setNegativeButton("Cancel", null)

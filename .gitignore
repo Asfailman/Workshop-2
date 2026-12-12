@@ -152,6 +152,7 @@ whisper_cache/
 *.aab
 *.ap_
 *.dex
+*.hprof
 app/release/
 app/debug/
 local.properties*

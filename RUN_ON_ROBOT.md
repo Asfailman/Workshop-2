@@ -1,17 +1,47 @@
-# Run Campus Bot on the DAMAN tablet
+# Run Campus Bot on the Physical DAMAN Robot
 
-1. Install Android SDK Platform 35 in Android Studio and select JDK 17 as the Gradle JDK. The tablet must run Android 6.0 (API 23) or later.
-2. Install Python 3.10+ and Ollama on the backend computer. Open a terminal in this project folder and run:
-
+## 1. Prerequisites
+1. **Android Studio** with **Android SDK Platform 35** and **JDK 17–21** (`minSdk = 23` for the DAMAN Android 6.0+ chest tablet).
+2. **Python 3.10+** and **Ollama** on the backend PC:
    ```powershell
    python -m pip install -r requirements.txt
    ollama pull llama3.2:3b
-   python scripts/run_backend.py
    ```
+3. Connect the **DAMAN robot** (`192.168.1.50:8088`), the **backend PC**, and your **Admin phone** to the **same Wi-Fi / hotspot**.
 
-   Keep Ollama and the Python backend running. Visit `http://localhost:8000/api/v1/health` on the computer to check the backend.
-3. Connect the computer and DAMAN tablet to the same local network. Uncomment `workshopBackendUrl` in the root `gradle.properties` and replace the example IP with the computer's LAN IPv4 address.
-4. Open this outer project folder in Android Studio and sync Gradle. Enable USB debugging on the tablet, connect it, and select it as the target device. Select the `app` run configuration and click **Run**.
-5. Open **Campus Bot** on the tablet and allow microphone access. The app uses the tablet's Android text-to-speech engine for spoken replies. The default speech locale is en-US and can be set with `speechLocale` in the root `gradle.properties`.
+## 2. Start the Backend (Hardware Mode)
+In PowerShell from the repository root:
+```powershell
+$env:ROBOT_MODE = "hardware"
+$env:ROBOT_IP = "192.168.1.50"
+python scripts/run_backend.py
+```
+Verify health at `http://localhost:8000/api/v1/health` and robot reachability at `http://localhost:8000/api/v1/robot/status`.
 
-The app provides chat, spoken replies, and campus directions. Physical movement and arm gestures are outside this tablet-only version.
+*(Optional for 270° LiDAR / ultrasonic patrol avoidance directly from the robot's Linux ROS system: run `docs/legacy_daman_starter/ros_obstacle_bridge.py` on the robot's Linux base.)*
+
+## 3. Configure `gradle.properties` & Build Both APKs
+In root [`gradle.properties`](gradle.properties):
+```properties
+workshopBackendUrl=http://<YOUR_PC_LAN_IP>:8000
+robotBridgeUrl=http://192.168.1.50:8088
+robotSimulationMode=false
+```
+Build both flavors:
+```powershell
+$env:JAVA_HOME = "C:\Users\user\.jdks\jbr-21.0.11"
+.\gradlew.bat assembleUserDebug assembleAdminDebug
+```
+
+## 4. Install & Run
+1. **Robot Chest Tablet (`user` APK)**:
+   - Install `app/build/outputs/apk/user/debug/app-user-debug.apk`.
+   - Allow **Microphone** and **Camera** permissions.
+   - On the splash screen, the robot continuously speaks *"Hi, welcome to FAIX. Raise your hand to call me."* (with `SpeechSanitizer` stripping emojis/symbols), streams its front camera on `http://<TABLET_IP>:8090/video_feed`, and runs `ObstacleFrameAnalyzer` during patrol.
+   - *Note:* MediaPipe Open-Palm summon requires Android 7.0+ (`API 24+`); on Android 6.0 tablets, camera streaming and obstacle detection still run automatically.
+2. **Admin Phone / Tablet (`admin` APK)**:
+   - Install `app/build/outputs/apk/admin/debug/app-admin-debug.apk`.
+   - Tap **URL** and enter:
+     - **Robot Tablet Camera URL**: `http://<TABLET_IP>:8090/video_feed`
+     - **Robot Bridge Control URL**: `http://192.168.1.50:8088`
+   - Test **Front / Back / Left / Right** in an open area with the rear **Emergency Stop Switch** within reach.

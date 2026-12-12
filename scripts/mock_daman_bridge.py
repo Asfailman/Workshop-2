@@ -14,6 +14,8 @@ or http://127.0.0.1:8088/docs for Swagger API docs.
 from __future__ import annotations
 
 import math
+import os
+import socket
 import threading
 import time
 from dataclasses import dataclass, field
@@ -33,6 +35,20 @@ TURN_MAX_DEG = 90
 SPEED_MIN = 1
 SPEED_MAX = 600
 DEFAULT_INITIAL_IDLE_SECONDS = 30.0
+
+
+def get_lan_ip() -> str:
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.connect(("8.8.8.8", 80))
+        ip = sock.getsockname()[0]
+        sock.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+SIM_PORT = int(os.getenv("ROBOT_PORT", "8088"))
 
 
 class ManualBaseRequest(BaseModel):
@@ -73,6 +89,17 @@ class SimPingActivityRequest(BaseModel):
     idle_timeout_s: Optional[float] = Field(default=None, ge=1.0, le=600.0)
 
 
+class SimObstacleItem(BaseModel):
+    x_m: float
+    y_m: float
+    radius_m: float = Field(default=0.35, ge=0.05, le=2.0)
+    label: str = Field(default="obstacle")
+
+
+class SimObstaclesRequest(BaseModel):
+    obstacles: List[SimObstacleItem] = Field(default_factory=list)
+
+
 @dataclass
 class MockDamanState:
     """Thread-safe 2D kinematic state for the simulated DAMAN base.
@@ -101,6 +128,7 @@ class MockDamanState:
     idle_deadline: Optional[float] = None
     last_speech: Optional[str] = None
     trail: List[Dict[str, float]] = field(default_factory=lambda: [{"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0}])
+    obstacles: List[Dict[str, Any]] = field(default_factory=list)
     command_history: List[Dict[str, Any]] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _patrol_stop: threading.Event = field(default_factory=threading.Event, repr=False)
@@ -123,6 +151,7 @@ class MockDamanState:
             self.resume_patrol_after_return = False
             self.conversation_active = False
             self.idle_deadline = None
+            self.obstacles = []
             self.last_speech = None
             self.trail = [{"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0}]
             self.command_history = []
@@ -295,6 +324,31 @@ class MockDamanState:
             while not self._patrol_stop.is_set():
                 cmd, amt = loop_cmds[idx % len(loop_cmds)]
                 try:
+                    if cmd == "forward":
+                        sensor = self.get_obstacle_reading()
+                        if sensor.get("blocked"):
+                            with self._lock:
+                                anchor = {"x_m": self.x_m, "y_m": self.y_m, "heading_deg": self.heading_deg}
+                            turn_cmd = "left" if sensor.get("left_clear", True) else "right"
+                            opp_cmd = "right" if turn_cmd == "left" else "left"
+                            for d_cmd, d_amt in ((turn_cmd, 45), ("forward", 45), (opp_cmd, 45), ("forward", 45)):
+                                if self._patrol_stop.is_set():
+                                    return
+                                self.apply_command(d_cmd, d_amt, 200)
+                                if self._patrol_stop.wait(step_delay_s):
+                                    return
+                            # Return toward recorded path heading & lateral offset
+                            with self._lock:
+                                dx = anchor["x_m"] - self.x_m
+                                dy = anchor["y_m"] - self.y_m
+                                cur_h = self.heading_deg
+                                target_h = anchor["heading_deg"]
+                            # Steer back toward path line, then align to recorded heading
+                            perp_turn = "right" if turn_cmd == "left" else "left"
+                            self.apply_command(perp_turn, 30, 200)
+                            self.apply_command("forward", 20, 200)
+                            delta = ((target_h - self.heading_deg + 180.0) % 360.0) - 180.0
+                            self._turn_by_delta(delta, 200)
                     self.apply_command(cmd, amt, 200)
                 except Exception:
                     break
@@ -415,12 +469,46 @@ class MockDamanState:
             self.anchor_pose = None
             self.conversation_active = False
             self.idle_deadline = None
+            self.obstacles = []
             self.last_speech = None
             self.resume_patrol_after_return = False
 
         if should_resume:
             return self.start_demo_patrol()
         return self.snapshot()
+
+    def get_obstacle_reading(self) -> Dict[str, Any]:
+        with self._lock:
+            return self._compute_obstacle_sensor_locked()
+
+    def _compute_obstacle_sensor_locked(self) -> Dict[str, Any]:
+        rx, ry, rhead = self.x_m, self.y_m, self.heading_deg
+        front_min_cm: Optional[float] = None
+        left_clear = True
+        right_clear = True
+        for obs in self.obstacles:
+            dx = float(obs["x_m"]) - rx
+            dy = float(obs["y_m"]) - ry
+            dist_m = max(0.0, math.hypot(dx, dy) - float(obs.get("radius_m", 0.35)))
+            angle_deg = math.degrees(math.atan2(dy, dx))
+            rel_deg = ((angle_deg - rhead + 180.0) % 360.0) - 180.0
+            if abs(rel_deg) <= 35.0:
+                dist_cm = round(dist_m * 100.0, 1)
+                if front_min_cm is None or dist_cm < front_min_cm:
+                    front_min_cm = dist_cm
+            elif -110.0 <= rel_deg < -35.0 and dist_m < 0.75:
+                left_clear = False
+            elif 35.0 < rel_deg <= 110.0 and dist_m < 0.75:
+                right_clear = False
+
+        blocked = front_min_cm is not None and front_min_cm < 65.0
+        return {
+            "blocked": blocked,
+            "front_distance_cm": front_min_cm,
+            "left_clear": left_clear,
+            "right_clear": right_clear,
+            "sensor": "sim_lidar_270",
+        }
 
     def snapshot(self) -> Dict[str, Any]:
         with self._lock:
@@ -439,6 +527,7 @@ class MockDamanState:
         )
         return {
             "mode": "SIMULATION",
+            "lan_bridge_url": f"http://{get_lan_ip()}:{SIM_PORT}",
             "estop_active": self.estop_active,
             "patrol_active": self.patrol_active,
             "conversation_active": self.conversation_active,
@@ -456,6 +545,8 @@ class MockDamanState:
             },
             "total_distance_m": round(self.total_distance_m, 4),
             "command_count": len(self.command_history),
+            "obstacles": list(self.obstacles),
+            "obstacle_sensor": self._compute_obstacle_sensor_locked(),
             "trail": list(self.trail),
             "command_history": list(self.command_history[-100:]),
         }
@@ -643,7 +734,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
   <div class="topbar">
     <div>
       <h1>DAMAN Robot Simulator & Gesture Lab</h1>
-      <div class="sub">BridgeServer :8088 | Safe limits: 2–50 cm, 1–90°, speed 1–600 | Keyboard: W/A/S/D or Arrows</div>
+      <div class="sub">BridgeServer LAN URL: <strong id="lanUrlText" style="color:#38bdf8;">http://127.0.0.1:8088</strong> (put this in Admin App URL / gradle.properties) | Latest: <strong id="latestActionText" style="color:#4ade80;">Waiting for commands...</strong></div>
     </div>
     <div class="badges">
       <span class="badge ok" id="badgeMode">SIMULATION</span>
@@ -687,6 +778,11 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <div class="row">
             <button class="danger" onclick="toggleEstop()">🛑 E-Stop</button>
             <button class="secondary" onclick="resetSim()">↺ Reset</button>
+          </div>
+          <div class="row">
+            <button class="warn" onclick="addObstacleAhead()">🚧 Obstacle Ahead</button>
+            <button class="secondary" onclick="clearObstacles()">🧹 Clear Obstacles</button>
+            <span id="badgeObstacle" class="badge">LiDAR: CLEAR</span>
           </div>
         </div>
       </div>
@@ -1116,9 +1212,30 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         ctx.fillText('USER (15cm zone)', ux + 12, uy - 6);
       }
 
-      // Robot avatar + raised arms when hands_up
+      // Virtual obstacles
+      for (const obs of (state.obstacles || [])) {
+        const [ox, oy] = toPx(obs.x_m, obs.y_m);
+        const rPx = Math.max(8, (obs.radius_m || 0.35) * scale);
+        ctx.fillStyle = 'rgba(239,68,68,0.28)';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(ox, oy, rPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText('🚧 ' + (obs.label || 'obstacle'), ox + rPx + 4, oy + 4);
+      }
+
+      // Robot avatar + 270-deg LiDAR arc + raised arms when hands_up
       const [rx, ry] = toPx(state.pose.x_m, state.pose.y_m);
       const rad = state.pose.heading_deg * Math.PI / 180;
+      const lidarR = Math.max(18, 0.65 * scale);
+      ctx.strokeStyle = (state.obstacle_sensor && state.obstacle_sensor.blocked)
+        ? 'rgba(239,68,68,0.55)'
+        : 'rgba(56,189,248,0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(rx, ry, lidarR, rad - (135 * Math.PI / 180), rad + (135 * Math.PI / 180));
+      ctx.stroke();
       const handsUp = state.active_gesture === 'hands_up';
       if (handsUp) {
         ctx.strokeStyle = '#4ade80';
@@ -1143,9 +1260,65 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       }
     }
 
+    let latestSimState = null;
+
+    async function addObstacleAhead() {
+      const s = latestSimState || await (await fetch('/sim/state')).json();
+      const rad = (s.pose.heading_deg || 0) * Math.PI / 180;
+      const obs = (s.obstacles || []).concat([{
+        x_m: +(s.pose.x_m + Math.cos(rad) * 0.7).toFixed(2),
+        y_m: +(s.pose.y_m + Math.sin(rad) * 0.7).toFixed(2),
+        radius_m: 0.30,
+        label: 'human/table'
+      }]);
+      await fetch('/sim/obstacles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ obstacles: obs })
+      });
+      refresh();
+    }
+
+    async function clearObstacles() {
+      await fetch('/sim/obstacles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ obstacles: [] })
+      });
+      refresh();
+    }
+
     async function refresh() {
       const res = await fetch('/sim/state');
       const s = await res.json();
+      latestSimState = s;
+      if (s.lan_bridge_url) {
+        const lanEl = document.getElementById('lanUrlText');
+        if (lanEl) lanEl.textContent = s.lan_bridge_url;
+      }
+      const actionEl = document.getElementById('latestActionText');
+      if (actionEl) {
+        if (s.estop_active) {
+          actionEl.textContent = 'E-STOP ACTIVE (motion blocked)';
+          actionEl.style.color = '#f87171';
+        } else if (s.obstacle_sensor && s.obstacle_sensor.blocked) {
+          actionEl.textContent = 'Obstacle in front (' + s.obstacle_sensor.front_distance_cm + ' cm) -> avoiding';
+          actionEl.style.color = '#fbbf24';
+        } else if (s.last_command) {
+          actionEl.textContent = 'Last command: ' + s.last_command + ' (pose x=' + s.pose.x_m + 'm, y=' + s.pose.y_m + 'm, ' + s.pose.heading_deg + '°)';
+          actionEl.style.color = '#4ade80';
+        }
+      }
+      const obsBadge = document.getElementById('badgeObstacle');
+      if (obsBadge && s.obstacle_sensor) {
+        if (s.obstacle_sensor.blocked) {
+          obsBadge.textContent = 'LiDAR: BLOCKED (' + s.obstacle_sensor.front_distance_cm + ' cm)';
+          obsBadge.className = 'badge danger';
+        } else {
+          obsBadge.textContent = 'LiDAR: CLEAR';
+          obsBadge.className = 'badge ok';
+        }
+      }
       estop = s.estop_active;
       patrolActive = !!s.patrol_active;
 
@@ -1292,6 +1465,16 @@ def create_mock_bridge_app(state: Optional[MockDamanState] = None) -> FastAPI:
     async def sim_ping_activity(req: SimPingActivityRequest):
         return sim_state.ping_conversation_activity(idle_timeout_s=req.idle_timeout_s)
 
+    @app.post("/sim/obstacles")
+    async def set_sim_obstacles(req: SimObstaclesRequest):
+        with sim_state._lock:
+            sim_state.obstacles = [item.model_dump() for item in req.obstacles]
+            return {"obstacles": list(sim_state.obstacles)}
+
+    @app.get("/sensors/obstacle")
+    async def get_obstacle_sensor():
+        return sim_state.get_obstacle_reading()
+
     return app
 
 
@@ -1299,5 +1482,8 @@ app = create_mock_bridge_app()
 
 
 if __name__ == "__main__":
-    print("Starting DAMAN Mock BridgeServer on http://0.0.0.0:8088 (Dashboard: http://127.0.0.1:8088/) ...")
-    uvicorn.run(app, host="0.0.0.0", port=8088)
+    lan_ip = get_lan_ip()
+    print(f"Starting DAMAN Mock BridgeServer on http://0.0.0.0:{SIM_PORT}")
+    print(f"  -> Open Dashboard in browser: http://127.0.0.1:{SIM_PORT}/")
+    print(f"  -> Connect Android App (User/Admin) to Bridge URL: http://{lan_ip}:{SIM_PORT}")
+    uvicorn.run(app, host="0.0.0.0", port=SIM_PORT)

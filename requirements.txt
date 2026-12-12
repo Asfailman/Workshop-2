@@ -6,7 +6,7 @@
 #   - Python 3.10+
 #   - Ollama + llama3.2:3b  (ollama pull llama3.2:3b)
 #   - Node.js 18+           (required for map simulation / parity tests)
-#   - Android Studio        (JDK 11+, Android SDK 37 / minSdk 26)
+#   - Android Studio        (JDK 17–21, Android SDK 35 / compileSdk 35 / minSdk 23 for DAMAN Android 6.0+)
 #   - Optional: ngrok (public mobile testing), NVIDIA CUDA 12 (GPU Whisper STT)
 # =============================================================================
 

@@ -182,10 +182,15 @@ object DamanWaypointPlanner {
  * backend patrol loop endpoints (`/api/v1/robot/patrol/...`).
  */
 class DamanRobotController(
-    private val baseUrl: String = BuildConfig.ROBOT_BRIDGE_URL,
+    private val baseUrlProvider: () -> String,
     private val backendBaseUrl: String = BuildConfig.WORKSHOP_BACKEND_URL,
     private val defaultSpeed: Int = DEFAULT_SPEED
 ) {
+    constructor(
+        baseUrl: String = BuildConfig.ROBOT_BRIDGE_URL,
+        backendBaseUrl: String = BuildConfig.WORKSHOP_BACKEND_URL,
+        defaultSpeed: Int = DEFAULT_SPEED
+    ) : this({ baseUrl }, backendBaseUrl, defaultSpeed)
     companion object {
         const val DEFAULT_SPEED = 200
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
@@ -223,7 +228,7 @@ class DamanRobotController(
                 .put("speed", safeSpeed)
                 .toString()
 
-            val targetUrl = "${baseUrl.trim().trimEnd('/')}/manual/base"
+            val targetUrl = "${baseUrlProvider().trim().trimEnd('/')}/manual/base"
             val request = Request.Builder()
                 .url(targetUrl)
                 .post(payload.toRequestBody(JSON_MEDIA_TYPE))
@@ -335,7 +340,7 @@ class DamanRobotController(
         postJsonToUrl(backendRobotUrl(path), jsonBody)
 
     private suspend fun postBridgeJson(path: String, jsonBody: JSONObject): Result<JSONObject> {
-        val base = baseUrl.trim().trimEnd('/')
+        val base = baseUrlProvider().trim().trimEnd('/')
         val cleanPath = path.trimStart('/')
         return postJsonToUrl("$base/$cleanPath", jsonBody)
     }
@@ -435,4 +440,22 @@ class DamanRobotController(
             "sim/ping_activity",
             JSONObject().put("idle_timeout_s", idleTimeoutSeconds)
         )
+
+    suspend fun reportObstacle(
+        blocked: Boolean,
+        source: String = "tablet_camera",
+        distanceCm: Double? = null,
+        leftClear: Boolean = true,
+        rightClear: Boolean = true
+    ): Result<JSONObject> {
+        val body = JSONObject()
+            .put("blocked", blocked)
+            .put("source", source)
+            .put("left_clear", leftClear)
+            .put("right_clear", rightClear)
+        if (distanceCm != null) {
+            body.put("distance_cm", distanceCm)
+        }
+        return postBackendJson("obstacle", body)
+    }
 }

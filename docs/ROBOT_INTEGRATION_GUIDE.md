@@ -140,13 +140,15 @@ When testing on your PC + Android Emulator without SV permission to run on the p
    - `POST /api/v1/robot/plan` — preview safe DAMAN commands (stops at `STAIRS`)
    - `POST /api/v1/robot/dispatch` — execute planned commands against the mock bridge
    - `POST /api/v1/robot/stop` — send immediate `stop`
-3. **Run Android Studio Emulator** (optional):
+   - `POST /api/v1/robot/obstacle` — report front obstacle (`blocked`, `left_clear`, `right_clear`) during patrol
+   - `GET /sensors/obstacle` (on mock/ROS bridge) — 270° LiDAR + ultrasonic clearance reading (see [`docs/legacy_daman_starter/ros_obstacle_bridge.py`](legacy_daman_starter/ros_obstacle_bridge.py))
+3. **Run Android Studio Emulator or Physical Phone** (optional):
    In `gradle.properties`, set:
    ```properties
    workshopBackendUrl=http://10.0.2.2:8000
    robotBridgeUrl=http://10.0.2.2:8088
    robotSimulationMode=true
    ```
-   Open any route in the 3D Map screen and tap **Simulate Run** in the bottom HUD to stream `robot_waypoints` directly to the local simulator.
-4. **Switching to Real Hardware Later (With SV Permission):**
-   Set `ROBOT_MODE=hardware` and `ROBOT_IP=<DAMAN_LAN_IP>` for the backend, and set `robotBridgeUrl=http://<DAMAN_LAN_IP>:8088` and `robotSimulationMode=false` in `gradle.properties`.
+   Open `http://127.0.0.1:8088/` in a browser and use **▶ Start Patrol** + **🚧 Obstacle Ahead** to verify obstacle avoidance and return-to-path, or open any route in the 3D Map screen and tap **Simulate Run** in the bottom HUD.
+4. **Switching to Real Hardware (`192.168.1.50:8088`):**
+   Set `ROBOT_MODE=hardware` and `ROBOT_IP=192.168.1.50` for the backend, and set `robotBridgeUrl=http://192.168.1.50:8088` and `robotSimulationMode=false` in `gradle.properties`.

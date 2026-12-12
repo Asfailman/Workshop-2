@@ -9,6 +9,7 @@ object PreferencesHelper {
     private const val KEY_THEME_MODE = "theme_mode" // "BRIGHT" or "DARK"
     private const val KEY_FONT_SIZE_SP = "font_size_sp" // 14f, 16f, or 20f
     private const val KEY_ROBOT_CAMERA_URL = "robot_camera_url"
+    private const val KEY_ROBOT_BRIDGE_URL = "robot_bridge_url"
 
     const val THEME_BRIGHT = "BRIGHT"
     const val THEME_DARK = "DARK"
@@ -39,11 +40,36 @@ object PreferencesHelper {
 
     fun getRobotCameraUrl(context: Context, fallback: String): String {
         val saved = getPrefs(context).getString(KEY_ROBOT_CAMERA_URL, null)?.trim()
-        return if (!saved.isNullOrEmpty()) saved else fallback.trim()
+        val chosen = if (!saved.isNullOrEmpty()) saved else fallback.trim()
+        return normalizeHttpUrl(chosen)
     }
 
     fun setRobotCameraUrl(context: Context, url: String) {
-        getPrefs(context).edit().putString(KEY_ROBOT_CAMERA_URL, url.trim()).apply()
+        val normalized = normalizeHttpUrl(url)
+        getPrefs(context).edit().putString(KEY_ROBOT_CAMERA_URL, normalized).apply()
+    }
+
+    fun getRobotBridgeUrl(context: Context, fallback: String): String {
+        val saved = getPrefs(context).getString(KEY_ROBOT_BRIDGE_URL, null)?.trim()
+        val chosen = if (!saved.isNullOrEmpty()) saved else fallback.trim()
+        return normalizeHttpUrl(chosen)
+    }
+
+    fun setRobotBridgeUrl(context: Context, url: String) {
+        val normalized = normalizeHttpUrl(url)
+        getPrefs(context).edit().putString(KEY_ROBOT_BRIDGE_URL, normalized).apply()
+    }
+
+    fun normalizeHttpUrl(raw: String): String {
+        val trimmed = raw.trim().trimEnd('/')
+        if (trimmed.isEmpty()) return ""
+        return if (trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            trimmed
+        } else {
+            "http://$trimmed"
+        }
     }
     fun resetToDefaults(context: Context) {
         setThemeMode(context, THEME_BRIGHT)

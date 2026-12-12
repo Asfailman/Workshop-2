@@ -26,13 +26,15 @@ An intelligent conversational guidance and campus navigation system for **FTMK /
 ```
 
 ### Directory Overview
-1. **[`app/`](app/build.gradle.kts)** — Android app (**Campus Bot**, `compileSdk = 35`, `minSdk = 23`, `targetSdk = 35`, Java 11). Includes [`ApiService.kt`](app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt) (configured via `workshopBackendUrl` in [`gradle.properties`](gradle.properties)), Whisper push-to-talk voice capture, Appearance & Accessibility settings (Bright/Dark theme and 14sp/16sp/20sp font sizing for robot screens), Clear Chat confirmation, interactive 3D floor map [`ftmk_map.html`](app/src/main/assets/ftmk_map.html), and [`RobotNavigationBridge.kt`](app/src/main/java/com/example/aiguidance_bot/telemetry/RobotNavigationBridge.kt).
-2. **[`module_1_back_end/`](module_1_back_end/readme.md)** — FastAPI server exposing query, voice STT, routing, destination lookup, and recommendation endpoints.
+1. **[`app/`](app/build.gradle.kts)** — Android app (**Campus Bot**, `compileSdk = 35`, `minSdk = 23` for DAMAN Android 6.0+, `targetSdk = 35`, Java 11, AGP `8.7.3`, Kotlin `2.0.21`, Gradle `8.9`) with two build flavors:
+   - **`user` flavor (`assembleUserDebug`)**: Runs on the DAMAN robot's chest tablet (`MainActivity` splash welcome speech, Whisper push-to-talk, `SpeechSanitizer` clean TTS, `HandGestureDetector` open-palm summon, `ObstacleFrameAnalyzer` camera obstacle detection, `TabletCameraStreamer` MJPEG stream on `:8090/video_feed`, 3D floor map [`ftmk_map.html`](app/src/main/assets/ftmk_map.html), and [`DamanRobotController.kt`](app/src/main/java/com/example/aiguidance_bot/telemetry/DamanRobotController.kt)).
+   - **`admin` flavor (`assembleAdminDebug`)**: Runs on the operator's phone/tablet ([`RobotCameraActivity.kt`](app/src/main/java/com/example/aiguidance_bot/ui/RobotCameraActivity.kt)) for live robot tablet camera viewing, press-and-hold driving (`Front`, `Back`, `Left`, `Right`), and runtime Camera/Bridge URL configuration.
+2. **[`module_1_back_end/`](module_1_back_end/readme.md)** — FastAPI server exposing query, voice STT, routing, destination lookup, recommendation, patrol loop, and obstacle-avoidance endpoints.
 3. **[`AI/`](AI/README.md)** — `NLPModule` (Ollama `llama3.2:3b`), `CampusNLP` (STT phonetic repair + entity extraction), and `RecommendationEngine`.
 4. **[`models/`](models/README.md)** — Local Whisper.cpp `.bin` model weights (downloaded via script, excluded from Git).
-5. **[`scripts/`](scripts/run_backend.py)** — Windows `.bat` launchers, Python runner, and `setup/download_models.py`.
-6. **[`docs/`](docs/ROBOT_INTEGRATION_GUIDE.md)** — Humanoid robot integration guide and [`docs/legacy_daman_starter/`](docs/legacy_daman_starter/README_FOR_STUDENTS.txt) hardware starter files.
-7. **[`tests/`](tests/test_map_robot_simulation.py)** — Voice STT, map simulation, chat parity, and routing unit tests.
+5. **[`scripts/`](scripts/run_backend.py)** — Windows `.bat` launchers, Python runner, `mock_daman_bridge.py` (2D simulator + 270° LiDAR sensor simulation on `:8088`), and `setup/download_models.py`.
+6. **[`docs/`](docs/ROBOT_INTEGRATION_GUIDE.md)** — Humanoid robot integration guide and [`docs/legacy_daman_starter/`](docs/legacy_daman_starter/README_FOR_STUDENTS.txt) hardware starter files (including `ros_obstacle_bridge.py` for 270° LiDAR/ultrasonic).
+7. **[`tests/`](tests/test_map_robot_simulation.py)** — Voice STT, obstacle avoidance, DAMAN simulator, map simulation, chat parity, and routing tests (`pytest` / `unittest`).
 
 ---
 
@@ -47,7 +49,7 @@ Install these tools on the setup machine before running the project:
    ```
    *(Keep Ollama running in the background while using the AI CLI or FastAPI backend. You can override the model name via the `OLLAMA_MODEL` environment variable.)*
 3. **Node.js 18+** — required to run the JavaScript map-parity and robot simulation tests (`tests/test_map_robot_simulation.py`, `tests/test_map_chat_parity.py`).
-4. **Android Studio** (Ladybug or newer recommended) with **JDK 17** as the Gradle JDK and **Android SDK Platform 35** (`minSdk = 23` for DAMAN tablet compatibility). See [`RUN_ON_ROBOT.md`](RUN_ON_ROBOT.md) for tablet setup steps.
+4. **Android Studio** (Ladybug or newer recommended) with **JDK 17–21** as the Gradle JDK and **Android SDK Platform 35** (`minSdk = 23` for DAMAN Android 6.0+ tablet compatibility). See [`RUN_ON_ROBOT.md`](RUN_ON_ROBOT.md) for dual-APK (`user` / `admin`) setup steps.
 5. *(Optional for mobile testing over mobile data)* **ngrok** — download from [ngrok.com](https://ngrok.com).
 6. *(Optional for GPU-accelerated STT)* **NVIDIA GPU + CUDA 12 runtime** (auto-detected by [`stt_service.py`](module_1_back_end/backend/services/stt_service.py)).
 
@@ -138,32 +140,46 @@ Quick Swagger test on `POST /api/v1/assistant/query`:
 
 ---
 
-## 📱 Connecting & Building the Android App
+## 📱 Connecting & Building the Dual-APK Android Apps (`user` & `admin`)
 
-1. Open the `Workshop-2` root folder in **Android Studio** and let Gradle sync (uses [`app/build.gradle.kts`](app/build.gradle.kts)).
-2. **Important:** [`ApiService.kt`](app/src/main/java/com/example/aiguidance_bot/data/ApiService.kt) reads `BuildConfig.WORKSHOP_BACKEND_URL` from `workshopBackendUrl` in [`gradle.properties`](gradle.properties). **Update `workshopBackendUrl` before building** to point to your own backend:
-   - **Same Wi-Fi / LAN:**
+1. Open the `Workshop-2` root folder in **Android Studio** and let Gradle sync (uses [`app/build.gradle.kts`](app/build.gradle.kts) with AGP `8.7.3` / Kotlin `2.0.21` / Gradle `8.9`).
+2. **Configure [`gradle.properties`](gradle.properties) before building**:
+   - **Backend URL (`workshopBackendUrl`)**:
      ```properties
      workshopBackendUrl=http://<YOUR_PC_LOCAL_IP>:8000
+     # Or public ngrok URL:
+     # workshopBackendUrl=https://<your-ngrok-domain>
      ```
-     *(Find your IP with `ipconfig` on Windows.)*
-   - **Public URL via ngrok:**
-     Run `ngrok http 8000` (or update [`scripts/run_ngrok.bat`](scripts/run_ngrok.bat) with your ngrok domain) and set:
+   - **DAMAN Robot Bridge URL (`robotBridgeUrl`) & Mode (`robotSimulationMode`)**:
      ```properties
-     workshopBackendUrl=https://<your-ngrok-domain>
+     # Physical DAMAN robot (default SV IP: 192.168.1.50:8088):
+     robotBridgeUrl=http://192.168.1.50:8088
+     robotSimulationMode=false
+     # Or Android Emulator -> PC simulator:
+     # robotBridgeUrl=http://10.0.2.2:8088
+     # robotSimulationMode=true
      ```
-   - *(Optional)* Set `speechLocale` in [`gradle.properties`](gradle.properties) (defaults to `en-US`).
-3. Build & install on an Android device, DAMAN tablet, or emulator (API 23+). See [`RUN_ON_ROBOT.md`](RUN_ON_ROBOT.md) for DAMAN tablet instructions.
+   - *(Optional)* Set `robotCameraUrl=` (defaults to runtime **URL** dialog in the Admin app pointing to `http://<TABLET_IP>:8090/video_feed`) and `speechLocale=en-US`.
+3. **Build & Test from Command Line** (or select `userDebug` / `adminDebug` in Android Studio Build Variants):
+   ```powershell
+   $env:JAVA_HOME = "C:\Users\user\.jdks\jbr-21.0.11"
+   .\gradlew.bat testUserDebugUnitTest assembleUserDebug assembleAdminDebug
+   ```
+   - Install **`user` APK** (`app/build/outputs/apk/user/debug/`) on the **DAMAN chest tablet**.
+   - Install **`admin` APK** (`app/build/outputs/apk/admin/debug/`) on your **Admin phone/tablet**.
+   - See [`RUN_ON_ROBOT.md`](RUN_ON_ROBOT.md) for step-by-step robot & simulator usage.
 
 ---
 
-## 🤖 Humanoid Robot Integration
+## 🤖 Humanoid Robot Integration & Ports
 
-To integrate this codebase with your humanoid robot platform, see the dedicated **[`docs/ROBOT_INTEGRATION_GUIDE.md`](docs/ROBOT_INTEGRATION_GUIDE.md)**, which documents:
-- **Robot IP/Port config:** [`module_1_back_end/backend/core/config.py`](module_1_back_end/backend/core/config.py) (`ROBOT_IP`, `ROBOT_PORT`)
-- **Backend navigation handoff:** `handoff` and `route_info` returned by `/api/v1/assistant/query`, `/api/v1/assistant/chat/voice`, and `POST /api/v1/route/`
-- **Android 3D map telemetry bridge:** [`RobotNavigationBridge.kt`](app/src/main/java/com/example/aiguidance_bot/telemetry/RobotNavigationBridge.kt) (`onRouteCalculated` JSON with `robot_waypoints`)
-- **Hardware base-motion starter:** [`docs/legacy_daman_starter/`](docs/legacy_daman_starter/README_FOR_STUDENTS.txt) (`DamanRobotController.kt`, `robot_control.py`)
+| Service / Component | Default Port | Purpose |
+|---|---|---|
+| **FastAPI Backend** (`scripts/run_backend.py`) | `8000` | AI chat, Whisper STT, routing, patrol loop, `/api/v1/robot/obstacle` |
+| **DAMAN Robot BridgeServer** (physical `192.168.1.50` or `scripts/mock_daman_bridge.py`) | `8088` | Base wheel control (`POST /manual/base`), E-stop, `/sensors/obstacle` |
+| **Tablet Camera MJPEG Streamer** (`TabletCameraStreamer.kt` in `user` APK) | `8090` | Streams chest tablet front camera at `http://<TABLET_IP>:8090/video_feed` |
+
+For full protocol details, ROS 270° LiDAR bridge (`ros_obstacle_bridge.py`), and simulator walkthrough, see **[`docs/ROBOT_INTEGRATION_GUIDE.md`](docs/ROBOT_INTEGRATION_GUIDE.md)**.
 
 ---
 
@@ -182,6 +198,11 @@ Full request/response JSON schemas are documented in [`module_1_back_end/docs/ap
 | `GET` | `/api/v1/destinations/{destination_id}` | Retrieve specific destination details |
 | `POST` | `/api/v1/route/` | Compute shortest indoor route (`start_id`, `destination_id`) |
 | `POST` / `GET` | `/api/v1/recommend/` | Ranked campus destination recommendations |
+| `GET` | `/api/v1/robot/status` | Probe BridgeServer (`:8088`) reachability and mode |
+| `POST` | `/api/v1/robot/plan` / `dispatch` / `stop` | Plan, execute, or emergency-stop DAMAN base commands |
+| `POST` | `/api/v1/robot/patrol/start` / `stop` | Start/stop recorded closed-loop patrol with obstacle avoidance |
+| `POST` | `/api/v1/robot/obstacle` | Report front obstacle from tablet camera or external sensor |
+| `POST` | `/api/v1/robot/summon` / `return` | Summon robot to user and return to saved patrol path |
 
 ---
 
@@ -190,6 +211,9 @@ Full request/response JSON schemas are documented in [`module_1_back_end/docs/ap
 From the repository root (`Workshop-2/`):
 
 ```powershell
+# Full pytest suite for robot simulation, obstacle avoidance, and handoff docs
+python -m pytest tests/test_obstacle_avoidance.py tests/test_daman_simulation.py tests/test_handoff_docs_and_deps.py tests/test_map_robot_simulation.py tests/test_daman_ngrok_config.py -v
+
 # Recommendation engine unit tests
 python -m AI.recommendation.tests.test_recommendation
 
@@ -197,13 +221,14 @@ python -m AI.recommendation.tests.test_recommendation
 python -m unittest tests/test_all_locations_directions.py
 python -m unittest tests/test_nearest_toilet.py
 python -m unittest tests/test_stairs_priority.py
-
-# Map / robot simulation & chat parity tests (requires Node.js 18+)
-python -m unittest tests/test_map_robot_simulation.py
 python -m unittest tests/test_map_chat_parity.py
 
 # Voice STT benchmark (requires models/ggml-base.bin)
 python tests/test_voice_stt.py
+
+# Android unit tests & dual-APK builds
+$env:JAVA_HOME = "C:\Users\user\.jdks\jbr-21.0.11"
+.\gradlew.bat testUserDebugUnitTest assembleUserDebug assembleAdminDebug
 ```
 
 ---

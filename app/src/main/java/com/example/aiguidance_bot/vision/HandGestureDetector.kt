@@ -39,19 +39,31 @@ class HandGestureDetector(
     private val context: Context,
     private val onHandRaised: (HandSummonEvent) -> Unit,
     private val onStatusUpdate: (statusText: String, handDetected: Boolean) -> Unit = { _, _ -> },
-    private val onError: (Throwable) -> Unit = {}
+    private val onError: (Throwable) -> Unit = {},
+    private val onFrameBitmap: ((Bitmap) -> Unit)? = null
 ) {
     private val cameraExecutor: ExecutorService = Executors.newSingleThreadExecutor()
-    private val gestureRecognizer: GestureRecognizer by lazy {
-        val baseOptions = BaseOptions.builder()
-            .setModelAssetPath(MODEL_ASSET_PATH)
-            .build()
-        val options = GestureRecognizer.GestureRecognizerOptions.builder()
-            .setBaseOptions(baseOptions)
-            .setRunningMode(RunningMode.IMAGE)
-            .setNumHands(2)
-            .build()
-        GestureRecognizer.createFromOptions(context, options)
+    private var gestureRecognizerInitAttempted = false
+    private var gestureRecognizer: GestureRecognizer? = null
+
+    private fun getOrCreateGestureRecognizer(): GestureRecognizer? {
+        if (gestureRecognizerInitAttempted) return gestureRecognizer
+        gestureRecognizerInitAttempted = true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return null
+        gestureRecognizer = try {
+            val baseOptions = BaseOptions.builder()
+                .setModelAssetPath(MODEL_ASSET_PATH)
+                .build()
+            val options = GestureRecognizer.GestureRecognizerOptions.builder()
+                .setBaseOptions(baseOptions)
+                .setRunningMode(RunningMode.IMAGE)
+                .setNumHands(2)
+                .build()
+            GestureRecognizer.createFromOptions(context, options)
+        } catch (_: Throwable) {
+            null
+        }
+        return gestureRecognizer
     }
 
     private val mainExecutor by lazy { ContextCompat.getMainExecutor(context) }
@@ -66,11 +78,6 @@ class HandGestureDetector(
         lensFacing: Int = CameraSelector.LENS_FACING_FRONT,
         previewView: PreviewView? = null
     ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-            onStatusUpdate("Requires Android 7.0+ for Open-Palm detection", false)
-            onError(UnsupportedOperationException("Open-Palm GestureRecognizer requires Android 7.0 (API 24)+"))
-            return
-        }
         if (isRunning) return
         isRunning = true
         consecutiveHits = 0
@@ -105,7 +112,12 @@ class HandGestureDetector(
                 } else {
                     provider.bindToLifecycle(lifecycleOwner, selector, analysis)
                 }
-                onStatusUpdate("Watching — Show Open Palm 🖐️", false)
+                val hasGesture = getOrCreateGestureRecognizer() != null
+                if (hasGesture) {
+                    onStatusUpdate("Watching — Show Open Palm 🖐️", false)
+                } else {
+                    onStatusUpdate("Camera & Obstacle Watch Active (Gesture needs Android 7.0+)", false)
+                }
             } catch (t: Throwable) {
                 isRunning = false
                 mainExecutor.execute { onError(t) }
@@ -133,9 +145,10 @@ class HandGestureDetector(
     fun release() {
         stop()
         try {
-            gestureRecognizer.close()
+            gestureRecognizer?.close()
         } catch (_: Throwable) {
         }
+        gestureRecognizer = null
         cameraExecutor.shutdown()
     }
 
@@ -148,8 +161,10 @@ class HandGestureDetector(
             lastAnalyzedAtMs = now
 
             val bitmap = imageProxyToUprightBitmap(imageProxy)
+            onFrameBitmap?.invoke(bitmap)
+            val recognizer = getOrCreateGestureRecognizer() ?: return
             val mpImage = BitmapImageBuilder(bitmap).build()
-            val result = gestureRecognizer.recognize(mpImage)
+            val result = recognizer.recognize(mpImage)
             if (isRunning) {
                 evaluateGesture(result)
             }

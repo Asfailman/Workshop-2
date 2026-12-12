@@ -46,10 +46,13 @@ import com.example.aiguidance_bot.ui.ChatAdapter
 import com.example.aiguidance_bot.ui.ChatViewModel
 import com.example.aiguidance_bot.ui.RobotCameraActivity
 import com.example.aiguidance_bot.utils.CampusSpeechCorrector
+import com.example.aiguidance_bot.utils.SpeechSanitizer
 import com.example.aiguidance_bot.utils.StepPreviewHelper
 import com.example.aiguidance_bot.utils.WavRecorder
 import com.example.aiguidance_bot.vision.HandGestureDetector
 import com.example.aiguidance_bot.vision.HandSummonEvent
+import com.example.aiguidance_bot.vision.ObstacleFrameAnalyzer
+import com.example.aiguidance_bot.vision.TabletCameraStreamer
 import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -66,6 +69,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etMessageInput: EditText
     private lateinit var btnVoiceInput: ImageView
     private var isTtsReady = false
+    private var splashSpeechJob: Job? = null
+    private val obstacleAnalyzer by lazy {
+        ObstacleFrameAnalyzer { assessment ->
+            lifecycleScope.launch {
+                robotController.reportObstacle(
+                    blocked = assessment.blocked,
+                    source = "tablet_camera",
+                    leftClear = assessment.leftClear,
+                    rightClear = assessment.rightClear
+                )
+            }
+        }
+    }
 
     // Live Voice Capture Card views & state
     private lateinit var cardVoiceOverlay: MaterialCardView
@@ -94,7 +110,11 @@ class MainActivity : AppCompatActivity() {
     private var lastPreviewByteCount = 0
 
     // Camera hand-up gesture watch mode + robot summon controller
-    private val robotController by lazy { DamanRobotController() }
+    private val robotController by lazy {
+        DamanRobotController(
+            baseUrlProvider = { PreferencesHelper.getRobotBridgeUrl(this, BuildConfig.ROBOT_BRIDGE_URL) }
+        )
+    }
     private var handGestureDetector: HandGestureDetector? = null
     private var isRobotWatchActive = false
     private var isHandlingSummon = false
@@ -653,11 +673,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun sanitizeForSpeech(input: String): String {
-        return input.replace(Regex("""[*#_`~]"""), "")
-            .replace(Regex("""[📍🚶🤖🗣️⚡🎯]"""), "")
-            .trim()
-    }
+    private fun sanitizeForSpeech(input: String): String = SpeechSanitizer.sanitize(input)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -998,7 +1014,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPause() {
+        stopSplashWelcomeLoop()
+        stopSpeech()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (isRobotWatchActive && !isHandlingSummon) {
+            startSplashWelcomeLoop()
+        }
+    }
+
     override fun onDestroy() {
+        stopSplashWelcomeLoop()
+        TabletCameraStreamer.stop()
         voicePreviewJob?.cancel()
         voiceTimerJob?.cancel()
         wordRevealJob?.cancel()
@@ -1047,15 +1078,28 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     Toast.makeText(this, "Camera gesture error: ${err.message}", Toast.LENGTH_SHORT).show()
                 }
+            },
+            onFrameBitmap = { bitmap ->
+                TabletCameraStreamer.publishBitmap(bitmap)
+                if (isRobotWatchActive && !isHandlingSummon) {
+                    obstacleAnalyzer.analyzeBitmap(bitmap)
+                }
             }
         ).also { handGestureDetector = it }
 
         isRobotWatchActive = true
         isHandlingSummon = false
+        obstacleAnalyzer.reset()
+        val streamStarted = TabletCameraStreamer.start()
+        val tabletIp = TabletCameraStreamer.getLocalIpAddress()
         updateRobotSplash(RobotScreenState.PATROLLING)
         if (::cardGestureWatch.isInitialized) {
             cardGestureWatch.visibility = View.VISIBLE
-            tvGestureWatchStatus.text = "Starting camera..."
+            tvGestureWatchStatus.text = if (streamStarted && tabletIp != null) {
+                "Starting camera • Stream: http://$tabletIp:${TabletCameraStreamer.DEFAULT_PORT}/video_feed"
+            } else {
+                "Starting camera..."
+            }
         }
         detector.start(this, previewView = if (::previewGestureCam.isInitialized) previewGestureCam else null)
         Toast.makeText(this, "Gesture Watch ON: raise hand to summon robot", Toast.LENGTH_SHORT).show()
@@ -1063,6 +1107,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopRobotWatchMode(resetSummonFlag: Boolean = true, hideSplash: Boolean = true) {
         isRobotWatchActive = false
+        stopSplashWelcomeLoop()
+        stopSpeech()
+        obstacleAnalyzer.reset()
+        TabletCameraStreamer.stop()
         if (resetSummonFlag) {
             isHandlingSummon = false
         }
@@ -1078,10 +1126,36 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun startSplashWelcomeLoop() {
+        splashSpeechJob?.cancel()
+        splashSpeechJob = lifecycleScope.launch {
+            while (isActive && isRobotWatchActive) {
+                if (!isTtsReady) {
+                    delay(250L)
+                    continue
+                }
+                speakText(SPLASH_WELCOME_SPEECH, "splash_welcome_${System.currentTimeMillis()}")
+                delay(400L)
+                while (isActive && isRobotWatchActive && ::textToSpeech.isInitialized && textToSpeech.isSpeaking) {
+                    delay(250L)
+                }
+                if (isActive && isRobotWatchActive) {
+                    delay(SPLASH_WELCOME_INTERVAL_MS)
+                }
+            }
+        }
+    }
+
+    private fun stopSplashWelcomeLoop() {
+        splashSpeechJob?.cancel()
+        splashSpeechJob = null
+    }
+
     private fun updateRobotSplash(state: RobotScreenState) {
         if (!::layoutRobotSplash.isInitialized) return
         when (state) {
             RobotScreenState.CHATBOT -> {
+                stopSplashWelcomeLoop()
                 layoutRobotSplash.visibility = View.GONE
             }
             RobotScreenState.PATROLLING -> {
@@ -1090,8 +1164,10 @@ class MainActivity : AppCompatActivity() {
                 tvSplashSubtitle.text = "Raise your hand for calling me 🖐️"
                 pbSplash.visibility = View.GONE
                 btnSplashOpenChat.visibility = View.VISIBLE
+                startSplashWelcomeLoop()
             }
             RobotScreenState.APPROACHING -> {
+                stopSplashWelcomeLoop()
                 layoutRobotSplash.visibility = View.VISIBLE
                 tvSplashTitle.text = "Coming to you now"
                 tvSplashSubtitle.text = "Open Palm detected — stopping right in front of you..."
@@ -1099,6 +1175,7 @@ class MainActivity : AppCompatActivity() {
                 btnSplashOpenChat.visibility = View.GONE
             }
             RobotScreenState.RETURNING -> {
+                stopSplashWelcomeLoop()
                 layoutRobotSplash.visibility = View.VISIBLE
                 tvSplashTitle.text = "Returning to patrol path"
                 tvSplashSubtitle.text = "Heading back to the recorded path..."
@@ -1211,6 +1288,8 @@ class MainActivity : AppCompatActivity() {
         // Edit these durations (in ms) to change idle & thank-you exit wait times
         private const val CONVERSATION_IDLE_TIMEOUT_MS = 30_000L
         private const val THANK_YOU_EXIT_DELAY_MS = 5_000L
+        private const val SPLASH_WELCOME_INTERVAL_MS = 5_000L
+        private const val SPLASH_WELCOME_SPEECH = "Hi, welcome to FAIX. Raise your hand to call me."
     }
 
     private fun showClearChatConfirmationDialog() {

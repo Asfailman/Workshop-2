@@ -411,3 +411,24 @@ async def return_robot_to_patrol(req: RobotReturnRequest):
         "dispatch": dispatch_result,
         "resumed_patrol": resumed_patrol,
     }
+
+
+class ObstacleReportRequest(BaseModel):
+    blocked: bool = Field(..., description="True when an obstacle is detected in front of the robot")
+    source: str = Field(default="tablet_camera", description="Sensor source (tablet_camera, lidar, ultrasonic)")
+    distance_cm: Optional[float] = Field(default=None, ge=0.0)
+    left_clear: bool = Field(default=True)
+    right_clear: bool = Field(default=True)
+
+
+@router.post("/obstacle")
+async def report_robot_obstacle(req: ObstacleReportRequest):
+    """Report a front obstacle from the chest tablet camera or external sensor."""
+    status = robot_patrol_service.report_obstacle(
+        blocked=req.blocked,
+        source=req.source,
+        distance_cm=req.distance_cm,
+        left_clear=req.left_clear,
+        right_clear=req.right_clear,
+    )
+    return {"status": "recorded", "patrol": status}
