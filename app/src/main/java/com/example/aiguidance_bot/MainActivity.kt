@@ -44,6 +44,7 @@ import com.example.aiguidance_bot.telemetry.ConversationIdleManager
 import com.example.aiguidance_bot.telemetry.DamanRobotController
 import com.example.aiguidance_bot.ui.ChatAdapter
 import com.example.aiguidance_bot.ui.ChatViewModel
+import com.example.aiguidance_bot.ui.RobotCameraActivity
 import com.example.aiguidance_bot.utils.CampusSpeechCorrector
 import com.example.aiguidance_bot.utils.StepPreviewHelper
 import com.example.aiguidance_bot.utils.WavRecorder
@@ -691,6 +692,8 @@ class MainActivity : AppCompatActivity() {
         })
         val btnSend = findViewById<ImageView>(R.id.btnSend)
         val btnMenu = findViewById<ImageView>(R.id.btnMenu)
+        val btnRobotCamera = findViewById<ImageView>(R.id.btnRobotCamera)
+        val tvHeaderSubtitle = findViewById<TextView>(R.id.tvHeaderSubtitle)
         val btnAdd = findViewById<ImageView>(R.id.btnAdd)
         val progressBar = findViewById<ProgressBar>(R.id.progressBar)
         cardGestureWatch = findViewById(R.id.cardGestureWatch)
@@ -730,6 +733,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        if (BuildConfig.IS_ADMIN) {
+            tvHeaderSubtitle.text = "FAIX • Admin Control Mode"
+        }
+        btnRobotCamera.setOnClickListener {
+            startActivity(Intent(this, RobotCameraActivity::class.java))
+        }
         // Integrated In-Layout Attachment Card & Live Voice Capture Card
         val cardAttachmentMenu = findViewById<View>(R.id.cardAttachmentMenu)
         cardVoiceOverlay = findViewById(R.id.cardVoiceOverlay)

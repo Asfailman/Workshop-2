@@ -48,12 +48,24 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tvHeaderSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="FAIX • AI Campus Guidance"
                 android:textColor="#E0F2FE"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <ImageView
+            android:id="@+id/btnRobotCamera"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="14dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Robot Camera"
+            android:padding="2dp"
+            android:src="@android:drawable/ic_menu_camera"
+            app:tint="@android:color/white" />
 
         <ImageView
             android:id="@+id/btnMenu"

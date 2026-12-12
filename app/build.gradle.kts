@@ -28,6 +28,13 @@ android {
             "ROBOT_BRIDGE_URL",
             quotedProperty("robotBridgeUrl", "http://10.0.2.2:8088")
         )
+        // TODO: Set robotCameraUrl in gradle.properties once you have the robot camera stream URL.
+        buildConfigField(
+            "String",
+            "ROBOT_CAMERA_URL",
+            quotedProperty("robotCameraUrl", "")
+        )
+        buildConfigField("Boolean", "IS_ADMIN", "false")
         buildConfigField(
             "Boolean",
             "ROBOT_SIMULATION_MODE",
@@ -41,6 +48,20 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    flavorDimensions += "role"
+    productFlavors {
+        create("user") {
+            dimension = "role"
+            buildConfigField("Boolean", "IS_ADMIN", "false")
+        }
+        create("admin") {
+            dimension = "role"
+            applicationIdSuffix = ".admin"
+            versionNameSuffix = "-admin"
+            buildConfigField("Boolean", "IS_ADMIN", "true")
+        }
     }
 
     buildTypes {
