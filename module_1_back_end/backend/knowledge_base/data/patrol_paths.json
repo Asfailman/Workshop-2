@@ -1005,19 +1005,22 @@
     "initial_heading_deg": 0.0,
     "created_at": "2026-12-08T17:19:01.727615+00:00"
   },
-  "patrol_1": {
-    "name": "patrol_1",
+  "Artificial Intelligence Lab 1 to Artificial Intelligence Lab 4": {
+    "name": "Artificial Intelligence Lab 1 to Artificial Intelligence Lab 4",
+    "route_type": "point_to_point",
     "source_type": "teleop",
     "points": [
       {
-        "label": "A (Start)",
+        "label": "Artificial Intelligence Lab 1",
         "x_m": 0.0,
-        "y_m": 0.0
+        "y_m": 0.0,
+        "location_id": "ai_lab_1"
       },
       {
-        "label": "Recorded End Before Close",
-        "x_m": -0.0,
-        "y_m": -0.0
+        "label": "Artificial Intelligence Lab 4",
+        "x_m": 2.535,
+        "y_m": 2.264,
+        "location_id": "ai_lab_4"
       }
     ],
     "commands": [
@@ -1072,1927 +1075,17 @@
         "speed": 200
       },
       {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "forward",
+        "command": "right",
         "amount": 15,
         "speed": 200
       },
       {
-        "command": "forward",
+        "command": "right",
         "amount": 15,
         "speed": 200
       },
       {
-        "command": "forward",
+        "command": "right",
         "amount": 15,
         "speed": 200
       },
@@ -3067,27 +1160,27 @@
         "speed": 200
       },
       {
-        "command": "forward",
+        "command": "right",
         "amount": 15,
         "speed": 200
       },
       {
-        "command": "forward",
+        "command": "right",
         "amount": 15,
         "speed": 200
       },
       {
-        "command": "forward",
+        "command": "right",
         "amount": 15,
         "speed": 200
       },
       {
-        "command": "forward",
+        "command": "right",
         "amount": 15,
         "speed": 200
       },
       {
-        "command": "forward",
+        "command": "right",
         "amount": 15,
         "speed": 200
       },
@@ -3118,44 +1211,248 @@
       },
       {
         "command": "forward",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
-        "amount": 15,
-        "speed": 200
-      },
-      {
-        "command": "left",
         "amount": 15,
         "speed": 200
       }
     ],
-    "command_count": 426,
-    "total_distance_m": 60.3,
+    "command_count": 38,
+    "total_distance_m": 4.5,
     "dwell_seconds": 0.5,
     "auto_closed_to_start": false,
-    "created_at": "2026-12-13T10:45:10.435347+00:00"
+    "start_id": "ai_lab_1",
+    "start_name": "Artificial Intelligence Lab 1",
+    "end_id": "ai_lab_4",
+    "end_name": "Artificial Intelligence Lab 4",
+    "created_at": "2026-12-13T05:40:06.275003+00:00"
+  },
+  "Artificial Intelligence Lab 4 to Artificial Intelligence Lab 1": {
+    "name": "Artificial Intelligence Lab 4 to Artificial Intelligence Lab 1",
+    "route_type": "point_to_point",
+    "source_type": "teleop_reverse",
+    "start_id": "ai_lab_4",
+    "start_name": "Artificial Intelligence Lab 4",
+    "end_id": "ai_lab_1",
+    "end_name": "Artificial Intelligence Lab 1",
+    "points": [
+      {
+        "label": "Artificial Intelligence Lab 4",
+        "x_m": 2.535,
+        "y_m": 2.264,
+        "location_id": "ai_lab_4"
+      },
+      {
+        "label": "Artificial Intelligence Lab 1",
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "location_id": "ai_lab_1"
+      }
+    ],
+    "commands": [
+      {
+        "command": "right",
+        "amount": 90,
+        "speed": 200
+      },
+      {
+        "command": "right",
+        "amount": 90,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "left",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "left",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "left",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "left",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "left",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "left",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "left",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "left",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      },
+      {
+        "command": "forward",
+        "amount": 15,
+        "speed": 200
+      }
+    ],
+    "command_count": 40,
+    "total_distance_m": 4.5,
+    "dwell_seconds": 0.5,
+    "auto_closed_to_start": false,
+    "created_at": "2026-12-13T05:40:06.284351+00:00"
   }
 }

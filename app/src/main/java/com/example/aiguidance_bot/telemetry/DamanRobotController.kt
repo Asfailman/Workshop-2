@@ -336,8 +336,53 @@ class DamanRobotController(
             }
         }
 
+    private suspend fun getJsonFromUrl(url: String): Result<JSONObject> =
+        withContext(Dispatchers.IO) {
+            try {
+                val request = Request.Builder()
+                    .url(url)
+                    .addHeader("ngrok-skip-browser-warning", "true")
+                    .get()
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        return@withContext Result.failure(IOException("HTTP ${response.code}: $raw"))
+                    }
+                    Result.success(if (raw.isNotBlank()) JSONObject(raw) else JSONObject())
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
     private suspend fun postBackendJson(path: String, jsonBody: JSONObject): Result<JSONObject> =
         postJsonToUrl(backendRobotUrl(path), jsonBody)
+
+    private suspend fun getBackendJson(path: String): Result<JSONObject> =
+        getJsonFromUrl(backendRobotUrl(path))
+
+    private suspend fun deleteBackendJson(path: String): Result<JSONObject> =
+        withContext(Dispatchers.IO) {
+            try {
+                val request = Request.Builder()
+                    .url(backendRobotUrl(path))
+                    .addHeader("ngrok-skip-browser-warning", "true")
+                    .delete()
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        return@withContext Result.failure(IOException("HTTP ${response.code}: $raw"))
+                    }
+                    Result.success(if (raw.isNotBlank()) JSONObject(raw) else JSONObject())
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
 
     private suspend fun postBridgeJson(path: String, jsonBody: JSONObject): Result<JSONObject> {
         val base = baseUrlProvider().trim().trimEnd('/')
@@ -362,6 +407,78 @@ class DamanRobotController(
             "patrol/record/stop",
             JSONObject().put("auto_close_loop", autoCloseLoop)
         )
+
+    suspend fun startRouteRecording(
+        startId: String,
+        startName: String,
+        endId: String,
+        endName: String,
+        name: String? = null
+    ): Result<JSONObject> {
+        val body = JSONObject()
+            .put("start_id", startId)
+            .put("start_name", startName)
+            .put("end_id", endId)
+            .put("end_name", endName)
+        if (!name.isNullOrBlank()) body.put("name", name)
+        return postBackendJson("routes/record/start", body)
+    }
+
+    suspend fun recordRouteCommand(
+        command: String,
+        amount: Int,
+        speed: Int = defaultSpeed
+    ): Result<JSONObject> =
+        postBackendJson(
+            "routes/record/command",
+            JSONObject()
+                .put("command", command)
+                .put("amount", amount)
+                .put("speed", speed)
+        )
+
+    suspend fun stopRouteRecording(generateReverse: Boolean = true): Result<JSONObject> =
+        postBackendJson(
+            "routes/record/stop",
+            JSONObject()
+                .put("generate_reverse", generateReverse)
+                .put("speed", defaultSpeed)
+        )
+
+    suspend fun cancelRouteRecording(): Result<JSONObject> =
+        postBackendJson("routes/record/cancel", JSONObject())
+
+    suspend fun listRecordedRoutes(): Result<JSONObject> =
+        getBackendJson("routes")
+
+    suspend fun deleteRecordedRoute(name: String): Result<JSONObject> {
+        val encoded = java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        return deleteBackendJson("routes/$encoded")
+    }
+
+    suspend fun startGuidance(
+        startId: String,
+        startName: String,
+        destinationId: String,
+        destinationName: String,
+        autoReturn: Boolean = true
+    ): Result<JSONObject> =
+        postBackendJson(
+            "guidance/start",
+            JSONObject()
+                .put("start_id", startId)
+                .put("start_name", startName)
+                .put("destination_id", destinationId)
+                .put("destination_name", destinationName)
+                .put("auto_return", autoReturn)
+                .put("speed", defaultSpeed)
+        )
+
+    suspend fun getGuidanceStatus(): Result<JSONObject> =
+        getBackendJson("guidance/status")
+
+    suspend fun stopGuidance(): Result<JSONObject> =
+        postBackendJson("guidance/stop", JSONObject())
 
     suspend fun saveBackendPointsPatrol(name: String, points: List<PatrolMapPoint>): Result<JSONObject> {
         val arr = JSONArray()

@@ -1,9 +1,9 @@
 package com.example.aiguidance_bot.ui
 
 import android.annotation.SuppressLint
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
@@ -12,22 +12,27 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.aiguidance_bot.BuildConfig
 import com.example.aiguidance_bot.R
+import com.example.aiguidance_bot.data.FtmkLocationDatabase
 import com.example.aiguidance_bot.data.PreferencesHelper
-import com.example.aiguidance_bot.telemetry.AdminRobotApiClient
-import com.example.aiguidance_bot.telemetry.AdminTelemetrySnapshot
 import com.example.aiguidance_bot.telemetry.DamanCommand
 import com.example.aiguidance_bot.telemetry.DamanRobotController
+import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -49,8 +54,6 @@ class RobotCameraActivity : AppCompatActivity() {
     companion object {
         // TODO: You can also set the default stream URL in gradle.properties (`robotCameraUrl=`)
         private const val HOLD_PULSE_INTERVAL_MS = 200L
-        private const val TELEMETRY_POLL_INTERVAL_MS = 2000L
-        private const val CAMERA_RECONNECT_DELAY_MS = 3000L
         private const val STEP_LINEAR_CM = 15
         private const val STEP_TURN_DEG = 15
     }
@@ -63,34 +66,54 @@ class RobotCameraActivity : AppCompatActivity() {
     private lateinit var tvPlaceholderSubtitle: TextView
     private lateinit var layoutAdminControls: LinearLayout
     private lateinit var tvControlStatus: TextView
-    private lateinit var tvHudBridge: TextView
-    private lateinit var tvHudPatrol: TextView
-    private lateinit var tvHudObstacle: TextView
-    private lateinit var btnAdminRecordPatrol: Button
-    private lateinit var btnAdminPatrolToggle: Button
-    private lateinit var btnAdminEStop: Button
+    private lateinit var btnRecordRoute: Button
+    private lateinit var btnSavedRoutes: Button
+    private lateinit var tvRecordingStatus: TextView
+    private lateinit var layoutUserGuidance: LinearLayout
+    private lateinit var tvGuidanceStatus: TextView
+    private lateinit var btnSelectAndGuide: Button
+    private lateinit var btnStopGuidance: Button
 
-    private val robotController by lazy {
-        DamanRobotController(
-            baseUrlProvider = { PreferencesHelper.getRobotBridgeUrl(this, BuildConfig.ROBOT_BRIDGE_URL) }
-        )
-    }
-    private val adminApiClient by lazy {
-        AdminRobotApiClient(
-            baseUrlProvider = { PreferencesHelper.getBackendUrl(this, BuildConfig.WORKSHOP_BACKEND_URL) }
-        )
-    }
+    private var robotController = DamanRobotController()
     private var holdJob: Job? = null
-    private var telemetryJob: Job? = null
-    private var cameraReconnectJob: Job? = null
+    private var guidancePollJob: Job? = null
     private var activeDirection: String? = null
-    private var isRecordingActive: Boolean = false
-    private var isPatrolRunning: Boolean = false
+    private var isRecordingRoute: Boolean = false
+    private var recordingGenerateReverse: Boolean = true
+    private var recordingLabel: String = ""
+    private var textToSpeech: TextToSpeech? = null
+    private var isTtsReady: Boolean = false
+    private var lastSpokenState: String? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_robot_camera)
+
+        val rootView = findViewById<View>(R.id.robotCameraRoot)
+        val cameraHeader = findViewById<View>(R.id.cameraHeader)
+        layoutAdminControls = findViewById(R.id.layoutAdminControls)
+        layoutUserGuidance = findViewById(R.id.layoutUserGuidance)
+        val headerBaseTop = cameraHeader.paddingTop
+        val bottomContainer = findViewById<View>(R.id.bottomControlsContainer)
+        val controlsBaseBottom = bottomContainer.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            cameraHeader.setPadding(
+                cameraHeader.paddingLeft,
+                headerBaseTop + bars.top,
+                cameraHeader.paddingRight,
+                cameraHeader.paddingBottom
+            )
+            bottomContainer.setPadding(
+                bottomContainer.paddingLeft,
+                bottomContainer.paddingTop,
+                bottomContainer.paddingRight,
+                controlsBaseBottom + bars.bottom
+            )
+            insets
+        }
 
         webView = findViewById(R.id.webViewRobotCamera)
         layoutPlaceholder = findViewById(R.id.layoutCameraPlaceholder)
@@ -98,14 +121,13 @@ class RobotCameraActivity : AppCompatActivity() {
         tvCameraStatus = findViewById(R.id.tvCameraStatus)
         tvPlaceholderTitle = findViewById(R.id.tvPlaceholderTitle)
         tvPlaceholderSubtitle = findViewById(R.id.tvPlaceholderSubtitle)
-        layoutAdminControls = findViewById(R.id.layoutAdminControls)
         tvControlStatus = findViewById(R.id.tvControlStatus)
-        tvHudBridge = findViewById(R.id.tvHudBridge)
-        tvHudPatrol = findViewById(R.id.tvHudPatrol)
-        tvHudObstacle = findViewById(R.id.tvHudObstacle)
-        btnAdminRecordPatrol = findViewById(R.id.btnAdminRecordPatrol)
-        btnAdminPatrolToggle = findViewById(R.id.btnAdminPatrolToggle)
-        btnAdminEStop = findViewById(R.id.btnAdminEStop)
+        btnRecordRoute = findViewById(R.id.btnRecordRoute)
+        btnSavedRoutes = findViewById(R.id.btnSavedRoutes)
+        tvRecordingStatus = findViewById(R.id.tvRecordingStatus)
+        tvGuidanceStatus = findViewById(R.id.tvGuidanceStatus)
+        btnSelectAndGuide = findViewById(R.id.btnSelectAndGuide)
+        btnStopGuidance = findViewById(R.id.btnStopGuidance)
 
         val btnBack = findViewById<ImageButton>(R.id.btnCameraBack)
         if (isTaskRoot) {
@@ -137,7 +159,6 @@ class RobotCameraActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 if (!url.isNullOrBlank() && url != "about:blank") {
-                    cameraReconnectJob?.cancel()
                     tvCameraStatus.text = if (BuildConfig.IS_ADMIN) {
                         "Live • Admin Control"
                     } else {
@@ -155,10 +176,9 @@ class RobotCameraActivity : AppCompatActivity() {
                 if (request?.isForMainFrame == true) {
                     showPlaceholder(
                         title = "Cannot Connect to Robot Camera",
-                        subtitle = "Retrying automatically every 3s... Check that the robot stream URL is reachable on your network."
+                        subtitle = "Check that the robot stream URL is reachable on your network, then tap Refresh."
                     )
-                    tvCameraStatus.text = "Disconnected (retrying...)"
-                    scheduleCameraReconnect()
+                    tvCameraStatus.text = "Disconnected"
                 }
             }
         }
@@ -169,13 +189,14 @@ class RobotCameraActivity : AppCompatActivity() {
             tvCameraTitle.text = "Robot Camera (Admin)"
             tvCameraStatus.text = "Admin Control Mode"
             layoutAdminControls.visibility = View.VISIBLE
-            tvControlStatus.text = "Bridge: ${currentBridgeUrl().ifBlank { "Not set" }} • Hold to move"
+            layoutUserGuidance.visibility = View.GONE
             setupAdminHoldControls()
-            setupAdminHudActions()
         } else {
-            tvCameraTitle.text = "Robot Camera View"
-            tvCameraStatus.text = "View-Only Mode"
+            tvCameraTitle.text = "Robot Guidance & Camera"
+            tvCameraStatus.text = "Guidance Mode"
             layoutAdminControls.visibility = View.GONE
+            layoutUserGuidance.visibility = View.VISIBLE
+            setupUserGuidanceControls()
         }
     }
 
@@ -184,6 +205,15 @@ class RobotCameraActivity : AppCompatActivity() {
         bindHoldButton(findViewById(R.id.btnMoveBack), "backward", STEP_LINEAR_CM, "Back")
         bindHoldButton(findViewById(R.id.btnMoveLeft), "left", STEP_TURN_DEG, "Left")
         bindHoldButton(findViewById(R.id.btnMoveRight), "right", STEP_TURN_DEG, "Right")
+
+        btnRecordRoute.setOnClickListener {
+            if (isRecordingRoute) {
+                showStopRecordingDialog()
+            } else {
+                showStartRecordingDialog()
+            }
+        }
+        btnSavedRoutes.setOnClickListener { showSavedRoutesDialog() }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -224,31 +254,34 @@ class RobotCameraActivity : AppCompatActivity() {
 
         holdJob = lifecycleScope.launch {
             while (isActive && activeDirection == command) {
-                if (isRecordingActive) {
-                    val res = adminApiClient.sendTeleop(
+                val res = robotController.sendCommand(
+                    DamanCommand(
                         command = command,
                         amount = amount,
                         speed = DamanRobotController.DEFAULT_SPEED
                     )
-                    if (res.isFailure) {
-                        val err = res.exceptionOrNull()?.message ?: "Backend unreachable"
-                        tvControlStatus.text = "Record $label failed: $err"
-                    } else {
-                        tvControlStatus.text = "● Recording $label via backend"
-                    }
+                )
+                if (res.isFailure) {
+                    val err = res.exceptionOrNull()?.message ?: "Bridge unreachable"
+                    tvControlStatus.text = "Move $label failed: $err"
                 } else {
-                    val res = robotController.sendCommand(
-                        DamanCommand(
+                    tvControlStatus.text = "Moving: $label"
+                    if (isRecordingRoute) {
+                        val recRes = robotController.recordRouteCommand(
                             command = command,
                             amount = amount,
                             speed = DamanRobotController.DEFAULT_SPEED
                         )
-                    )
-                    if (res.isFailure) {
-                        val err = res.exceptionOrNull()?.message ?: "Bridge unreachable"
-                        tvControlStatus.text = "Move $label failed (${currentBridgeUrl()}): $err • Tap URL to set IP:8088"
-                    } else {
-                        tvControlStatus.text = "Moving: $label (${currentBridgeUrl()})"
+                        recRes.onSuccess { status ->
+                            val count = status.optInt("recorded_command_count", 0)
+                            val distM = status.optDouble("total_distance_m", 0.0)
+                            tvRecordingStatus.text = String.format(
+                                "● REC: %s (%d steps • %.2f m)",
+                                recordingLabel,
+                                count,
+                                distM
+                            )
+                        }
                     }
                 }
                 delay(HOLD_PULSE_INTERVAL_MS)
@@ -275,256 +308,35 @@ class RobotCameraActivity : AppCompatActivity() {
         }
     }
 
-    private fun scheduleCameraReconnect() {
-        if (currentCameraUrl().isBlank()) return
-        if (cameraReconnectJob?.isActive == true) return
-        cameraReconnectJob = lifecycleScope.launch {
-            delay(CAMERA_RECONNECT_DELAY_MS)
-            if (isActive && currentCameraUrl().isNotBlank()) {
-                loadCameraStream()
-            }
-        }
-    }
-
     private fun currentCameraUrl(): String {
         return PreferencesHelper.getRobotCameraUrl(this, BuildConfig.ROBOT_CAMERA_URL)
     }
 
-    private fun currentBridgeUrl(): String {
-        return PreferencesHelper.getRobotBridgeUrl(this, BuildConfig.ROBOT_BRIDGE_URL)
-    }
-
-    private fun currentBackendUrl(): String {
-        return PreferencesHelper.getBackendUrl(this, BuildConfig.WORKSHOP_BACKEND_URL)
-    }
-
-    private fun setupAdminHudActions() {
-        btnAdminEStop.setOnClickListener { triggerEmergencyStop() }
-        btnAdminRecordPatrol.setOnClickListener { handleRecordPatrolClick() }
-        btnAdminPatrolToggle.setOnClickListener { handlePatrolToggleClick() }
-    }
-
-    private fun startTelemetryPolling() {
-        if (!BuildConfig.IS_ADMIN) return
-        telemetryJob?.cancel()
-        telemetryJob = lifecycleScope.launch {
-            while (isActive) {
-                val snap = adminApiClient.fetchTelemetry()
-                applyTelemetrySnapshot(snap)
-                delay(TELEMETRY_POLL_INTERVAL_MS)
-            }
-        }
-    }
-
-    private fun stopTelemetryPolling() {
-        telemetryJob?.cancel()
-        telemetryJob = null
-    }
-
-    private fun refreshTelemetryOnce() {
-        if (!BuildConfig.IS_ADMIN) return
-        lifecycleScope.launch {
-            applyTelemetrySnapshot(adminApiClient.fetchTelemetry())
-        }
-    }
-
-    private fun applyTelemetrySnapshot(snap: AdminTelemetrySnapshot) {
-        isRecordingActive = snap.isRecording
-        isPatrolRunning = snap.patrolState == "RUNNING"
-
-        if (!snap.backendOnline) {
-            tvHudBridge.text = "Backend: Offline"
-            tvHudBridge.setTextColor(Color.parseColor("#FBBF24"))
-        } else if (snap.bridgeOnline) {
-            tvHudBridge.text = "Bridge: Online (${snap.robotMode})"
-            tvHudBridge.setTextColor(Color.parseColor("#34D399"))
-        } else {
-            tvHudBridge.text = "Bridge: Offline"
-            tvHudBridge.setTextColor(Color.parseColor("#F87171"))
-        }
-
-        if (snap.isRecording) {
-            tvHudPatrol.text = "● REC (${snap.recordingCommandCount} steps)"
-            tvHudPatrol.setTextColor(Color.parseColor("#F87171"))
-            btnAdminRecordPatrol.text = "■ Save Loop"
-            btnAdminRecordPatrol.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#B91C1C"))
-        } else {
-            btnAdminRecordPatrol.text = "● Record"
-            btnAdminRecordPatrol.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#334155"))
-            if (isPatrolRunning) {
-                val label = snap.activePatrolName ?: "Patrol"
-                tvHudPatrol.text = "▶ $label • L${snap.lapsCompleted}"
-                tvHudPatrol.setTextColor(Color.parseColor("#34D399"))
-            } else {
-                tvHudPatrol.text = "Patrol: ${snap.patrolState}"
-                tvHudPatrol.setTextColor(Color.parseColor("#CBD5E1"))
-            }
-        }
-
-        if (isPatrolRunning) {
-            btnAdminPatrolToggle.text = "■ Stop Patrol"
-            btnAdminPatrolToggle.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#B45309"))
-        } else {
-            btnAdminPatrolToggle.text = "▶ Patrol"
-            btnAdminPatrolToggle.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#0F766E"))
-        }
-
-        if (snap.obstacleBlocked || snap.obstacleAvoiding) {
-            val distText = snap.obstacleDistanceCm?.let { " ${it.toInt()}cm" } ?: ""
-            tvHudObstacle.text = "Obstacle$distText"
-            tvHudObstacle.setTextColor(Color.parseColor("#FBBF24"))
-        } else {
-            tvHudObstacle.text = "Clear"
-            tvHudObstacle.setTextColor(Color.parseColor("#34D399"))
-        }
-    }
-
-    private fun triggerEmergencyStop() {
-        activeDirection = null
-        holdJob?.cancel()
-        holdJob = null
-        tvControlStatus.text = "E-STOP triggered!"
-
-        lifecycleScope.launch {
-            val bridgeRes = robotController.stop()
-            val backendRes = adminApiClient.emergencyStop()
-            val statusMsg = when {
-                bridgeRes.isSuccess && backendRes.isSuccess -> "E-STOP sent (Bridge + Backend halted)"
-                backendRes.isSuccess -> "E-STOP sent (Backend patrol halted)"
-                bridgeRes.isSuccess -> "E-STOP sent (Bridge stopped)"
-                else -> "E-STOP failed — check Bridge & Backend URLs"
-            }
-            tvControlStatus.text = statusMsg
-            refreshTelemetryOnce()
-        }
-    }
-
-    private fun handleRecordPatrolClick() {
-        if (!isRecordingActive) {
-            val nameInput = EditText(this).apply {
-                hint = "e.g. lobby_loop_1"
-                setText("patrol_1")
-                setSelection(text.length)
-            }
-            val container = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(48, 24, 48, 8)
-                addView(nameInput)
-            }
-            AlertDialog.Builder(this)
-                .setTitle("Record Patrol Path")
-                .setMessage("Enter a name, then drive A -> B -> C -> D using the teleop buttons. Tap 'Save Loop' when done to auto-close back to A.")
-                .setView(container)
-                .setPositiveButton("Start Recording") { _, _ ->
-                    val patrolName = nameInput.text?.toString()?.trim().orEmpty()
-                    if (patrolName.isEmpty()) {
-                        Toast.makeText(this, "Patrol name is required", Toast.LENGTH_SHORT).show()
-                        return@setPositiveButton
-                    }
-                    lifecycleScope.launch {
-                        val res = adminApiClient.startRecording(patrolName)
-                        if (res.isSuccess) {
-                            isRecordingActive = true
-                            tvControlStatus.text = "● Recording '$patrolName' — drive with teleop buttons"
-                            refreshTelemetryOnce()
-                        } else {
-                            Toast.makeText(
-                                this@RobotCameraActivity,
-                                "Record failed: ${res.exceptionOrNull()?.message}",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
-        } else {
-            lifecycleScope.launch {
-                val res = adminApiClient.stopRecording(autoCloseLoop = true)
-                if (res.isSuccess) {
-                    isRecordingActive = false
-                    val summary = res.getOrNull().orEmpty()
-                    tvControlStatus.text = "Saved closed loop: $summary"
-                    Toast.makeText(this@RobotCameraActivity, "Saved: $summary", Toast.LENGTH_LONG).show()
-                    refreshTelemetryOnce()
+    private fun refreshRobotController(cameraUrl: String) {
+        val defaultBridge = BuildConfig.ROBOT_BRIDGE_URL.trim()
+        val resolvedBridge = if (defaultBridge.contains("10.0.2.2") && cameraUrl.isNotBlank()) {
+            try {
+                val uri = java.net.URI(cameraUrl)
+                val host = uri.host
+                if (!host.isNullOrBlank() && host != "10.0.2.2") {
+                    val scheme = if (uri.scheme.isNullOrBlank()) "http" else uri.scheme
+                    val port = if (uri.port > 0) uri.port else 8088
+                    "$scheme://$host:$port"
                 } else {
-                    Toast.makeText(
-                        this@RobotCameraActivity,
-                        "Save failed: ${res.exceptionOrNull()?.message}",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    defaultBridge
                 }
+            } catch (_: Exception) {
+                defaultBridge
             }
+        } else {
+            defaultBridge
         }
-    }
-
-    private fun handlePatrolToggleClick() {
-        if (isPatrolRunning) {
-            lifecycleScope.launch {
-                val res = adminApiClient.stopPatrol()
-                if (res.isSuccess) {
-                    tvControlStatus.text = "Patrol stopped"
-                    refreshTelemetryOnce()
-                } else {
-                    Toast.makeText(
-                        this@RobotCameraActivity,
-                        "Stop patrol failed: ${res.exceptionOrNull()?.message}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-            return
-        }
-
-        lifecycleScope.launch {
-            val listRes = adminApiClient.listPatrols()
-            if (listRes.isFailure) {
-                Toast.makeText(
-                    this@RobotCameraActivity,
-                    "Failed to load patrols: ${listRes.exceptionOrNull()?.message}",
-                    Toast.LENGTH_LONG
-                ).show()
-                return@launch
-            }
-            val patrols = listRes.getOrDefault(emptyList())
-            if (patrols.isEmpty()) {
-                Toast.makeText(
-                    this@RobotCameraActivity,
-                    "No saved patrols yet. Tap '● Record' first!",
-                    Toast.LENGTH_LONG
-                ).show()
-                return@launch
-            }
-            val labels = patrols.map {
-                val dist = String.format("%.1fm", it.totalDistanceM)
-                "${it.name} (${it.commandCount} steps, $dist)"
-            }.toTypedArray()
-
-            AlertDialog.Builder(this@RobotCameraActivity)
-                .setTitle("Start Patrol Loop")
-                .setItems(labels) { _, which ->
-                    val chosen = patrols[which]
-                    lifecycleScope.launch {
-                        val startRes = adminApiClient.startPatrol(chosen.name)
-                        if (startRes.isSuccess) {
-                            tvControlStatus.text = "▶ Patrol '${chosen.name}' running"
-                            refreshTelemetryOnce()
-                        } else {
-                            Toast.makeText(
-                                this@RobotCameraActivity,
-                                "Start failed: ${startRes.exceptionOrNull()?.message}",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
-        }
+        robotController = DamanRobotController(baseUrl = resolvedBridge)
     }
 
     private fun loadCameraStream() {
         val url = currentCameraUrl()
+        refreshRobotController(url)
         if (url.isBlank()) {
             webView.loadUrl("about:blank")
             webView.visibility = View.GONE
@@ -539,29 +351,8 @@ class RobotCameraActivity : AppCompatActivity() {
         layoutPlaceholder.visibility = View.GONE
         webView.visibility = View.VISIBLE
         tvCameraStatus.text = "Connecting..."
-        val lower = url.lowercase()
-        if (lower.endsWith("/video_feed") || lower.contains("mjpeg") || lower.endsWith(".mjpg")) {
-            val escapedUrl = url.replace("\"", "&quot;")
-            val html = """
-                <!DOCTYPE html>
-                <html>
-                <head>
-                  <meta name="viewport" content="width=device-width,initial-scale=1.0">
-                  <style>
-                    html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center;}
-                    img{width:100%;height:100%;object-fit:contain;display:block;}
-                  </style>
-                </head>
-                <body>
-                  <img src="$escapedUrl" alt="Robot Camera" />
-                </body>
-                </html>
-            """.trimIndent()
-            webView.loadDataWithBaseURL(url, html, "text/html", "utf-8", null)
-        } else {
-            val headers = mapOf("ngrok-skip-browser-warning" to "true")
-            webView.loadUrl(url, headers)
-        }
+        val headers = mapOf("ngrok-skip-browser-warning" to "true")
+        webView.loadUrl(url, headers)
     }
 
     private fun showPlaceholder(title: String, subtitle: String) {
@@ -571,99 +362,370 @@ class RobotCameraActivity : AppCompatActivity() {
         tvPlaceholderSubtitle.text = subtitle
     }
 
-    private fun showSetCameraUrlDialog() {
+    private fun setupUserGuidanceControls() {
+        textToSpeech = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val res = textToSpeech?.setLanguage(Locale.forLanguageTag(BuildConfig.SPEECH_LOCALE))
+                isTtsReady = res != TextToSpeech.LANG_MISSING_DATA &&
+                    res != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+        }
+        btnSelectAndGuide.setOnClickListener { showUserGuidanceDialog() }
+        btnStopGuidance.setOnClickListener {
+            guidancePollJob?.cancel()
+            lastSpokenState = null
+            lifecycleScope.launch {
+                robotController.stopGuidance()
+                robotController.stop()
+                tvGuidanceStatus.text = "Guidance stopped • Select a route to start again"
+                btnStopGuidance.visibility = View.GONE
+                btnSelectAndGuide.isEnabled = true
+                speakGuidance("Guidance stopped.")
+            }
+        }
+    }
+
+    private fun speakGuidance(text: String) {
+        if (!isTtsReady) return
+        textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "guidance_${System.currentTimeMillis()}")
+    }
+
+    private fun buildLocationSelectorView(includeReverseCheckbox: Boolean): Triple<LinearLayout, Spinner, Pair<Spinner, CheckBox?>> {
+        val rooms = FtmkLocationDatabase.rooms
+        val labels = rooms.map { "${it.nameEnglish} (${it.block}, L${it.level})" }
+        val defaultStartIdx = rooms.indexOfFirst { it.id == "ai_lab_1" }.coerceAtLeast(0)
+        val defaultEndIdx = rooms.indexOfFirst { it.id == "ai_lab_4" }.coerceAtLeast(0)
+
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 24, 48, 16)
+            setPadding(48, 24, 48, 12)
         }
-
-        val cameraLabel = TextView(this).apply {
-            text = "Robot Tablet Camera URL"
-            textSize = 13f
+        val tvStart = TextView(this).apply { text = "Starting Point:" }
+        val spStart = Spinner(this).apply {
+            adapter = ArrayAdapter(this@RobotCameraActivity, android.R.layout.simple_spinner_dropdown_item, labels)
+            setSelection(defaultStartIdx)
         }
-        val cameraInput = EditText(this).apply {
-            hint = "http://<TABLET_IP>:8090/video_feed"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setText(currentCameraUrl())
+        val tvEnd = TextView(this).apply {
+            text = "Destination:"
+            setPadding(0, 20, 0, 0)
         }
-        container.addView(cameraLabel)
-        container.addView(cameraInput)
+        val spEnd = Spinner(this).apply {
+            adapter = ArrayAdapter(this@RobotCameraActivity, android.R.layout.simple_spinner_dropdown_item, labels)
+            setSelection(defaultEndIdx)
+        }
+        container.addView(tvStart)
+        container.addView(spStart)
+        container.addView(tvEnd)
+        container.addView(spEnd)
 
-        val bridgeInput: EditText?
-        val backendInput: EditText?
-        if (BuildConfig.IS_ADMIN) {
-            val bridgeLabel = TextView(this).apply {
-                text = "Robot Bridge Control URL"
-                textSize = 13f
-                setPadding(0, 24, 0, 0)
-            }
-            val bInput = EditText(this).apply {
-                hint = "http://192.168.1.50:8088"
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-                setText(currentBridgeUrl())
-            }
-            container.addView(bridgeLabel)
-            container.addView(bInput)
-            bridgeInput = bInput
-
-            val backendLabel = TextView(this).apply {
-                text = "FastAPI Backend URL"
-                textSize = 13f
-                setPadding(0, 24, 0, 0)
-            }
-            val apiInput = EditText(this).apply {
-                hint = "http://192.168.1.100:8000"
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-                setText(currentBackendUrl())
-            }
-            container.addView(backendLabel)
-            container.addView(apiInput)
-            backendInput = apiInput
+        val cbReverse = if (includeReverseCheckbox) {
+            CheckBox(this).apply {
+                text = "Also generate reverse path (End → Start)"
+                isChecked = true
+                setPadding(0, 16, 0, 0)
+            }.also { container.addView(it) }
         } else {
-            bridgeInput = null
-            backendInput = null
+            null
         }
 
-        val dialogTitle = if (BuildConfig.IS_ADMIN) "Robot URLs (Camera, Bridge & Backend)" else "Robot Camera Stream URL"
-        val dialogMessage = if (BuildConfig.IS_ADMIN) {
-            "Enter the robot camera URL (8090), bridge URL (8088), and FastAPI backend URL (8000). Leave blank to use gradle.properties."
-        } else {
-            "Enter the robot's live camera URL (saved on this device). Leave blank to use gradle.properties."
+        return Triple(container, spStart, spEnd to cbReverse)
+    }
+
+    private fun showUserGuidanceDialog() {
+        val rooms = FtmkLocationDatabase.rooms
+        val (container, spStart, endAndCb) = buildLocationSelectorView(includeReverseCheckbox = true)
+        val spEnd = endAndCb.first
+        val cbAutoReturn = endAndCb.second?.apply {
+            text = "Auto-return robot to start after arrival"
+            isChecked = true
         }
 
         AlertDialog.Builder(this)
-            .setTitle(dialogTitle)
-            .setMessage(dialogMessage)
+            .setTitle("Start Robot Guidance")
+            .setMessage("Choose your starting point and destination. The robot will guide you there.")
             .setView(container)
-            .setPositiveButton("Save & Connect") { _, _ ->
-                PreferencesHelper.setRobotCameraUrl(this, cameraInput.text?.toString().orEmpty())
-                if (bridgeInput != null) {
-                    PreferencesHelper.setRobotBridgeUrl(this, bridgeInput.text?.toString().orEmpty())
-                    tvControlStatus.text = "Bridge: ${currentBridgeUrl().ifBlank { "Not set" }} • Hold to move"
+            .setPositiveButton("Start Guidance") { _, _ ->
+                val startRoom = rooms[spStart.selectedItemPosition]
+                val endRoom = rooms[spEnd.selectedItemPosition]
+                if (startRoom.id == endRoom.id) {
+                    Toast.makeText(this, "Start and destination must be different.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
                 }
-                if (backendInput != null) {
-                    PreferencesHelper.setBackendUrl(this, backendInput.text?.toString().orEmpty())
-                    refreshTelemetryOnce()
+                val autoReturn = cbAutoReturn?.isChecked ?: true
+                lifecycleScope.launch {
+                    tvGuidanceStatus.text = "Preparing route: ${startRoom.nameEnglish} → ${endRoom.nameEnglish}..."
+                    val res = robotController.startGuidance(
+                        startId = startRoom.id,
+                        startName = startRoom.nameEnglish,
+                        destinationId = endRoom.id,
+                        destinationName = endRoom.nameEnglish,
+                        autoReturn = autoReturn
+                    )
+                    res.onSuccess {
+                        btnStopGuidance.visibility = View.VISIBLE
+                        btnSelectAndGuide.isEnabled = false
+                        lastSpokenState = "RUNNING"
+                        speakGuidance("Guiding you from ${startRoom.nameEnglish} to ${endRoom.nameEnglish}.")
+                        startGuidanceStatusPolling("${startRoom.nameEnglish} → ${endRoom.nameEnglish}", endRoom.nameEnglish)
+                    }.onFailure { err ->
+                        tvGuidanceStatus.text = "Guidance failed: ${err.message}"
+                    }
                 }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun startGuidanceStatusPolling(routeLabel: String, destinationName: String) {
+        guidancePollJob?.cancel()
+        guidancePollJob = lifecycleScope.launch {
+            while (isActive) {
+                val statusRes = robotController.getGuidanceStatus()
+                statusRes.onSuccess { json ->
+                    val state = json.optString("state", "IDLE")
+                    val step = json.optInt("current_step_index", 0)
+                    val total = json.optInt("total_steps", 0)
+                    val pct = json.optInt("progress_pct", 0)
+                    val meta = json.optJSONObject("guidance")
+                    val source = meta?.optString("source", "") ?: ""
+                    val sourceTag = if (source == "recorded_route") "Recorded Path" else "Map Route"
+
+                    val alert = json.optString("obstacle_alert", "")
+                    val stateChanged = state != lastSpokenState
+                    lastSpokenState = state
+
+                    when (state) {
+                        "RUNNING" -> {
+                            tvGuidanceStatus.text = "Guiding ($sourceTag): $routeLabel • Step $step/$total ($pct%)"
+                        }
+                        "RETURNING" -> {
+                            tvGuidanceStatus.text = "Arrived! Returning to start • Step $step/$total ($pct%)"
+                            if (stateChanged) {
+                                speakGuidance("We have arrived at $destinationName. I am returning to the starting point.")
+                            }
+                        }
+                        "AVOIDING_OBSTACLE" -> {
+                            tvGuidanceStatus.text = if (alert.isNotBlank()) {
+                                "⚠ $alert"
+                            } else {
+                                "⚠ Obstacle within 15 cm — finding alternative path..."
+                            }
+                            if (stateChanged) {
+                                speakGuidance("Obstacle detected within 15 centimeters. Finding an alternative path.")
+                            }
+                        }
+                        "COMPLETED" -> {
+                            val detours = json.optInt("detour_count", 0)
+                            val detourNote = if (detours > 0) " • $detours detour(s)" else ""
+                            tvGuidanceStatus.text = "Arrived! $routeLabel completed ($total steps$detourNote)"
+                            btnStopGuidance.visibility = View.GONE
+                            btnSelectAndGuide.isEnabled = true
+                            if (stateChanged) {
+                                speakGuidance("We have arrived at $destinationName.")
+                            }
+                            guidancePollJob?.cancel()
+                        }
+                        "ERROR" -> {
+                            val err = json.optString("last_error", "Unknown error")
+                            tvGuidanceStatus.text = "Guidance error: $err"
+                            btnStopGuidance.visibility = View.GONE
+                            btnSelectAndGuide.isEnabled = true
+                            if (stateChanged) {
+                                speakGuidance("Guidance stopped. Please check the screen.")
+                            }
+                            guidancePollJob?.cancel()
+                        }
+                        else -> {
+                            tvGuidanceStatus.text = "Guidance stopped"
+                            btnStopGuidance.visibility = View.GONE
+                            btnSelectAndGuide.isEnabled = true
+                            guidancePollJob?.cancel()
+                        }
+                    }
+                }
+                delay(600L)
+            }
+        }
+    }
+
+    private fun showStartRecordingDialog() {
+        val rooms = FtmkLocationDatabase.rooms
+        val (container, spStart, endAndCb) = buildLocationSelectorView(includeReverseCheckbox = true)
+        val spEnd = endAndCb.first
+        val cbReverse = endAndCb.second!!
+
+        AlertDialog.Builder(this)
+            .setTitle("Record Robot Path")
+            .setMessage("Select start & destination, then drive the robot using the directional buttons.")
+            .setView(container)
+            .setPositiveButton("Start Recording") { _, _ ->
+                val startRoom = rooms[spStart.selectedItemPosition]
+                val endRoom = rooms[spEnd.selectedItemPosition]
+                if (startRoom.id == endRoom.id) {
+                    Toast.makeText(this, "Start and destination must be different.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                recordingGenerateReverse = cbReverse.isChecked
+                lifecycleScope.launch {
+                    val res = robotController.startRouteRecording(
+                        startId = startRoom.id,
+                        startName = startRoom.nameEnglish,
+                        endId = endRoom.id,
+                        endName = endRoom.nameEnglish
+                    )
+                    res.onSuccess {
+                        isRecordingRoute = true
+                        recordingLabel = "${startRoom.nameEnglish} → ${endRoom.nameEnglish}"
+                        btnRecordRoute.text = "■ Save Path"
+                        tvRecordingStatus.visibility = View.VISIBLE
+                        tvRecordingStatus.text = "● REC: $recordingLabel (0 steps • 0.00 m)"
+                    }.onFailure { err ->
+                        Toast.makeText(
+                            this@RobotCameraActivity,
+                            "Failed to start recording: ${err.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showStopRecordingDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Finish Path Recording")
+            .setMessage("Save '$recordingLabel' to the system?")
+            .setPositiveButton("Save Path") { _, _ ->
+                lifecycleScope.launch {
+                    val res = robotController.stopRouteRecording(generateReverse = recordingGenerateReverse)
+                    res.onSuccess { saved ->
+                        val dist = saved.optDouble("total_distance_m", 0.0)
+                        val count = saved.optInt("command_count", 0)
+                        val revName = saved.optString("reverse_route_name", "")
+                        val msg = if (revName.isNotBlank()) {
+                            "Saved $recordingLabel ($count steps, ${dist}m) + reverse"
+                        } else {
+                            "Saved $recordingLabel ($count steps, ${dist}m)"
+                        }
+                        resetRecordingUi()
+                        Toast.makeText(this@RobotCameraActivity, msg, Toast.LENGTH_LONG).show()
+                    }.onFailure { err ->
+                        Toast.makeText(
+                            this@RobotCameraActivity,
+                            "Save failed: ${err.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+            .setNeutralButton("Discard") { _, _ ->
+                lifecycleScope.launch {
+                    robotController.cancelRouteRecording()
+                    resetRecordingUi()
+                    Toast.makeText(this@RobotCameraActivity, "Recording discarded", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Keep Recording", null)
+            .show()
+    }
+
+    private fun resetRecordingUi() {
+        isRecordingRoute = false
+        recordingLabel = ""
+        btnRecordRoute.text = "● Record Path"
+        tvRecordingStatus.visibility = View.GONE
+        tvRecordingStatus.text = ""
+    }
+
+    private fun showSavedRoutesDialog() {
+        lifecycleScope.launch {
+            val res = robotController.listRecordedRoutes()
+            res.onSuccess { json ->
+                val arr = json.optJSONArray("routes")
+                if (arr == null || arr.length() == 0) {
+                    AlertDialog.Builder(this@RobotCameraActivity)
+                        .setTitle("Saved Robot Paths")
+                        .setMessage("No point-to-point paths recorded yet. Tap 'Record Path' to record one.")
+                        .setPositiveButton("OK", null)
+                        .show()
+                    return@onSuccess
+                }
+                val routeNames = (0 until arr.length()).map { i ->
+                    arr.getJSONObject(i).optString("name", "Route")
+                }
+                val items = (0 until arr.length()).map { i ->
+                    val r = arr.getJSONObject(i)
+                    val name = routeNames[i]
+                    val steps = r.optInt("command_count", 0)
+                    val dist = r.optDouble("total_distance_m", 0.0)
+                    "$name ($steps steps • ${dist}m)"
+                }.toTypedArray()
+
+                AlertDialog.Builder(this@RobotCameraActivity)
+                    .setTitle("Saved Robot Paths (${items.size})")
+                    .setItems(items) { _, which ->
+                        val selectedName = routeNames[which]
+                        AlertDialog.Builder(this@RobotCameraActivity)
+                            .setTitle("Manage Path")
+                            .setMessage("Delete '$selectedName'?")
+                            .setPositiveButton("Delete") { _, _ ->
+                                lifecycleScope.launch {
+                                    robotController.deleteRecordedRoute(selectedName)
+                                        .onSuccess {
+                                            Toast.makeText(
+                                                this@RobotCameraActivity,
+                                                "Deleted '$selectedName'",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                            showSavedRoutesDialog()
+                                        }
+                                        .onFailure { err ->
+                                            Toast.makeText(
+                                                this@RobotCameraActivity,
+                                                "Delete failed: ${err.message}",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                }
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                    .setPositiveButton("Close", null)
+                    .show()
+            }.onFailure { err ->
+                Toast.makeText(
+                    this@RobotCameraActivity,
+                    "Could not load routes: ${err.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun showSetCameraUrlDialog() {
+        val input = EditText(this).apply {
+            hint = "http://<ROBOT_IP>:8080/video_feed"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setText(currentCameraUrl())
+            setPadding(48, 32, 48, 32)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Robot Camera Stream URL")
+            .setMessage("Enter the robot's live camera URL (saved on this device). Leave blank to use gradle.properties.")
+            .setView(input)
+            .setPositiveButton("Connect") { _, _ ->
+                PreferencesHelper.setRobotCameraUrl(this, input.text?.toString().orEmpty())
                 loadCameraStream()
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
-    override fun onResume() {
-        super.onResume()
-        startTelemetryPolling()
-        if (currentCameraUrl().isNotBlank()) {
-            loadCameraStream()
-        }
-    }
-
     override fun onPause() {
         super.onPause()
-        cameraReconnectJob?.cancel()
-        cameraReconnectJob = null
-        stopTelemetryPolling()
         // Safety failsafe: stop robot if admin leaves screen while holding a button
         stopHoldMovement()
     }
@@ -674,6 +736,9 @@ class RobotCameraActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        guidancePollJob?.cancel()
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
         stopHoldMovement()
         webView.stopLoading()
         webView.destroy()

@@ -9,6 +9,8 @@ ROBOT_IP = os.getenv(
 ROBOT_PORT = int(os.getenv("ROBOT_PORT", "8088"))
 ROBOT_DEFAULT_SPEED = int(os.getenv("ROBOT_DEFAULT_SPEED", "200"))
 ROBOT_GESTURE_PATH = os.getenv("ROBOT_GESTURE_PATH", "/manual/gesture").strip() or "/manual/gesture"
+ROBOT_CAMERA_URL = os.getenv("ROBOT_CAMERA_URL", "").strip()
+OBSTACLE_STOP_DISTANCE_CM = float(os.getenv("OBSTACLE_STOP_DISTANCE_CM", "15.0"))
 
 
 def get_robot_base_url() -> str:
