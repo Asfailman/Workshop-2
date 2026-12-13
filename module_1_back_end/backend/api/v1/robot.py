@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from backend.core.config import ROBOT_DEFAULT_SPEED, ROBOT_IP, ROBOT_MODE, ROBOT_PORT, get_robot_base_url
 from backend.services.robot_motion_service import robot_motion_service
 from backend.services.robot_patrol_service import robot_patrol_service
+from backend.services.vision_obstacle_service import vision_obstacle_service
 
 router = APIRouter()
 
@@ -277,6 +278,168 @@ async def delete_patrol_path(name: str):
     if not robot_patrol_service.delete_patrol(name):
         raise HTTPException(status_code=404, detail=f"Patrol '{name}' not found.")
     return {"status": "deleted", "name": name}
+
+
+class RouteRecordStartRequest(BaseModel):
+    start_id: str = Field(..., min_length=1, description="Starting location ID (e.g. ai_lab_1)")
+    end_id: str = Field(..., min_length=1, description="Destination location ID (e.g. ai_lab_4)")
+    start_name: Optional[str] = Field(default=None, description="Human-readable start name (e.g. AI Lab 1)")
+    end_name: Optional[str] = Field(default=None, description="Human-readable destination name (e.g. AI Lab 4)")
+    name: Optional[str] = Field(default=None, description="Optional route name; defaults to '<start> to <end>'")
+
+
+class RouteRecordStopRequest(BaseModel):
+    generate_reverse: bool = Field(
+        default=True,
+        description="Also generate and save the reverse route (end -> start)",
+    )
+    speed: int = Field(default=ROBOT_DEFAULT_SPEED, ge=1, le=600)
+
+
+@router.get("/routes")
+async def list_recorded_routes(
+    start_id: Optional[str] = None,
+    end_id: Optional[str] = None,
+):
+    """List saved Admin-recorded point-to-point guidance routes."""
+    return {"routes": robot_patrol_service.list_routes(start_id=start_id, end_id=end_id)}
+
+
+@router.post("/routes/record/start")
+async def start_route_recording(req: RouteRecordStartRequest):
+    """Start recording a point-to-point guidance route (e.g. AI Lab 1 -> AI Lab 4)."""
+    route_name = (req.name or "").strip() or (
+        f"{(req.start_name or req.start_id).strip()} to {(req.end_name or req.end_id).strip()}"
+    )
+    try:
+        return robot_patrol_service.start_recording(
+            name=route_name,
+            route_type="point_to_point",
+            start_id=req.start_id,
+            start_name=req.start_name,
+            end_id=req.end_id,
+            end_name=req.end_name,
+        )
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/routes/record/command")
+async def record_route_command(req: TeleopCommandRequest):
+    """Append a drive command executed directly via BridgeServer to the active recording."""
+    try:
+        return robot_patrol_service.record_command(req.command, req.amount, req.speed)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/routes/record/stop")
+async def stop_route_recording(req: RouteRecordStopRequest):
+    """Finish point-to-point route recording and save (without closing into a loop)."""
+    try:
+        return robot_patrol_service.stop_recording(
+            auto_close_loop=False,
+            speed=req.speed,
+            generate_reverse=req.generate_reverse,
+        )
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/routes/record/cancel")
+async def cancel_route_recording():
+    """Discard the active route recording session without saving."""
+    return robot_patrol_service.cancel_recording()
+
+
+@router.delete("/routes/{name}")
+async def delete_recorded_route(name: str):
+    """Delete a saved point-to-point route by name."""
+    if not robot_patrol_service.delete_patrol(name):
+        raise HTTPException(status_code=404, detail=f"Route '{name}' not found.")
+    return {"status": "deleted", "name": name}
+
+
+class GuidanceStartRequest(BaseModel):
+    start_id: str = Field(..., min_length=1, description="Starting location ID (e.g. ai_lab_1)")
+    destination_id: str = Field(..., min_length=1, description="Destination location ID (e.g. ai_lab_4)")
+    start_name: Optional[str] = Field(default=None)
+    destination_name: Optional[str] = Field(default=None)
+    speed: int = Field(default=ROBOT_DEFAULT_SPEED, ge=1, le=600)
+    step_delay_s: float = Field(default=0.08, ge=0.0, le=2.0)
+    auto_return: bool = Field(default=True, description="Autonomously return to start_id after reaching destination")
+    return_dwell_s: float = Field(default=2.5, ge=0.0, le=30.0)
+    dry_run: bool = Field(default=False)
+
+
+@router.post("/guidance/start")
+async def start_user_guidance(req: GuidanceStartRequest):
+    """Start robot guidance from start_id to destination_id (prefers Admin-recorded routes)."""
+    try:
+        return robot_patrol_service.start_guidance(
+            start_id=req.start_id,
+            destination_id=req.destination_id,
+            start_name=req.start_name,
+            destination_name=req.destination_name,
+            speed=req.speed,
+            step_delay_s=req.step_delay_s,
+            auto_return=req.auto_return,
+            return_dwell_s=req.return_dwell_s,
+            dry_run=req.dry_run,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/guidance/status")
+async def get_user_guidance_status():
+    """Return live progress of the active point-to-point guidance escort."""
+    return robot_patrol_service.get_guidance_status()
+
+
+@router.post("/guidance/stop")
+async def stop_user_guidance():
+    """Immediately stop active guidance and send STOP to the robot."""
+    robot_patrol_service.stop_patrol()
+    return robot_patrol_service.get_guidance_status()
+
+
+class VisionCameraRequest(BaseModel):
+    camera_url: str = Field(default="", description="Robot camera stream URL (RTSP/MJPEG/HTTP) or device index")
+
+
+class SimulatedObstacleInput(BaseModel):
+    label: str = Field(default="person")
+    sector: str = Field(default="center", description="left, center, or right")
+    distance_cm: float = Field(default=12.0, ge=0.0, le=500.0)
+    confidence: float = Field(default=0.95, ge=0.0, le=1.0)
+
+
+class VisionSimulateRequest(BaseModel):
+    obstacles: Optional[List[SimulatedObstacleInput]] = Field(
+        default=None,
+        description="Simulated camera detections, or null to clear simulation",
+    )
+
+
+@router.get("/vision/status")
+async def get_vision_obstacle_status():
+    """Return camera obstacle-detection configuration and latest clearance assessment."""
+    return vision_obstacle_service.get_last_status()
+
+
+@router.post("/vision/camera")
+async def set_vision_camera_url(req: VisionCameraRequest):
+    """Set or update the robot camera stream URL used for obstacle detection."""
+    vision_obstacle_service.set_camera_url(req.camera_url)
+    return vision_obstacle_service.get_last_status()
+
+
+@router.post("/vision/simulate")
+async def simulate_vision_obstacles(req: VisionSimulateRequest):
+    """Inject or clear simulated camera obstacle detections for testing."""
+    payload = [o.model_dump() for o in req.obstacles] if req.obstacles is not None else None
+    return vision_obstacle_service.inject_obstacles(payload)
 
 
 @router.post("/gesture")

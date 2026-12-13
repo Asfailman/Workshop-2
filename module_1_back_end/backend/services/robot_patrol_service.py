@@ -34,6 +34,10 @@ from backend.services.robot_motion_service import (
     clamp_speed,
     normalize_angle_deg,
 )
+from backend.services.vision_obstacle_service import (
+    VisionObstacleService,
+    vision_obstacle_service,
+)
 
 DEFAULT_PATROL_FILE = (
     Path(__file__).resolve().parent.parent / "knowledge_base" / "data" / "patrol_paths.json"
@@ -62,14 +66,21 @@ class RobotPatrolService:
         self,
         motion_service: Optional[RobotMotionService] = None,
         store_path: Optional[Path] = None,
+        obstacle_service: Optional[VisionObstacleService] = None,
     ):
         self.motion_service = motion_service or RobotMotionService()
         self.store_path = Path(store_path) if store_path else DEFAULT_PATROL_FILE
+        self.obstacle_service = obstacle_service or vision_obstacle_service
         self._lock = threading.RLock()
 
         # Live teleop recording state
         self._recording_active: bool = False
         self._recording_name: Optional[str] = None
+        self._recording_route_type: str = "patrol"
+        self._recording_start_id: Optional[str] = None
+        self._recording_start_name: Optional[str] = None
+        self._recording_end_id: Optional[str] = None
+        self._recording_end_name: Optional[str] = None
         self._recording_commands: List[Dict[str, Any]] = []
         self._rec_x_m: float = 0.0
         self._rec_y_m: float = 0.0
@@ -88,6 +99,10 @@ class RobotPatrolService:
         self._last_error: Optional[str] = None
         self._summon_anchor_pose: Optional[Dict[str, Any]] = None
         self._resume_patrol_name: Optional[str] = None
+        self._guidance_meta: Optional[Dict[str, Any]] = None
+        self._obstacle_alert: Optional[str] = None
+        self._detour_count: int = 0
+        self._guidance_phase: str = "IDLE"  # IDLE | GUIDING | RETURNING | COMPLETED
 
     # ------------------------------------------------------------------
     # JSON Persistence
@@ -114,7 +129,12 @@ class RobotPatrolService:
             return [
                 {
                     "name": p["name"],
+                    "route_type": p.get("route_type", "patrol"),
                     "source_type": p.get("source_type", "unknown"),
+                    "start_id": p.get("start_id"),
+                    "start_name": p.get("start_name"),
+                    "end_id": p.get("end_id"),
+                    "end_name": p.get("end_name"),
                     "points_count": len(p.get("points", [])),
                     "command_count": len(p.get("commands", [])),
                     "total_distance_m": p.get("total_distance_m", 0.0),
@@ -123,6 +143,52 @@ class RobotPatrolService:
                 }
                 for p in patrols.values()
             ]
+
+    def list_routes(
+        self,
+        start_id: Optional[str] = None,
+        end_id: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """List saved point-to-point guidance routes, optionally filtered by start_id/end_id."""
+        with self._lock:
+            patrols = self._load_all_patrols()
+            results: List[Dict[str, Any]] = []
+            for p in patrols.values():
+                if p.get("route_type") != "point_to_point":
+                    continue
+                if start_id and (p.get("start_id") or "").lower() != start_id.strip().lower():
+                    continue
+                if end_id and (p.get("end_id") or "").lower() != end_id.strip().lower():
+                    continue
+                results.append(
+                    {
+                        "name": p["name"],
+                        "route_type": "point_to_point",
+                        "start_id": p.get("start_id"),
+                        "start_name": p.get("start_name"),
+                        "end_id": p.get("end_id"),
+                        "end_name": p.get("end_name"),
+                        "command_count": len(p.get("commands", [])),
+                        "total_distance_m": p.get("total_distance_m", 0.0),
+                        "created_at": p.get("created_at"),
+                    }
+                )
+            return results
+
+    def find_route(self, start_id: str, end_id: str) -> Optional[Dict[str, Any]]:
+        """Find a saved point-to-point route matching (start_id, end_id)."""
+        s_clean = start_id.strip().lower()
+        e_clean = end_id.strip().lower()
+        with self._lock:
+            for p in self._load_all_patrols().values():
+                if p.get("route_type") != "point_to_point":
+                    continue
+                if (
+                    (p.get("start_id") or "").lower() == s_clean
+                    and (p.get("end_id") or "").lower() == e_clean
+                ):
+                    return p
+            return None
 
     def get_patrol(self, name: str) -> Optional[Dict[str, Any]]:
         with self._lock:
@@ -138,12 +204,133 @@ class RobotPatrolService:
             self._save_all_patrols(patrols)
             return True
 
+    def _guidance_with_return_worker(
+        self,
+        forward_commands: List[Dict[str, Any]],
+        return_commands: List[Dict[str, Any]],
+        step_delay_s: float,
+        return_dwell_s: float,
+        endpoint: str,
+        post_fn: Callable[..., Any],
+    ) -> None:
+        """Guide user to destination, pause briefly, then autonomously return to start."""
+        try:
+            # Phase 1: Guide user to destination
+            with self._lock:
+                self._guidance_phase = "GUIDING"
+                self._patrol_state = "RUNNING"
+                self._total_steps = len(forward_commands)
+                self._current_step_index = 0
+
+            if not self._execute_command_sequence(forward_commands, step_delay_s, endpoint, post_fn):
+                return
+
+            self._send_stop_best_effort(endpoint, post_fn)
+
+            # Dwell at destination before returning
+            with self._lock:
+                self._guidance_phase = "RETURNING"
+                self._patrol_state = "RETURNING"
+                self._total_steps = len(return_commands)
+                self._current_step_index = 0
+
+            if return_dwell_s > 0 and self._stop_event.wait(return_dwell_s):
+                self._send_stop_best_effort(endpoint, post_fn)
+                with self._lock:
+                    self._patrol_state = "IDLE"
+                    self._guidance_phase = "IDLE"
+                return
+
+            # Phase 2: Autonomous return to start
+            if not self._execute_command_sequence(return_commands, step_delay_s, endpoint, post_fn):
+                return
+
+            self._send_stop_best_effort(endpoint, post_fn)
+            with self._lock:
+                self._patrol_state = "COMPLETED"
+                self._guidance_phase = "COMPLETED"
+        except Exception as exc:
+            self._send_stop_best_effort(endpoint, post_fn)
+            with self._lock:
+                self._patrol_state = "ERROR"
+                self._last_error = str(exc)
+
+    def _execute_command_sequence(
+        self,
+        commands: List[Dict[str, Any]],
+        step_delay_s: float,
+        endpoint: str,
+        post_fn: Callable[..., Any],
+    ) -> bool:
+        for idx, cmd in enumerate(commands):
+            if self._stop_event.is_set():
+                self._send_stop_best_effort(endpoint, post_fn)
+                with self._lock:
+                    self._patrol_state = "IDLE"
+                    self._guidance_phase = "IDLE"
+                return False
+
+            with self._lock:
+                self._current_step_index = idx + 1
+
+            if str(cmd.get("command", "")).lower() == "forward":
+                if not self._handle_obstacle_before_forward(
+                    endpoint=endpoint,
+                    post_fn=post_fn,
+                    speed=clamp_speed(int(cmd.get("speed", ROBOT_DEFAULT_SPEED))),
+                    wait_clear_s=1.0 if step_delay_s > 0 else 0.0,
+                ):
+                    return False
+
+            payload = {
+                "command": str(cmd["command"]),
+                "amount": int(cmd.get("amount", 0)),
+                "speed": clamp_speed(int(cmd.get("speed", ROBOT_DEFAULT_SPEED))),
+            }
+            resp = post_fn(endpoint, json=payload, timeout=5)
+            status_code = getattr(resp, "status_code", 200)
+            body = resp.json() if hasattr(resp, "json") else {}
+
+            if status_code >= 400:
+                detail = body.get("detail", f"HTTP {status_code}") if isinstance(body, dict) else f"HTTP {status_code}"
+                self._send_stop_best_effort(endpoint, post_fn)
+                with self._lock:
+                    self._patrol_state = "ERROR"
+                    self._last_error = f"Bridge rejected command #{idx + 1}: {detail}"
+                return False
+
+            if isinstance(body, dict) and "pose" in body:
+                with self._lock:
+                    self._last_pose = body["pose"]
+
+            if step_delay_s > 0 and self._stop_event.wait(step_delay_s):
+                self._send_stop_best_effort(endpoint, post_fn)
+                with self._lock:
+                    self._patrol_state = "IDLE"
+                    self._guidance_phase = "IDLE"
+                return False
+        return True
+
     def save_patrol(self, patrol: Dict[str, Any]) -> Dict[str, Any]:
         key = str(patrol.get("name", "")).strip()
         if not key:
             raise ValueError("Patrol name must not be empty.")
         with self._lock:
             patrols = self._load_all_patrols()
+            if patrol.get("route_type") == "point_to_point":
+                s_id = (patrol.get("start_id") or "").strip().lower()
+                e_id = (patrol.get("end_id") or "").strip().lower()
+                if s_id and e_id:
+                    dup_keys = [
+                        existing_key
+                        for existing_key, existing in patrols.items()
+                        if existing.get("route_type") == "point_to_point"
+                        and (existing.get("start_id") or "").strip().lower() == s_id
+                        and (existing.get("end_id") or "").strip().lower() == e_id
+                    ]
+                    for dup_key in dup_keys:
+                        del patrols[dup_key]
+
             patrol["name"] = key
             patrol.setdefault("created_at", datetime.now(timezone.utc).isoformat())
             patrols[key] = patrol
@@ -154,20 +341,49 @@ class RobotPatrolService:
     # Live Teleop Recording (A -> B -> C -> D -> A)
     # ------------------------------------------------------------------
 
-    def start_recording(self, name: str) -> Dict[str, Any]:
+    def start_recording(
+        self,
+        name: str,
+        route_type: str = "patrol",
+        start_id: Optional[str] = None,
+        start_name: Optional[str] = None,
+        end_id: Optional[str] = None,
+        end_name: Optional[str] = None,
+    ) -> Dict[str, Any]:
         clean_name = name.strip()
         if not clean_name:
-            raise ValueError("Recording patrol name must not be empty.")
+            raise ValueError("Recording name must not be empty.")
+        clean_type = route_type.strip().lower()
+        if clean_type not in ("patrol", "point_to_point"):
+            raise ValueError("route_type must be 'patrol' or 'point_to_point'.")
         with self._lock:
             if self._patrol_state == "RUNNING":
                 raise RuntimeError("Stop the active patrol before starting a new recording.")
             self._recording_active = True
             self._recording_name = clean_name
+            self._recording_route_type = clean_type
+            self._recording_start_id = start_id.strip() if start_id else None
+            self._recording_start_name = start_name.strip() if start_name else None
+            self._recording_end_id = end_id.strip() if end_id else None
+            self._recording_end_name = end_name.strip() if end_name else None
             self._recording_commands = []
             self._rec_x_m = 0.0
             self._rec_y_m = 0.0
             self._rec_heading_deg = 0.0
             self._rec_distance_m = 0.0
+            return self.get_recording_status()
+
+    def cancel_recording(self) -> Dict[str, Any]:
+        """Discard the active recording session without saving."""
+        with self._lock:
+            self._recording_active = False
+            self._recording_name = None
+            self._recording_route_type = "patrol"
+            self._recording_start_id = None
+            self._recording_start_name = None
+            self._recording_end_id = None
+            self._recording_end_name = None
+            self._recording_commands = []
             return self.get_recording_status()
 
     def record_command(self, command: str, amount: int = 0, speed: int = ROBOT_DEFAULT_SPEED) -> Dict[str, Any]:
@@ -200,11 +416,31 @@ class RobotPatrolService:
 
             return self.get_recording_status()
 
+    @staticmethod
+    def _build_reverse_commands(
+        commands: List[Dict[str, Any]],
+        speed: int,
+    ) -> List[Dict[str, Any]]:
+        """Turn 180 deg and retrace recorded commands in reverse with left/right swapped."""
+        reversed_cmds: List[Dict[str, Any]] = list(chunk_turn_commands(180.0, speed=speed))
+        for cmd_obj in reversed(commands):
+            c = cmd_obj["command"]
+            amt = cmd_obj["amount"]
+            spd = cmd_obj["speed"]
+            if c == "left":
+                reversed_cmds.append({"command": "right", "amount": amt, "speed": spd})
+            elif c == "right":
+                reversed_cmds.append({"command": "left", "amount": amt, "speed": spd})
+            else:
+                reversed_cmds.append({"command": c, "amount": amt, "speed": spd})
+        return reversed_cmds
+
     def stop_recording(
         self,
         auto_close_loop: bool = True,
         dwell_seconds: float = 0.5,
         speed: int = ROBOT_DEFAULT_SPEED,
+        generate_reverse: bool = False,
     ) -> Dict[str, Any]:
         with self._lock:
             if not self._recording_active or not self._recording_name:
@@ -237,28 +473,94 @@ class RobotPatrolService:
                 realign_deg = normalize_angle_deg(0.0 - heading)
                 commands.extend(chunk_turn_commands(realign_deg, speed=safe_speed))
 
-            patrol = self.save_patrol(
-                {
-                    "name": self._recording_name,
-                    "source_type": "teleop",
-                    "points": [
-                        {"label": "A (Start)", "x_m": 0.0, "y_m": 0.0},
-                        {
-                            "label": "Recorded End Before Close",
-                            "x_m": round(self._rec_x_m, 3),
-                            "y_m": round(self._rec_y_m, 3),
-                        },
-                    ],
-                    "commands": commands,
-                    "command_count": len(commands),
-                    "total_distance_m": round(total_dist_m, 2),
-                    "dwell_seconds": max(0.0, float(dwell_seconds)),
-                    "auto_closed_to_start": auto_closed,
-                }
-            )
+            start_label = self._recording_start_name or self._recording_start_id or "A (Start)"
+            end_label = self._recording_end_name or self._recording_end_id or "Recorded End"
+            patrol_payload: Dict[str, Any] = {
+                "name": self._recording_name,
+                "route_type": self._recording_route_type,
+                "source_type": "teleop",
+                "points": [
+                    {
+                        "label": start_label,
+                        "x_m": 0.0,
+                        "y_m": 0.0,
+                        "location_id": self._recording_start_id,
+                    },
+                    {
+                        "label": end_label,
+                        "x_m": round(self._rec_x_m, 3),
+                        "y_m": round(self._rec_y_m, 3),
+                        "location_id": self._recording_end_id,
+                    },
+                ],
+                "commands": commands,
+                "command_count": len(commands),
+                "total_distance_m": round(total_dist_m, 2),
+                "dwell_seconds": max(0.0, float(dwell_seconds)),
+                "auto_closed_to_start": auto_closed,
+            }
+            if self._recording_start_id:
+                patrol_payload["start_id"] = self._recording_start_id
+            if self._recording_start_name:
+                patrol_payload["start_name"] = self._recording_start_name
+            if self._recording_end_id:
+                patrol_payload["end_id"] = self._recording_end_id
+            if self._recording_end_name:
+                patrol_payload["end_name"] = self._recording_end_name
+
+            patrol = self.save_patrol(patrol_payload)
+
+            if (
+                generate_reverse
+                and not auto_close_loop
+                and self._recording_route_type == "point_to_point"
+                and self._recording_start_id
+                and self._recording_end_id
+            ):
+                rev_cmds = self._build_reverse_commands(commands, speed=safe_speed)
+                rev_name = (
+                    f"{self._recording_end_name or self._recording_end_id} to "
+                    f"{self._recording_start_name or self._recording_start_id}"
+                )
+                self.save_patrol(
+                    {
+                        "name": rev_name,
+                        "route_type": "point_to_point",
+                        "source_type": "teleop_reverse",
+                        "start_id": self._recording_end_id,
+                        "start_name": self._recording_end_name,
+                        "end_id": self._recording_start_id,
+                        "end_name": self._recording_start_name,
+                        "points": [
+                            {
+                                "label": end_label,
+                                "x_m": round(self._rec_x_m, 3),
+                                "y_m": round(self._rec_y_m, 3),
+                                "location_id": self._recording_end_id,
+                            },
+                            {
+                                "label": start_label,
+                                "x_m": 0.0,
+                                "y_m": 0.0,
+                                "location_id": self._recording_start_id,
+                            },
+                        ],
+                        "commands": rev_cmds,
+                        "command_count": len(rev_cmds),
+                        "total_distance_m": round(total_dist_m, 2),
+                        "dwell_seconds": max(0.0, float(dwell_seconds)),
+                        "auto_closed_to_start": False,
+                    }
+                )
+                patrol["reverse_route_name"] = rev_name
 
             self._recording_active = False
             self._recording_name = None
+            self._recording_route_type = "patrol"
+            self._recording_start_id = None
+            self._recording_start_name = None
+            self._recording_end_id = None
+            self._recording_end_name = None
             self._recording_commands = []
             return patrol
 
@@ -267,6 +569,11 @@ class RobotPatrolService:
             return {
                 "recording": self._recording_active,
                 "name": self._recording_name,
+                "route_type": self._recording_route_type,
+                "start_id": self._recording_start_id,
+                "start_name": self._recording_start_name,
+                "end_id": self._recording_end_id,
+                "end_name": self._recording_end_name,
                 "recorded_command_count": len(self._recording_commands),
                 "relative_pose": {
                     "x_m": round(self._rec_x_m, 4),
@@ -537,10 +844,20 @@ class RobotPatrolService:
                         self._send_stop_best_effort(endpoint, post_fn)
                         with self._lock:
                             self._patrol_state = "IDLE"
+                            self._guidance_phase = "IDLE"
                         return
 
                     with self._lock:
                         self._current_step_index = idx + 1
+
+                    if str(cmd.get("command", "")).lower() == "forward":
+                        if not self._handle_obstacle_before_forward(
+                            endpoint=endpoint,
+                            post_fn=post_fn,
+                            speed=clamp_speed(int(cmd.get("speed", ROBOT_DEFAULT_SPEED))),
+                            wait_clear_s=1.0 if step_delay_s > 0 else 0.0,
+                        ):
+                            return
 
                     payload = {
                         "command": str(cmd["command"]),
@@ -589,6 +906,194 @@ class RobotPatrolService:
             with self._lock:
                 self._patrol_state = "ERROR"
                 self._last_error = str(exc)
+
+    def _handle_obstacle_before_forward(
+        self,
+        endpoint: str,
+        post_fn: Callable[..., Any],
+        speed: int,
+        wait_clear_s: float = 1.0,
+    ) -> bool:
+        """Stop immediately if an obstacle is <= 15 cm, find an alternative path, and resume."""
+        assessment = self.obstacle_service.assess_clearance()
+        if not assessment.camera_healthy:
+            self._send_stop_best_effort(endpoint, post_fn)
+            with self._lock:
+                self._patrol_state = "ERROR"
+                self._last_error = "Camera stream lost — emergency stop engaged"
+                self._obstacle_alert = "Camera feed lost — robot stopped"
+            return False
+
+        if not assessment.center_blocked:
+            return True
+
+        self._send_stop_best_effort(endpoint, post_fn)
+        label = assessment.nearest_label or "Obstacle"
+        dist = assessment.nearest_distance_cm
+        with self._lock:
+            self._patrol_state = "AVOIDING_OBSTACLE"
+            self._obstacle_alert = (
+                f"{label} detected at {dist} cm "
+                f"(<= {self.obstacle_service.stop_threshold_cm:.0f} cm) — stopped"
+            )
+
+        if wait_clear_s > 0 and self._stop_event.wait(wait_clear_s):
+            return False
+
+        recheck = self.obstacle_service.assess_clearance()
+        if not recheck.center_blocked:
+            with self._lock:
+                self._obstacle_alert = None
+                self._patrol_state = "RUNNING"
+            return True
+
+        turn_dir = recheck.recommended_turn
+        if turn_dir is None:
+            with self._lock:
+                self._obstacle_alert = "Blocked on all sides — waiting for clearance"
+            return False
+
+        opp_dir = "right" if turn_dir == "left" else "left"
+        with self._lock:
+            self._obstacle_alert = f"{label} at {dist} cm — taking {turn_dir} alternative path"
+
+        detour_cmds = [
+            {"command": turn_dir, "amount": 45, "speed": speed},
+            {"command": "forward", "amount": 35, "speed": speed},
+            {"command": opp_dir, "amount": 45, "speed": speed},
+            {"command": "forward", "amount": 35, "speed": speed},
+            {"command": opp_dir, "amount": 45, "speed": speed},
+            {"command": "forward", "amount": 35, "speed": speed},
+            {"command": turn_dir, "amount": 45, "speed": speed},
+        ]
+
+        for d_cmd in detour_cmds:
+            if self._stop_event.is_set():
+                self._send_stop_best_effort(endpoint, post_fn)
+                return False
+            if d_cmd["command"] == "forward":
+                if self.obstacle_service.assess_clearance().center_blocked:
+                    self._send_stop_best_effort(endpoint, post_fn)
+                    with self._lock:
+                        self._obstacle_alert = "Obstacle encountered during detour — stopped"
+                    return False
+            resp = post_fn(endpoint, json=d_cmd, timeout=5)
+            if getattr(resp, "status_code", 200) >= 400:
+                self._send_stop_best_effort(endpoint, post_fn)
+                return False
+
+        with self._lock:
+            self._detour_count += 1
+            self._obstacle_alert = None
+            self._patrol_state = "RUNNING"
+        return True
+
+    def _guidance_with_return_worker(
+        self,
+        forward_commands: List[Dict[str, Any]],
+        return_commands: List[Dict[str, Any]],
+        step_delay_s: float,
+        return_dwell_s: float,
+        endpoint: str,
+        post_fn: Callable[..., Any],
+    ) -> None:
+        """Guide user to destination, pause briefly, then autonomously return to start."""
+        try:
+            # Phase 1: Guide user to destination
+            with self._lock:
+                self._guidance_phase = "GUIDING"
+                self._patrol_state = "RUNNING"
+                self._total_steps = len(forward_commands)
+                self._current_step_index = 0
+
+            if not self._execute_command_sequence(forward_commands, step_delay_s, endpoint, post_fn):
+                return
+
+            self._send_stop_best_effort(endpoint, post_fn)
+
+            # Dwell at destination before returning
+            with self._lock:
+                self._guidance_phase = "RETURNING"
+                self._patrol_state = "RETURNING"
+                self._total_steps = len(return_commands)
+                self._current_step_index = 0
+
+            if return_dwell_s > 0 and self._stop_event.wait(return_dwell_s):
+                self._send_stop_best_effort(endpoint, post_fn)
+                with self._lock:
+                    self._patrol_state = "IDLE"
+                    self._guidance_phase = "IDLE"
+                return
+
+            # Phase 2: Autonomous return to start
+            if not self._execute_command_sequence(return_commands, step_delay_s, endpoint, post_fn):
+                return
+
+            self._send_stop_best_effort(endpoint, post_fn)
+            with self._lock:
+                self._patrol_state = "COMPLETED"
+                self._guidance_phase = "COMPLETED"
+        except Exception as exc:
+            self._send_stop_best_effort(endpoint, post_fn)
+            with self._lock:
+                self._patrol_state = "ERROR"
+                self._last_error = str(exc)
+
+    def _execute_command_sequence(
+        self,
+        commands: List[Dict[str, Any]],
+        step_delay_s: float,
+        endpoint: str,
+        post_fn: Callable[..., Any],
+    ) -> bool:
+        for idx, cmd in enumerate(commands):
+            if self._stop_event.is_set():
+                self._send_stop_best_effort(endpoint, post_fn)
+                with self._lock:
+                    self._patrol_state = "IDLE"
+                    self._guidance_phase = "IDLE"
+                return False
+
+            with self._lock:
+                self._current_step_index = idx + 1
+
+            if str(cmd.get("command", "")).lower() == "forward":
+                if not self._handle_obstacle_before_forward(
+                    endpoint=endpoint,
+                    post_fn=post_fn,
+                    speed=clamp_speed(int(cmd.get("speed", ROBOT_DEFAULT_SPEED))),
+                    wait_clear_s=1.0 if step_delay_s > 0 else 0.0,
+                ):
+                    return False
+
+            payload = {
+                "command": str(cmd["command"]),
+                "amount": int(cmd.get("amount", 0)),
+                "speed": clamp_speed(int(cmd.get("speed", ROBOT_DEFAULT_SPEED))),
+            }
+            resp = post_fn(endpoint, json=payload, timeout=5)
+            status_code = getattr(resp, "status_code", 200)
+            body = resp.json() if hasattr(resp, "json") else {}
+
+            if status_code >= 400:
+                detail = body.get("detail", f"HTTP {status_code}") if isinstance(body, dict) else f"HTTP {status_code}"
+                self._send_stop_best_effort(endpoint, post_fn)
+                with self._lock:
+                    self._patrol_state = "ERROR"
+                    self._last_error = f"Bridge rejected command #{idx + 1}: {detail}"
+                return False
+
+            if isinstance(body, dict) and "pose" in body:
+                with self._lock:
+                    self._last_pose = body["pose"]
+
+            if step_delay_s > 0 and self._stop_event.wait(step_delay_s):
+                self._send_stop_best_effort(endpoint, post_fn)
+                with self._lock:
+                    self._patrol_state = "IDLE"
+                    self._guidance_phase = "IDLE"
+                return False
+        return True
 
     @staticmethod
     def _send_stop_best_effort(endpoint: str, post_fn: Callable[..., Any]) -> None:
@@ -655,6 +1160,176 @@ class RobotPatrolService:
             self._summon_anchor_pose = None
             self._resume_patrol_name = None
             return name
+
+    # ------------------------------------------------------------------
+    # Point-to-Point User Guidance (Recorded Route First, Dijkstra Fallback)
+    # ------------------------------------------------------------------
+
+    def resolve_guidance_plan(
+        self,
+        start_id: str,
+        destination_id: str,
+        start_name: Optional[str] = None,
+        destination_name: Optional[str] = None,
+        speed: int = ROBOT_DEFAULT_SPEED,
+    ) -> Dict[str, Any]:
+        """Resolve a guidance command plan: prefer Admin-recorded route, else Dijkstra."""
+        recorded = self.find_route(start_id, destination_id)
+        if recorded and recorded.get("commands"):
+            return {
+                "source": "recorded_route",
+                "route_name": recorded["name"],
+                "start_id": recorded.get("start_id", start_id),
+                "start_name": recorded.get("start_name") or start_name or start_id,
+                "destination_id": recorded.get("end_id", destination_id),
+                "destination_name": recorded.get("end_name") or destination_name or destination_id,
+                "commands": list(recorded["commands"]),
+                "command_count": len(recorded["commands"]),
+                "total_distance_m": recorded.get("total_distance_m", 0.0),
+                "paused_at_stairs": False,
+            }
+
+        plan = self.motion_service.plan_from_route(
+            start_id=start_id,
+            destination_id=destination_id,
+            speed=speed,
+        )
+        if "error" in plan:
+            raise ValueError(plan["error"])
+
+        commands = list(plan.get("commands", []))
+        if not commands:
+            raise ValueError(f"No drivable commands generated for {start_id} -> {destination_id}.")
+
+        raw_start = plan.get("start")
+        raw_dest = plan.get("destination")
+        resolved_start_name = (
+            start_name
+            or (raw_start.get("name") if isinstance(raw_start, dict) else raw_start)
+            or start_id
+        )
+        resolved_dest_name = (
+            destination_name
+            or (raw_dest.get("name") if isinstance(raw_dest, dict) else raw_dest)
+            or destination_id
+        )
+
+        return {
+            "source": "dijkstra_map",
+            "route_name": f"{resolved_start_name} to {resolved_dest_name}",
+            "start_id": start_id,
+            "start_name": str(resolved_start_name),
+            "destination_id": destination_id,
+            "destination_name": str(resolved_dest_name),
+            "commands": commands,
+            "command_count": len(commands),
+            "total_distance_m": plan.get("route_total_distance_m", 0.0),
+            "paused_at_stairs": bool(plan.get("paused_at_stairs", False)),
+        }
+
+    def start_guidance(
+        self,
+        start_id: str,
+        destination_id: str,
+        start_name: Optional[str] = None,
+        destination_name: Optional[str] = None,
+        speed: int = ROBOT_DEFAULT_SPEED,
+        step_delay_s: float = 0.08,
+        auto_return: bool = True,
+        return_dwell_s: float = 2.5,
+        dry_run: bool = False,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Resolve and execute a point-to-point guidance escort to destination_id."""
+        resolved = self.resolve_guidance_plan(
+            start_id=start_id,
+            destination_id=destination_id,
+            start_name=start_name,
+            destination_name=destination_name,
+            speed=speed,
+        )
+        commands = resolved["commands"]
+        return_commands: List[Dict[str, Any]] = []
+        if auto_return:
+            rev_route = self.find_route(destination_id, start_id)
+            if rev_route and rev_route.get("commands"):
+                return_commands = list(rev_route["commands"])
+            else:
+                return_commands = self._build_reverse_commands(commands, speed=clamp_speed(speed))
+
+        if dry_run:
+            return {
+                "dry_run": True,
+                "auto_return": auto_return,
+                "guidance": {k: v for k, v in resolved.items() if k != "commands"},
+                "commands": commands,
+                "return_commands": return_commands,
+            }
+
+        self.stop_patrol(base_url=base_url, http_post=http_post)
+
+        with self._lock:
+            self._stop_event.clear()
+            self._patrol_state = "RUNNING"
+            self._guidance_phase = "GUIDING"
+            self._active_patrol_name = resolved["route_name"]
+            self._laps_completed = 0
+            self._current_step_index = 0
+            self._total_steps = len(commands)
+            self._last_error = None
+            self._obstacle_alert = None
+            self._detour_count = 0
+            self._guidance_meta = {
+                **{k: v for k, v in resolved.items() if k != "commands"},
+                "auto_return": auto_return,
+            }
+
+            target_base = (base_url or get_robot_base_url()).rstrip("/")
+            endpoint = f"{target_base}/manual/base"
+            post_fn = http_post or requests.post
+
+            if auto_return and return_commands:
+                self._runner_thread = threading.Thread(
+                    target=self._guidance_with_return_worker,
+                    args=(
+                        commands,
+                        return_commands,
+                        float(step_delay_s),
+                        max(0.0, float(return_dwell_s)),
+                        endpoint,
+                        post_fn,
+                    ),
+                    daemon=True,
+                    name=f"DamanGuidance-{start_id}-to-{destination_id}",
+                )
+            else:
+                self._runner_thread = threading.Thread(
+                    target=self._patrol_loop_worker,
+                    args=(commands, float(step_delay_s), 0.0, 1, endpoint, post_fn),
+                    daemon=True,
+                    name=f"DamanGuidance-{start_id}-to-{destination_id}",
+                )
+            self._runner_thread.start()
+
+        return self.get_guidance_status()
+
+    def get_guidance_status(self) -> Dict[str, Any]:
+        with self._lock:
+            total = self._total_steps
+            step = self._current_step_index
+            pct = int(round((step / total) * 100)) if total > 0 else 0
+            return {
+                "state": self._patrol_state,
+                "phase": self._guidance_phase,
+                "current_step_index": step,
+                "total_steps": total,
+                "progress_pct": min(100, pct),
+                "obstacle_alert": self._obstacle_alert,
+                "detour_count": self._detour_count,
+                "last_error": self._last_error,
+                "guidance": dict(self._guidance_meta) if self._guidance_meta else None,
+            }
 
 
 robot_patrol_service = RobotPatrolService()

@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Literal, Optional
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 VALID_COMMANDS = ("forward", "backward", "left", "right", "stop")
@@ -1292,7 +1292,193 @@ def create_mock_bridge_app(state: Optional[MockDamanState] = None) -> FastAPI:
     async def sim_ping_activity(req: SimPingActivityRequest):
         return sim_state.ping_conversation_activity(idle_timeout_s=req.idle_timeout_s)
 
+    @app.get("/camera/view", response_class=HTMLResponse, include_in_schema=False)
+    async def simulated_camera_view():
+        return CAMERA_VIEW_HTML
+
+    @app.get("/camera/stream", include_in_schema=False)
+    async def webcam_mjpeg_stream():
+        try:
+            import cv2  # type: ignore
+        except ImportError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="OpenCV (opencv-python) is not installed. Use /camera/view for simulated POV or run: pip install opencv-python",
+            ) from exc
+
+        cap = cv2.VideoCapture(0)
+        if not cap.isOpened():
+            cap.release()
+            raise HTTPException(
+                status_code=503,
+                detail="No PC webcam detected on index 0. Use /camera/view for the simulated robot POV.",
+            )
+
+        def generate_frames():
+            try:
+                while True:
+                    ok, frame = cap.read()
+                    if not ok:
+                        break
+                    ok, buffer = cv2.imencode(".jpg", frame)
+                    if not ok:
+                        continue
+                    yield (
+                        b"--frame\r\n"
+                        b"Content-Type: image/jpeg\r\n\r\n" + buffer.tobytes() + b"\r\n"
+                    )
+                    time.sleep(0.05)
+            finally:
+                cap.release()
+
+        return StreamingResponse(
+            generate_frames(),
+            media_type="multipart/x-mixed-replace; boundary=frame",
+        )
+
     return app
+
+
+CAMERA_VIEW_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DAMAN Simulated Robot Camera</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #020617; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; height: 100vh; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .hud {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; font-size: 12px;
+    }
+    .badge {
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 6px 10px; border-radius: 8px; backdrop-filter: blur(4px);
+    }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <canvas id="pov"></canvas>
+  <div class="hud">
+    <div class="badge"><span class="dot"></span>SIMULATED ROBOT CAM</div>
+    <div class="badge" id="telemetry">x=0.00m y=0.00m hdg=0° | cmd=idle</div>
+  </div>
+  <script>
+    const canvas = document.getElementById('pov');
+    const ctx = canvas.getContext('2d');
+    const telemetryEl = document.getElementById('telemetry');
+    let pose = { x_m: 0, y_m: 0, heading_deg: 0, last_command: 'idle', estop_active: false };
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    async function poll() {
+      try {
+        const res = await fetch('/sim/state');
+        if (res.ok) {
+          const data = await res.json();
+          pose = {
+            x_m: data.x_m || 0,
+            y_m: data.y_m || 0,
+            heading_deg: data.heading_deg || 0,
+            last_command: data.last_command || 'idle',
+            estop_active: !!data.estop_active
+          };
+          telemetryEl.textContent =
+            `x=${pose.x_m.toFixed(2)}m y=${pose.y_m.toFixed(2)}m hdg=${pose.heading_deg.toFixed(0)}° | cmd=${pose.last_command}`;
+        }
+      } catch (_) {}
+      setTimeout(poll, 140);
+    }
+
+    function draw() {
+      const w = canvas.width, h = canvas.height;
+      const horizon = h * 0.45;
+
+      // Sky / ceiling
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
+      skyGrad.addColorStop(0, '#0f172a');
+      skyGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, horizon);
+
+      // Floor
+      const floorGrad = ctx.createLinearGradient(0, horizon, 0, h);
+      floorGrad.addColorStop(0, '#090d16');
+      floorGrad.addColorStop(1, '#172554');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, horizon, w, h - horizon);
+
+      // Perspective floor grid reacting to robot (x_m, y_m, heading_deg)
+      const rad = (pose.heading_deg * Math.PI) / 180;
+      const fwdOffset = (pose.x_m * Math.cos(rad) + pose.y_m * Math.sin(rad)) * 2.0;
+      const yawShift = ((pose.heading_deg % 360) / 360) * w * 1.4;
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.lineWidth = 1.2;
+      // Horizontal depth lines
+      for (let i = 1; i <= 14; i++) {
+        const t = ((i + (fwdOffset % 1 + 1) % 1) / 14);
+        const y = horizon + Math.pow(t, 2.1) * (h - horizon);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+      // Radiating perspective lines
+      const vanishX = w / 2 - ((yawShift % 160) - 80);
+      for (let k = -8; k <= 8; k++) {
+        ctx.beginPath();
+        ctx.moveTo(vanishX + k * 14, horizon);
+        ctx.lineTo(w / 2 + k * (w * 0.14) - (yawShift % 80), h);
+        ctx.stroke();
+      }
+
+      // Crosshair & compass
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.35)';
+      ctx.beginPath();
+      ctx.arc(w / 2, horizon, 14, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Mini-map radar in bottom-right
+      const mr = 42, mx = w - mr - 16, my = h - mr - 16;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+      ctx.stroke();
+
+      // Robot arrow on mini-map
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(rad);
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(-8, -7);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-8, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      requestAnimationFrame(draw);
+    }
+
+    poll();
+    draw();
+  </script>
+</body>
+</html>"""
 
 
 app = create_mock_bridge_app()
