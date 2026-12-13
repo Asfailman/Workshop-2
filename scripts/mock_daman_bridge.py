@@ -392,22 +392,18 @@ class MockDamanState:
                 "stop_distance_m": round(max(0.05, stop_distance_cm / 100.0), 4),
             }
 
-        # Turn toward user in 1..90 deg chunks
-        remaining_turn = int(round((bearing_deg + 180.0) % 360.0 - 180.0))
-        if abs(remaining_turn) >= 2:
-            turn_cmd = "right" if remaining_turn > 0 else "left"
-            rem = abs(remaining_turn)
-            while rem > 0:
-                step = min(TURN_MAX_DEG, rem)
-                self.apply_command(turn_cmd, step, speed)
-                rem -= step
-
-        # Approach user in 2..50 cm chunks, stopping at `stop_distance_cm`
-        travel_cm = max(0, int(round(estimated_distance_cm - stop_distance_cm)))
-        while travel_cm >= LINEAR_MIN_CM:
-            step = min(LINEAR_MAX_CM, travel_cm)
-            self.apply_command("forward", step, speed)
-            travel_cm -= step
+        # Turn toward user and approach in closed-loop steps with obstacle avoidance
+        self._turn_by_delta(bearing_deg, speed)
+        with self._lock:
+            target_x = float(self.target_user["x_m"])
+            target_y = float(self.target_user["y_m"])
+            stop_m = float(self.target_user["stop_distance_m"])
+        self._move_toward_target_avoiding_obstacles(
+            target_x=target_x,
+            target_y=target_y,
+            stop_distance_m=stop_m,
+            speed=speed,
+        )
 
         self.apply_command("stop", 0, speed)
         self.apply_gesture(gesture, hold_seconds=2.5)
@@ -436,6 +432,46 @@ class MockDamanState:
             self.apply_command(cmd, step, speed)
             rem -= step
 
+    def _move_toward_target_avoiding_obstacles(
+        self,
+        target_x: float,
+        target_y: float,
+        stop_distance_m: float,
+        speed: int,
+        max_steps: int = 40,
+    ) -> None:
+        avoidance_streak = 0
+        for _ in range(max_steps):
+            with self._lock:
+                if self.estop_active:
+                    return
+                cur_x, cur_y, cur_heading = self.x_m, self.y_m, self.heading_deg
+            dx = target_x - cur_x
+            dy = target_y - cur_y
+            dist_m = math.hypot(dx, dy)
+            remaining_m = dist_m - max(0.0, stop_distance_m)
+            if remaining_m < (LINEAR_MIN_CM / 100.0):
+                return
+
+            target_heading = math.degrees(math.atan2(dy, dx))
+            self._turn_by_delta(target_heading - cur_heading, speed)
+
+            obs = self.get_obstacle_reading()
+            if obs.get("blocked"):
+                if avoidance_streak >= 6:
+                    return
+                turn_cmd = "left" if obs.get("left_clear", True) else ("right" if obs.get("right_clear", True) else None)
+                if turn_cmd is None:
+                    return
+                self.apply_command(turn_cmd, 55, speed)
+                self.apply_command("forward", 45, speed)
+                avoidance_streak += 1
+                continue
+
+            avoidance_streak = 0
+            step_cm = min(LINEAR_MAX_CM, max(LINEAR_MIN_CM, int(round(remaining_m * 100.0))))
+            self.apply_command("forward", step_cm, speed)
+
     def return_to_anchor_and_resume(
         self,
         speed: int = 200,
@@ -446,22 +482,17 @@ class MockDamanState:
                 raise RuntimeError("Emergency stop is active. Clear E-stop before returning.")
             anchor = dict(self.anchor_pose) if self.anchor_pose else None
             should_resume = self.resume_patrol_after_return if resume_patrol is None else bool(resume_patrol)
-            cur_x, cur_y, cur_heading = self.x_m, self.y_m, self.heading_deg
 
         if anchor is not None:
-            dx = anchor["x_m"] - cur_x
-            dy = anchor["y_m"] - cur_y
-            dist_m = math.hypot(dx, dy)
-            if dist_m >= (LINEAR_MIN_CM / 100.0):
-                target_heading = math.degrees(math.atan2(dy, dx))
-                self._turn_by_delta(target_heading - cur_heading, speed)
-                cur_heading = target_heading
-                travel_cm = int(round(dist_m * 100.0))
-                while travel_cm >= LINEAR_MIN_CM:
-                    step = min(LINEAR_MAX_CM, travel_cm)
-                    self.apply_command("forward", step, speed)
-                    travel_cm -= step
-            self._turn_by_delta(anchor["heading_deg"] - cur_heading, speed)
+            self._move_toward_target_avoiding_obstacles(
+                target_x=float(anchor["x_m"]),
+                target_y=float(anchor["y_m"]),
+                stop_distance_m=0.0,
+                speed=speed,
+            )
+            with self._lock:
+                cur_heading = self.heading_deg
+            self._turn_by_delta(float(anchor["heading_deg"]) - cur_heading, speed)
             self.apply_command("stop", 0, speed)
 
         with self._lock:

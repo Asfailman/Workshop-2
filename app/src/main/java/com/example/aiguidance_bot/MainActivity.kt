@@ -46,6 +46,7 @@ import com.example.aiguidance_bot.ui.ChatAdapter
 import com.example.aiguidance_bot.ui.ChatViewModel
 import com.example.aiguidance_bot.ui.RobotCameraActivity
 import com.example.aiguidance_bot.utils.CampusSpeechCorrector
+import com.example.aiguidance_bot.utils.LanguageHelper
 import com.example.aiguidance_bot.utils.SpeechSanitizer
 import com.example.aiguidance_bot.utils.StepPreviewHelper
 import com.example.aiguidance_bot.utils.WavRecorder
@@ -118,6 +119,8 @@ class MainActivity : AppCompatActivity() {
     private var handGestureDetector: HandGestureDetector? = null
     private var isRobotWatchActive = false
     private var isHandlingSummon = false
+    private var hasAutoStartedCameraStream = false
+    private var healthCheckJob: Job? = null
     private var isInSummonedConversation = false
     private var hasAskedQuestionInSummon = false
     private var wasLoadingMessages = false
@@ -645,6 +648,12 @@ class MainActivity : AppCompatActivity() {
         val speechText = sanitizeForSpeech(rawText).take(3900)
         if (speechText.isBlank()) return
         if (isTtsReady) {
+            val mode = PreferencesHelper.getLanguageMode(this)
+            val targetLocale = LanguageHelper.resolveTtsLocale(mode, speechText)
+            val langStatus = textToSpeech.setLanguage(targetLocale)
+            if (langStatus == TextToSpeech.LANG_MISSING_DATA || langStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+                textToSpeech.setLanguage(Locale.forLanguageTag(BuildConfig.SPEECH_LOCALE))
+            }
             textToSpeech.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         }
     }
@@ -710,6 +719,44 @@ class MainActivity : AppCompatActivity() {
         val btnMenu = findViewById<ImageView>(R.id.btnMenu)
         val btnRobotCamera = findViewById<ImageView>(R.id.btnRobotCamera)
         val tvHeaderSubtitle = findViewById<TextView>(R.id.tvHeaderSubtitle)
+        val tvLanguageToggle = findViewById<TextView>(R.id.tvLanguageToggle)
+        val initialLang = PreferencesHelper.getLanguageMode(this)
+        chatViewModel.preferredLanguage = initialLang
+        tvLanguageToggle.text = LanguageHelper.badgeLabel(initialLang)
+        tvLanguageToggle.setOnClickListener {
+            val next = LanguageHelper.nextMode(PreferencesHelper.getLanguageMode(this))
+            PreferencesHelper.setLanguageMode(this, next)
+            chatViewModel.preferredLanguage = next
+            tvLanguageToggle.text = LanguageHelper.badgeLabel(next)
+            val labelDesc = when (next) {
+                LanguageHelper.MODE_MS -> "Bahasa Melayu (BM)"
+                LanguageHelper.MODE_EN -> "English (EN)"
+                else -> "Auto (BM / EN)"
+            }
+            Toast.makeText(this, "Language: $labelDesc", Toast.LENGTH_SHORT).show()
+        }
+        val tvConnectionStatus = findViewById<TextView>(R.id.tvConnectionStatus)
+        tvConnectionStatus.setOnClickListener {
+            tvConnectionStatus.text = "● Checking"
+            tvConnectionStatus.setTextColor(Color.parseColor("#E0F2FE"))
+            chatViewModel.refreshBackendHealth()
+        }
+        chatViewModel.isBackendOnline.observe(this) { online ->
+            when (online) {
+                true -> {
+                    tvConnectionStatus.text = "● Online"
+                    tvConnectionStatus.setTextColor(Color.parseColor("#34D399"))
+                }
+                false -> {
+                    tvConnectionStatus.text = "● Offline"
+                    tvConnectionStatus.setTextColor(Color.parseColor("#FBBF24"))
+                }
+                null -> {
+                    tvConnectionStatus.text = "● Checking"
+                    tvConnectionStatus.setTextColor(Color.parseColor("#E0F2FE"))
+                }
+            }
+        }
         val btnAdd = findViewById<ImageView>(R.id.btnAdd)
         val progressBar = findViewById<ProgressBar>(R.id.progressBar)
         cardGestureWatch = findViewById(R.id.cardGestureWatch)
@@ -1015,6 +1062,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        healthCheckJob?.cancel()
+        healthCheckJob = null
         stopSplashWelcomeLoop()
         stopSpeech()
         super.onPause()
@@ -1022,8 +1071,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        healthCheckJob?.cancel()
+        healthCheckJob = lifecycleScope.launch {
+            while (isActive) {
+                chatViewModel.refreshBackendHealth()
+                delay(10_000L)
+            }
+        }
         if (isRobotWatchActive && !isHandlingSummon) {
             startSplashWelcomeLoop()
+        } else if (!BuildConfig.IS_ADMIN && !hasAutoStartedCameraStream && !isInSummonedConversation && !isHandlingSummon) {
+            hasAutoStartedCameraStream = true
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                startRobotWatchMode(showToast = false)
+            } else {
+                cameraWatchPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
         }
     }
 
@@ -1060,10 +1125,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startRobotWatchMode() {
+    private fun startRobotWatchMode(showToast: Boolean = true) {
         val detector = handGestureDetector ?: HandGestureDetector(
             context = this,
-            onHandRaised = { event -> handleHandSummon(event) },
+            onHandRaised = { event ->
+                if (isRobotWatchActive) {
+                    handleHandSummon(event)
+                }
+            },
             onStatusUpdate = { statusText, handDetected ->
                 runOnUiThread {
                     if (::tvGestureWatchStatus.isInitialized) {
@@ -1081,7 +1150,7 @@ class MainActivity : AppCompatActivity() {
             },
             onFrameBitmap = { bitmap ->
                 TabletCameraStreamer.publishBitmap(bitmap)
-                if (isRobotWatchActive && !isHandlingSummon) {
+                if (isRobotWatchActive || isHandlingSummon || isInSummonedConversation) {
                     obstacleAnalyzer.analyzeBitmap(bitmap)
                 }
             }
@@ -1102,19 +1171,27 @@ class MainActivity : AppCompatActivity() {
             }
         }
         detector.start(this, previewView = if (::previewGestureCam.isInitialized) previewGestureCam else null)
-        Toast.makeText(this, "Gesture Watch ON: raise hand to summon robot", Toast.LENGTH_SHORT).show()
+        if (showToast) {
+            Toast.makeText(this, "Gesture Watch ON: raise hand to summon robot", Toast.LENGTH_SHORT).show()
+        }
     }
 
-    private fun stopRobotWatchMode(resetSummonFlag: Boolean = true, hideSplash: Boolean = true) {
+    private fun stopRobotWatchMode(
+        resetSummonFlag: Boolean = true,
+        hideSplash: Boolean = true,
+        keepCameraStreamAlive: Boolean = false
+    ) {
         isRobotWatchActive = false
         stopSplashWelcomeLoop()
         stopSpeech()
         obstacleAnalyzer.reset()
-        TabletCameraStreamer.stop()
+        if (!keepCameraStreamAlive) {
+            TabletCameraStreamer.stop()
+            handGestureDetector?.stop()
+        }
         if (resetSummonFlag) {
             isHandlingSummon = false
         }
-        handGestureDetector?.stop()
         if (::cardGestureWatch.isInitialized) {
             cardGestureWatch.visibility = View.GONE
         }
@@ -1189,7 +1266,11 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread {
             if (isHandlingSummon) return@runOnUiThread
             isHandlingSummon = true
-            stopRobotWatchMode(resetSummonFlag = false, hideSplash = false)
+            stopRobotWatchMode(
+                resetSummonFlag = false,
+                hideSplash = false,
+                keepCameraStreamAlive = true
+            )
             updateRobotSplash(RobotScreenState.APPROACHING)
             Toast.makeText(this, "🖐️ Open Palm detected! Coming to you now...", Toast.LENGTH_SHORT).show()
 
@@ -1200,6 +1281,8 @@ class MainActivity : AppCompatActivity() {
                         bearingDeg = event.bearingDeg,
                         estimatedDistanceCm = event.estimatedDistanceCm,
                         stopDistanceCm = 15.0,
+                        speed = 80,
+                        stepDelayS = 0.12,
                         gesture = "hands_up"
                     )
                     updateRobotSplash(RobotScreenState.CHATBOT)

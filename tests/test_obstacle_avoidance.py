@@ -150,3 +150,71 @@ def test_mock_bridge_obstacle_sensor_endpoint():
     assert body["front_distance_cm"] == 45.0
     assert body["left_clear"] is True
     assert body["right_clear"] is True
+
+
+def test_dispatch_commands_avoids_obstacle_with_sidestep():
+    from backend.services.robot_motion_service import RobotMotionService
+
+    sent = []
+    checks = iter([
+        {"blocked": True, "left_clear": True, "right_clear": True},
+        {"blocked": False, "left_clear": True, "right_clear": True},
+    ])
+
+    def fake_post(url, json=None, timeout=5):
+        sent.append(json)
+        return _FakeResponse(200, {"status": "ok", "pose": {"x_m": 0.5, "y_m": 0.0, "heading_deg": 0.0}})
+
+    svc = RobotMotionService()
+    res = svc.dispatch_commands(
+        [{"command": "forward", "amount": 30, "speed": 150}],
+        base_url="http://mock:8088",
+        http_post=fake_post,
+        obstacle_checker=lambda: next(checks, {"blocked": False}),
+    )
+
+    assert res["status"] == "dispatched"
+    assert res["avoidance_count"] == 1
+    assert [c["command"] for c in sent] == ["left", "forward", "right", "forward"]
+
+
+def test_mock_bridge_summon_and_return_avoid_obstacles():
+    import math
+
+    state = MockDamanState()
+    app = create_mock_bridge_app(state)
+    client = TestClient(app)
+
+    # Place an obstacle directly ahead at (0.8, 0.0) between robot (0, 0) and user (1.8, 0)
+    client.post(
+        "/sim/obstacles",
+        json={"obstacles": [{"x_m": 0.8, "y_m": 0.0, "radius_m": 0.25, "label": "chair"}]},
+    )
+
+    summon_resp = client.post(
+        "/sim/summon",
+        json={
+            "bearing_deg": 0.0,
+            "estimated_distance_cm": 180.0,
+            "stop_distance_cm": 15.0,
+            "speed": 80,
+            "gesture": "hands_up",
+        },
+    )
+    assert summon_resp.status_code == 200
+    snap = summon_resp.json()
+    # Robot should have sidestepped (y != 0) and reached near the user at x ~ 1.65m
+    assert any(abs(p["y_m"]) > 0.1 for p in snap["trail"])
+    dist_to_user = math.hypot(snap["target_user"]["x_m"] - snap["pose"]["x_m"], snap["target_user"]["y_m"] - snap["pose"]["y_m"])
+    assert dist_to_user <= 0.65
+
+    # Now place obstacle on the return leg and return to anchor (0, 0, heading 0)
+    client.post(
+        "/sim/obstacles",
+        json={"obstacles": [{"x_m": 0.8, "y_m": snap["pose"]["y_m"] * 0.5, "radius_m": 0.25, "label": "box"}]},
+    )
+    ret_resp = client.post("/sim/return", json={"speed": 120, "resume_patrol": False})
+    assert ret_resp.status_code == 200
+    ret_snap = ret_resp.json()
+    dist_to_anchor = math.hypot(ret_snap["pose"]["x_m"], ret_snap["pose"]["y_m"])
+    assert dist_to_anchor < 0.25

@@ -27,6 +27,17 @@ class ChatViewModel(
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> get() = _isLoading
 
+    private val _isBackendOnline = MutableLiveData<Boolean?>(null)
+    val isBackendOnline: LiveData<Boolean?> get() = _isBackendOnline
+
+    var preferredLanguage: String = "auto"
+
+    fun refreshBackendHealth() {
+        viewModelScope.launch {
+            _isBackendOnline.value = repository.checkBackendHealth()
+        }
+    }
+
     init {
         clearChat()
     }
@@ -146,7 +157,8 @@ class ChatViewModel(
 
         viewModelScope.launch {
             try {
-                val aiResponse = repository.getAiResponseDetailed(text)
+                val aiResponse = repository.getAiResponseDetailed(text, language = preferredLanguage)
+                _isBackendOnline.value = aiResponse.intent != "offline_fallback"
                 val aiMsg = createAiMessage(text, aiResponse)
 
                 val updatedList = _messages.value ?: mutableListOf()
@@ -159,7 +171,7 @@ class ChatViewModel(
     }
 
     suspend fun previewVoiceAudio(wavBytes: ByteArray): String {
-        val res = repository.sendVoicePreview(wavBytes)
+        val res = repository.sendVoicePreview(wavBytes, language = preferredLanguage)
         return (res.raw_transcript?.takeIf { it.isNotBlank() } ?: res.transcribed_text).orEmpty().trim()
     }
 
@@ -174,7 +186,11 @@ class ChatViewModel(
         viewModelScope.launch {
             try {
                 // Step 1 (API 1): Transcribe voice using Whisper via /chat/voice
-                val sttResponse = repository.sendVoiceAudio(audioFile, transcribeOnly = true)
+                val sttResponse = repository.sendVoiceAudio(
+                    audioFile,
+                    transcribeOnly = true,
+                    language = preferredLanguage
+                )
                 val rawTranscribed = sttResponse.transcribed_text?.trim().orEmpty()
 
                 if (rawTranscribed.isBlank()) {
@@ -197,7 +213,8 @@ class ChatViewModel(
                 _messages.value = withUserList
 
                 // Step 2 (API 2): Send transcribed text to /api/v1/assistant/query
-                val aiResponse = repository.getAiResponseDetailed(userText)
+                val aiResponse = repository.getAiResponseDetailed(userText, language = preferredLanguage)
+                _isBackendOnline.value = aiResponse.intent != "offline_fallback"
                 val aiMsg = createAiMessage(userText, aiResponse)
 
                 val finalList = _messages.value ?: mutableListOf()

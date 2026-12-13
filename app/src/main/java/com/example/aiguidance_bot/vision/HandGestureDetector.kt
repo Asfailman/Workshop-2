@@ -179,8 +179,36 @@ class HandGestureDetector(
         val plane = imageProxy.planes[0]
         val buffer = plane.buffer
         buffer.rewind()
-        val raw = Bitmap.createBitmap(imageProxy.width, imageProxy.height, Bitmap.Config.ARGB_8888)
-        raw.copyPixelsFromBuffer(buffer)
+        val width = imageProxy.width
+        val height = imageProxy.height
+        val pixelStride = plane.pixelStride.coerceAtLeast(4)
+        val rowStride = plane.rowStride
+        val rowBytes = width * pixelStride
+
+        val raw: Bitmap = if (rowStride == rowBytes) {
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+                copyPixelsFromBuffer(buffer)
+            }
+        } else if (rowStride > rowBytes && (rowStride - rowBytes) % pixelStride == 0) {
+            val paddedWidth = rowStride / pixelStride
+            val padded = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888)
+            padded.copyPixelsFromBuffer(buffer)
+            val cropped = Bitmap.createBitmap(padded, 0, 0, width, height)
+            padded.recycle()
+            cropped
+        } else {
+            val tight = java.nio.ByteBuffer.allocateDirect(rowBytes * height)
+            val rowBuf = ByteArray(rowBytes)
+            for (row in 0 until height) {
+                buffer.position(row * rowStride)
+                buffer.get(rowBuf, 0, rowBytes)
+                tight.put(rowBuf)
+            }
+            tight.rewind()
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+                copyPixelsFromBuffer(tight)
+            }
+        }
 
         val rotation = imageProxy.imageInfo.rotationDegrees
         if (rotation == 0) return raw

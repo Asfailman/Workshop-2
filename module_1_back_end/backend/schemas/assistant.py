@@ -12,6 +12,7 @@ class AssistantQueryRequest(BaseModel):
     message: str = Field(..., description="Natural language query from user")
     session_id: str = Field(default="default", description="Conversation session ID for multi-turn context")
     current_location_id: Optional[str] = Field(default="", description="Current location ID of the robot/user")
+    language: Optional[str] = Field(default="auto", description="Preferred language hint (auto, en, ms)")
 
 
 class AssistantQueryResponse(BaseModel):

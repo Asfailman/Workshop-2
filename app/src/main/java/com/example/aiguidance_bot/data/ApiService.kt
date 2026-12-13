@@ -2,8 +2,10 @@ package com.example.aiguidance_bot.data
 
 import com.example.aiguidance_bot.BuildConfig
 import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -30,28 +32,79 @@ class ApiService {
         .callTimeout(10, TimeUnit.SECONDS)
         .build()
 
+    private val healthClient = OkHttpClient.Builder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(3, TimeUnit.SECONDS)
+        .callTimeout(4, TimeUnit.SECONDS)
+        .build()
+
     private val gson = Gson()
 
     companion object {
         private const val DEFAULT_BACKEND_URL = "https://dazzling-endurance-huddle.ngrok-free.dev"
     }
 
-    private fun endpoint(path: String): String {
-        val baseUrl = BuildConfig.WORKSHOP_BACKEND_URL.trim().trimEnd('/').ifEmpty {
+    private fun baseBackendUrl(): String {
+        return BuildConfig.WORKSHOP_BACKEND_URL.trim().trimEnd('/').ifEmpty {
             DEFAULT_BACKEND_URL
         }
-        return "$baseUrl/api/v1/assistant/$path"
     }
+
+    private fun endpoint(path: String): String {
+        return "${baseBackendUrl()}/api/v1/assistant/$path"
+    }
+
+    suspend fun checkHealth(): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder()
+                .url("${baseBackendUrl()}/api/v1/health")
+                .addHeader("ngrok-skip-browser-warning", "true")
+                .get()
+                .build()
+            healthClient.newCall(request).execute().use { response ->
+                response.isSuccessful
+            }
+        }.getOrDefault(false)
+    }
+
+    suspend fun fetchDestinations(query: String = ""): List<BackendDestinationDto> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val urlBuilder = "${baseBackendUrl()}/api/v1/destinations/"
+                    .toHttpUrlOrNull()
+                    ?.newBuilder()
+                    ?: return@withContext emptyList()
+                if (query.isNotBlank()) {
+                    urlBuilder.addQueryParameter("query", query.trim())
+                }
+                val request = Request.Builder()
+                    .url(urlBuilder.build())
+                    .addHeader("ngrok-skip-browser-warning", "true")
+                    .get()
+                    .build()
+                healthClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext emptyList()
+                    val body = response.body?.string().orEmpty()
+                    if (body.isBlank()) return@withContext emptyList()
+                    val listType = object : TypeToken<List<BackendDestinationDto>>() {}.type
+                    gson.fromJson<List<BackendDestinationDto>>(body, listType) ?: emptyList()
+                }
+            }.getOrDefault(emptyList())
+        }
 
     suspend fun sendMessage(prompt: String): String = sendMessageDetailed(prompt).reply
 
-    suspend fun sendMessageDetailed(prompt: String): AssistantQueryResponse =
+    suspend fun sendMessageDetailed(
+        prompt: String,
+        language: String = "auto"
+    ): AssistantQueryResponse =
         withContext(Dispatchers.IO) {
             try {
                 val requestData = AssistantQueryRequest(
                     session_id = "android_session",
                     message = prompt,
-                    current_location_id = "MAIN_ENTRANCE"
+                    current_location_id = "MAIN_ENTRANCE",
+                    language = language
                 )
 
                 val jsonBody = gson.toJson(requestData)
@@ -81,42 +134,43 @@ class ApiService {
                     )
                 }
             } catch (e: Exception) {
-                AssistantQueryResponse(
-                    reply = "Unable to connect to the guidance backend: " +
-                            (e.message ?: "Unknown error"),
-                    error = e.message
-                )
+                LocalFallbackResponder.buildFallbackResponse(prompt, e.message)
             }
         }
 
     suspend fun sendVoiceFile(
         audioFile: File,
-        transcribeOnly: Boolean = true
+        transcribeOnly: Boolean = true,
+        language: String = "auto"
     ): AssistantVoiceResponse =
         sendVoiceRequestBody(
             filename = audioFile.name,
             fileBody = audioFile.asRequestBody("audio/wav".toMediaType()),
             transcribeOnly = transcribeOnly,
-            isPreview = false
+            isPreview = false,
+            language = language
         )
 
     suspend fun sendVoiceBytes(
         wavBytes: ByteArray,
         transcribeOnly: Boolean = true,
-        isPreview: Boolean = true
+        isPreview: Boolean = true,
+        language: String = "auto"
     ): AssistantVoiceResponse =
         sendVoiceRequestBody(
             filename = if (isPreview) "preview.wav" else "recording.wav",
             fileBody = wavBytes.toRequestBody("audio/wav".toMediaType()),
             transcribeOnly = transcribeOnly,
-            isPreview = isPreview
+            isPreview = isPreview,
+            language = language
         )
 
     private suspend fun sendVoiceRequestBody(
         filename: String,
         fileBody: okhttp3.RequestBody,
         transcribeOnly: Boolean,
-        isPreview: Boolean
+        isPreview: Boolean,
+        language: String = "auto"
     ): AssistantVoiceResponse =
         withContext(Dispatchers.IO) {
             try {
@@ -125,7 +179,7 @@ class ApiService {
                     .setType(MultipartBody.FORM)
                     .addFormDataPart("session_id", "android_session")
                     .addFormDataPart("current_location_id", "MAIN_ENTRANCE")
-                    .addFormDataPart("language", "auto")
+                    .addFormDataPart("language", language)
                     .addFormDataPart("transcribe_only", transcribeOnly.toString())
                     .addFormDataPart("is_preview", isPreview.toString())
                     .addFormDataPart("file", filename, fileBody)
@@ -165,10 +219,21 @@ data class AssistantVoiceResponse(
     val stt_duration_ms: Float? = null
 )
 
+data class BackendDestinationDto(
+    val id: String = "",
+    val name: String = "",
+    val building: String = "",
+    val floor: Int? = null,
+    val level: Int? = null,
+    val category: String = "",
+    val description: String? = null
+)
+
 data class AssistantQueryRequest(
     val session_id: String,
     val message: String,
-    val current_location_id: String
+    val current_location_id: String,
+    val language: String = "auto"
 )
 
 data class RouteStepDto(

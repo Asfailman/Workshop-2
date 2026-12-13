@@ -23,13 +23,28 @@ import com.example.aiguidance_bot.data.DirectionStep
  */
 object StepPreviewHelper {
 
+    fun buildAssetCandidates(step: DirectionStep): List<String> {
+        val candidates = linkedSetOf<String>()
+        val img = step.image.trim().removePrefix("step_photos/")
+        if (img.isNotBlank()) {
+            candidates.add("step_photos/$img")
+            if (img.endsWith(".jpg", ignoreCase = true)) {
+                candidates.add("step_photos/${img.dropLast(4)}.png")
+            } else if (!img.contains('.')) {
+                candidates.add("step_photos/$img.jpg")
+                candidates.add("step_photos/$img.png")
+            }
+        }
+        val normalizedNode = step.nodeId.trim().lowercase().replace('-', '_')
+        if (normalizedNode.isNotBlank()) {
+            candidates.add("step_photos/$normalizedNode.jpg")
+            candidates.add("step_photos/$normalizedNode.png")
+        }
+        return candidates.toList()
+    }
+
     fun loadOrRenderPreview(context: Context, step: DirectionStep): Bitmap {
-        val candidates = listOf(
-            "step_photos/${step.image}",
-            "step_photos/${step.image.replace(".jpg", ".png")}",
-            "step_photos/${step.nodeId.lowercase()}.jpg",
-            "step_photos/${step.nodeId.lowercase()}.png"
-        )
+        val candidates = buildAssetCandidates(step)
         for (path in candidates) {
             try {
                 context.assets.open(path).use { stream ->

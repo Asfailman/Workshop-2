@@ -210,20 +210,41 @@ class RobotMotionService:
         })
         return plan
 
+    def _send_single_command(
+        self,
+        endpoint: str,
+        post_fn: Callable[..., Any],
+        payload: Dict[str, Any],
+    ) -> Tuple[bool, Dict[str, Any], Optional[int], Optional[str]]:
+        try:
+            resp = post_fn(endpoint, json=payload, timeout=5)
+        except Exception as exc:
+            return False, {}, None, str(exc)
+
+        status_code = getattr(resp, "status_code", 200)
+        body = resp.json() if hasattr(resp, "json") else {}
+        if status_code >= 400:
+            detail = body.get("detail", f"HTTP {status_code}") if isinstance(body, dict) else f"HTTP {status_code}"
+            return False, body if isinstance(body, dict) else {}, status_code, detail
+        return True, body if isinstance(body, dict) else {}, status_code, None
+
     def dispatch_commands(
         self,
         commands: List[Dict[str, Any]],
         base_url: Optional[str] = None,
         step_delay_s: float = 0.0,
         http_post: Optional[Callable[..., Any]] = None,
+        obstacle_checker: Optional[Callable[[], Dict[str, Any]]] = None,
+        max_avoidance_attempts: int = 4,
     ) -> Dict[str, Any]:
-        """Send planned DAMAN commands sequentially to `/manual/base`."""
+        """Send planned DAMAN commands sequentially to `/manual/base` with optional obstacle avoidance."""
         target_base = (base_url or get_robot_base_url()).rstrip("/")
         endpoint = f"{target_base}/manual/base"
         post_fn = http_post or requests.post
 
         results: List[Dict[str, Any]] = []
         last_pose: Optional[Dict[str, Any]] = None
+        avoidance_count = 0
 
         for idx, cmd in enumerate(commands):
             payload = {
@@ -231,35 +252,87 @@ class RobotMotionService:
                 "amount": int(cmd.get("amount", 0)),
                 "speed": clamp_speed(int(cmd.get("speed", ROBOT_DEFAULT_SPEED))),
             }
-            try:
-                resp = post_fn(endpoint, json=payload, timeout=5)
-            except Exception as exc:
-                return {
-                    "status": "error",
-                    "target_url": endpoint,
-                    "executed_count": len(results),
-                    "total_commands": len(commands),
-                    "error": f"Failed at command #{idx + 1} ({payload['command']}): {exc}",
-                    "results": results,
-                    "last_pose": last_pose,
-                }
 
-            status_code = getattr(resp, "status_code", 200)
-            body = resp.json() if hasattr(resp, "json") else {}
-            if status_code >= 400:
+            if payload["command"] == "forward" and obstacle_checker is not None:
+                obs = obstacle_checker() or {}
+                attempts = 0
+                while obs.get("blocked") and attempts < max_avoidance_attempts:
+                    left_clear = bool(obs.get("left_clear", True))
+                    right_clear = bool(obs.get("right_clear", True))
+                    if not left_clear and not right_clear:
+                        self._send_single_command(
+                            endpoint, post_fn, {"command": "stop", "amount": 0, "speed": payload["speed"]}
+                        )
+                        return {
+                            "status": "blocked",
+                            "target_url": endpoint,
+                            "executed_count": len(results),
+                            "total_commands": len(commands),
+                            "avoidance_count": avoidance_count,
+                            "error": "Obstacle blocking front, left, and right.",
+                            "results": results,
+                            "last_pose": last_pose,
+                        }
+
+                    turn_out = "left" if left_clear else "right"
+                    turn_back = "right" if turn_out == "left" else "left"
+                    detour_cmds = [
+                        {"command": turn_out, "amount": 45, "speed": payload["speed"]},
+                        {"command": "forward", "amount": 45, "speed": payload["speed"]},
+                        {"command": turn_back, "amount": 45, "speed": payload["speed"]},
+                    ]
+                    for d_cmd in detour_cmds:
+                        ok, d_body, d_status, d_err = self._send_single_command(endpoint, post_fn, d_cmd)
+                        if not ok:
+                            return {
+                                "status": "rejected" if d_status else "error",
+                                "target_url": endpoint,
+                                "http_status": d_status,
+                                "executed_count": len(results),
+                                "total_commands": len(commands),
+                                "avoidance_count": avoidance_count,
+                                "error": f"Avoidance failed: {d_err}",
+                                "results": results,
+                                "last_pose": last_pose,
+                            }
+                        results.append(d_body)
+                        if "pose" in d_body:
+                            last_pose = d_body["pose"]
+                    avoidance_count += 1
+                    attempts += 1
+                    obs = obstacle_checker() or {}
+
+                if obs.get("blocked"):
+                    self._send_single_command(
+                        endpoint, post_fn, {"command": "stop", "amount": 0, "speed": payload["speed"]}
+                    )
+                    return {
+                        "status": "blocked",
+                        "target_url": endpoint,
+                        "executed_count": len(results),
+                        "total_commands": len(commands),
+                        "avoidance_count": avoidance_count,
+                        "error": "Obstacle remained in path after max avoidance attempts.",
+                        "results": results,
+                        "last_pose": last_pose,
+                    }
+
+            ok, body, status_code, err = self._send_single_command(endpoint, post_fn, payload)
+            if not ok:
                 return {
-                    "status": "rejected",
+                    "status": "rejected" if status_code else "error",
                     "target_url": endpoint,
                     "http_status": status_code,
                     "executed_count": len(results),
                     "total_commands": len(commands),
-                    "error": body.get("detail", f"HTTP {status_code}"),
+                    "avoidance_count": avoidance_count,
+                    "error": f"Failed at command #{idx + 1} ({payload['command']}): {err}" if not status_code else err,
                     "results": results,
                     "last_pose": last_pose,
                 }
 
             results.append(body)
-            if isinstance(body, dict) and "pose" in body:
+            if "pose" in body:
                 last_pose = body["pose"]
 
             if step_delay_s > 0 and idx < len(commands) - 1:
@@ -271,6 +344,7 @@ class RobotMotionService:
             "target_url": endpoint,
             "executed_count": len(results),
             "total_commands": len(commands),
+            "avoidance_count": avoidance_count,
             "last_pose": last_pose,
             "results": results,
         }

@@ -95,6 +95,9 @@ async def dispatch_robot_motion(req: RobotDispatchRequest):
     dispatch_result = robot_motion_service.dispatch_commands(
         plan["commands"],
         step_delay_s=req.step_delay_s,
+        obstacle_checker=lambda: robot_patrol_service._check_obstacle(
+            get_robot_base_url().rstrip("/"), requests.get
+        ),
     )
     return {"plan": plan, "dispatch": dispatch_result}
 
@@ -294,9 +297,21 @@ async def trigger_robot_gesture(req: RobotGestureRequest):
 @router.post("/summon")
 async def summon_robot_to_user(req: RobotSummonRequest):
     """Stop any active patrol, save anchor pose, approach user to within `stop_distance_cm`, and gesture."""
-    anchor_info = robot_patrol_service.save_summon_anchor()
+    live_sim_pose = None
+    if ROBOT_MODE == "simulation":
+        try:
+            sim_state_resp = requests.get(f"{get_robot_base_url().rstrip('/')}/sim/state", timeout=2)
+            if getattr(sim_state_resp, "status_code", 500) < 400:
+                sim_data = sim_state_resp.json()
+                if isinstance(sim_data, dict) and sim_data.get("pose"):
+                    live_sim_pose = sim_data["pose"]
+                    robot_patrol_service._last_pose = live_sim_pose
+        except Exception:
+            pass
+
+    anchor_info = robot_patrol_service.save_summon_anchor(anchor_pose=live_sim_pose)
+    patrol_status = robot_patrol_service.stop_patrol()
     if req.dry_run:
-        patrol_status = robot_patrol_service.stop_patrol()
         plan = robot_motion_service.plan_user_approach(
             bearing_deg=req.bearing_deg,
             estimated_distance_cm=req.estimated_distance_cm,
@@ -337,7 +352,7 @@ async def summon_robot_to_user(req: RobotSummonRequest):
                     robot_patrol_service._last_pose = sim_state["pose"]
                 return {
                     "anchor": anchor_info,
-                    "patrol": robot_patrol_service.get_patrol_status(),
+                    "patrol": patrol_status,
                     "plan": plan,
                     "dispatch": {"status": "dispatched", "mode": "SIMULATION", "sim_state": sim_state},
                     "gesture": {"status": "dispatched", "gesture": req.gesture},
@@ -345,11 +360,12 @@ async def summon_robot_to_user(req: RobotSummonRequest):
         except Exception:
             pass
 
-    patrol_status = robot_patrol_service.stop_patrol()
-
     dispatch_result = robot_motion_service.dispatch_commands(
         plan["commands"],
         step_delay_s=req.step_delay_s,
+        obstacle_checker=lambda: robot_patrol_service._check_obstacle(
+            get_robot_base_url().rstrip("/"), requests.get
+        ),
     )
     if isinstance(dispatch_result, dict) and dispatch_result.get("last_pose"):
         robot_patrol_service._last_pose = dispatch_result["last_pose"]
@@ -383,17 +399,27 @@ async def return_robot_to_patrol(req: RobotReturnRequest):
 
     if ROBOT_MODE == "simulation":
         try:
+            resume_name, resume_step_idx = robot_patrol_service.consume_summon_resume()
+            sim_should_resume = bool(req.resume_patrol and not resume_name)
             sim_resp = requests.post(
                 f"{get_robot_base_url().rstrip('/')}/sim/return",
-                json={"speed": req.speed, "resume_patrol": req.resume_patrol},
+                json={"speed": req.speed, "resume_patrol": sim_should_resume},
                 timeout=8,
             )
             if getattr(sim_resp, "status_code", 500) < 400:
-                robot_patrol_service.clear_summon_anchor()
+                sim_state = sim_resp.json()
+                if isinstance(sim_state, dict) and sim_state.get("pose"):
+                    robot_patrol_service._last_pose = sim_state["pose"]
+                resumed_patrol = None
+                if req.resume_patrol and resume_name:
+                    resumed_patrol = robot_patrol_service.start_patrol(
+                        name=resume_name,
+                        start_step_index=resume_step_idx,
+                    )
                 return {
                     "plan": plan,
-                    "dispatch": {"status": "dispatched", "mode": "SIMULATION", "sim_state": sim_resp.json()},
-                    "resumed_patrol": None,
+                    "dispatch": {"status": "dispatched", "mode": "SIMULATION", "sim_state": sim_state},
+                    "resumed_patrol": resumed_patrol,
                 }
         except Exception:
             pass
@@ -401,11 +427,17 @@ async def return_robot_to_patrol(req: RobotReturnRequest):
     dispatch_result = robot_motion_service.dispatch_commands(
         plan["commands"],
         step_delay_s=req.step_delay_s,
+        obstacle_checker=lambda: robot_patrol_service._check_obstacle(
+            get_robot_base_url().rstrip("/"), requests.get
+        ),
     )
-    resume_name = robot_patrol_service.clear_summon_anchor()
+    resume_name, resume_step_idx = robot_patrol_service.consume_summon_resume()
     resumed_patrol = None
     if req.resume_patrol and resume_name:
-        resumed_patrol = robot_patrol_service.start_patrol(name=resume_name)
+        resumed_patrol = robot_patrol_service.start_patrol(
+            name=resume_name,
+            start_step_index=resume_step_idx,
+        )
     return {
         "plan": plan,
         "dispatch": dispatch_result,

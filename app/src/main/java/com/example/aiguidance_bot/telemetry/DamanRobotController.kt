@@ -407,14 +407,18 @@ class DamanRobotController(
         bearingDeg: Double,
         estimatedDistanceCm: Double,
         stopDistanceCm: Double = 15.0,
+        speed: Int = 80,
+        stepDelayS: Double = 0.12,
         gesture: String = "hands_up",
         dryRun: Boolean = false
     ): Result<JSONObject> {
+        val safeSpeed = DamanWaypointPlanner.clampSpeed(speed)
         val body = JSONObject()
             .put("bearing_deg", bearingDeg)
             .put("estimated_distance_cm", estimatedDistanceCm)
             .put("stop_distance_cm", stopDistanceCm)
-            .put("speed", defaultSpeed)
+            .put("speed", safeSpeed)
+            .put("step_delay_s", stepDelayS)
             .put("gesture", gesture)
             .put("dry_run", dryRun)
         val backendRes = postBackendJson("summon", body)
