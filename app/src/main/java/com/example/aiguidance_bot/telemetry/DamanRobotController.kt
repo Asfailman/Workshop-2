@@ -183,27 +183,28 @@ object DamanWaypointPlanner {
  */
 class DamanRobotController(
     private val baseUrlProvider: () -> String,
-    private val backendBaseUrl: String = BuildConfig.WORKSHOP_BACKEND_URL,
+    private val backendBaseUrlProvider: () -> String = { BuildConfig.WORKSHOP_BACKEND_URL },
     private val defaultSpeed: Int = DEFAULT_SPEED
 ) {
     constructor(
         baseUrl: String = BuildConfig.ROBOT_BRIDGE_URL,
         backendBaseUrl: String = BuildConfig.WORKSHOP_BACKEND_URL,
         defaultSpeed: Int = DEFAULT_SPEED
-    ) : this({ baseUrl }, backendBaseUrl, defaultSpeed)
+    ) : this({ baseUrl }, { backendBaseUrl }, defaultSpeed)
     companion object {
         const val DEFAULT_SPEED = 200
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(3, TimeUnit.SECONDS)
-        .writeTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .callTimeout(30, TimeUnit.SECONDS)
         .build()
 
     private fun backendRobotUrl(path: String): String {
-        val base = backendBaseUrl.trim().trimEnd('/')
+        val base = backendBaseUrlProvider().trim().trimEnd('/')
         return "$base/api/v1/robot/$path"
     }
 

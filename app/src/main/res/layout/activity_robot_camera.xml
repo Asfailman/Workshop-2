@@ -55,6 +55,20 @@
         </LinearLayout>
 
         <Button
+            android:id="@+id/btnToggleMiniMap"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="Map"
+            android:textAllCaps="false"
+            android:textColor="#34D399"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <Button
             android:id="@+id/btnSetCameraUrl"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
@@ -131,6 +145,36 @@
                 android:text="Insert your robot stream URL in gradle.properties (robotCameraUrl=) or tap 'URL' above to connect now."
                 android:textColor="#94A3B8"
                 android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Admin 2D Mini-Map Overlay (Live Robot Pose + Recorded Path) -->
+        <LinearLayout
+            android:id="@+id/cardMiniMap"
+            android:layout_width="188dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="10dp"
+            android:background="#CC0F172A"
+            android:orientation="vertical"
+            android:padding="6dp"
+            android:visibility="gone">
+
+            <com.example.aiguidance_bot.ui.MiniMapView
+                android:id="@+id/miniMapView"
+                android:layout_width="match_parent"
+                android:layout_height="146dp" />
+
+            <TextView
+                android:id="@+id/tvMiniMapPose"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center"
+                android:maxLines="2"
+                android:text="Pose: (0.00, 0.00) • 0°\nDist: 0.0m"
+                android:textColor="#E2E8F0"
+                android:textSize="10sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </FrameLayout>
 
@@ -228,28 +272,56 @@
                 android:id="@+id/btnRecordRoute"
                 android:layout_width="0dp"
                 android:layout_height="40dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginEnd="3dp"
                 android:layout_weight="1"
-                android:backgroundTint="#DC2626"
+                android:backgroundTint="#334155"
                 android:maxLines="1"
-                android:text="● Record Path"
+                android:text="● Record"
                 android:textAllCaps="false"
                 android:textColor="@android:color/white"
-                android:textSize="13sp"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnPatrolLoopToggle"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:backgroundTint="#0F766E"
+                android:maxLines="1"
+                android:text="▶ Patrol"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <Button
                 android:id="@+id/btnSavedRoutes"
                 android:layout_width="0dp"
                 android:layout_height="40dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="0.8"
                 android:backgroundTint="#334155"
                 android:maxLines="1"
-                android:text="Saved Paths"
+                android:text="Saved"
                 android:textAllCaps="false"
                 android:textColor="@android:color/white"
-                android:textSize="13sp"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnAdminEStop"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="3dp"
+                android:layout_weight="0.95"
+                android:backgroundTint="#DC2626"
+                android:maxLines="1"
+                android:text="E-STOP"
+                android:textAllCaps="true"
+                android:textColor="@android:color/white"
+                android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 

@@ -42,6 +42,9 @@ $env:JAVA_HOME = "C:\Users\user\.jdks\jbr-21.0.11"
 2. **Admin Phone / Tablet (`admin` APK)**:
    - Install `app/build/outputs/apk/admin/debug/app-admin-debug.apk`.
    - Tap **URL** and enter:
-     - **Robot Tablet Camera URL**: `http://<TABLET_IP>:8090/video_feed`
-     - **Robot Bridge Control URL**: `http://192.168.1.50:8088`
-   - Test **Front / Back / Left / Right** in an open area with the rear **Emergency Stop Switch** within reach.
+     - **Robot Tablet Camera URL**: `http://<TABLET_IP>:8090/video_feed` (auto-reloads & reconnects every 3s)
+     - **Robot Bridge Control URL**: `http://192.168.1.50:8088` *(or `http://<PC_IP>:8088` in simulation)*
+     - **FastAPI Backend URL**: `http://<PC_IP>:8000` *(or your `ngrok` URL)*
+   - Tap **Map** to toggle the **2D Mini-Map** showing live `(x, y)` pose, `1sq` scale, total distance, `0,0` origin, and the `A` start position of your recorded patrol.
+   - Use **● Record** → **Closed-Loop Patrol (`A → B → C → D → A`)** and drive with **Front / Back / Left / Right**, then tap **■ Close Loop** to auto-connect `D → A`.
+   - Use **▶ Patrol / ■ Stop** to start/stop repeating a saved loop, and **E-STOP** (with the physical Emergency Stop Switch within reach) to halt all movement immediately.

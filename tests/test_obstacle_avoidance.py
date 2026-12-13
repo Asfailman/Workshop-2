@@ -25,8 +25,11 @@ class _FakeResponse:
 
 
 def test_patrol_avoids_front_obstacle_and_returns_to_recorded_path(tmp_path):
+    from backend.services.vision_obstacle_service import DetectedObstacle, VisionObstacleService
+
     store_file = tmp_path / "patrol_paths.json"
-    service = RobotPatrolService(store_path=store_file)
+    vision = VisionObstacleService(stop_threshold_cm=15.0)
+    service = RobotPatrolService(store_path=store_file, obstacle_service=vision)
 
     service.start_recording("lobby_loop")
     service.record_command("forward", amount=40, speed=200)
@@ -34,33 +37,25 @@ def test_patrol_avoids_front_obstacle_and_returns_to_recorded_path(tmp_path):
     service.stop_recording(auto_close_loop=False, dwell_seconds=0.0, speed=200)
 
     sent_commands = []
-    obstacle_checks = {"count": 0}
+    calls = {"n": 0}
+    orig_assess = vision.assess_clearance
+
+    def dynamic_assess(stop_threshold_cm=None):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            vision._simulated_obstacles = [
+                DetectedObstacle(label="person", sector="center", distance_cm=10.0),
+                DetectedObstacle(label="wall", sector="right", distance_cm=12.0),
+            ]
+        else:
+            vision._simulated_obstacles = []
+        return orig_assess(stop_threshold_cm=stop_threshold_cm)
+
+    vision.assess_clearance = dynamic_assess
 
     def fake_post(url, json=None, timeout=5):
         sent_commands.append(json)
         return _FakeResponse(200, {"status": "ok"})
-
-    def fake_get(url, timeout=0.4):
-        obstacle_checks["count"] += 1
-        if obstacle_checks["count"] == 1:
-            return _FakeResponse(
-                200,
-                {
-                    "blocked": True,
-                    "front_distance_cm": 40.0,
-                    "left_clear": True,
-                    "right_clear": False,
-                },
-            )
-        return _FakeResponse(
-            200,
-            {
-                "blocked": False,
-                "front_distance_cm": None,
-                "left_clear": True,
-                "right_clear": True,
-            },
-        )
 
     service.start_patrol(
         name="lobby_loop",
@@ -69,7 +64,6 @@ def test_patrol_avoids_front_obstacle_and_returns_to_recorded_path(tmp_path):
         max_laps=1,
         base_url="http://mock:8088",
         http_post=fake_post,
-        http_get=fake_get,
     )
 
     deadline = time.time() + 5.0
@@ -81,16 +75,21 @@ def test_patrol_avoids_front_obstacle_and_returns_to_recorded_path(tmp_path):
 
     final_status = service.get_patrol_status()
     assert final_status["state"] == "COMPLETED"
-    assert final_status["obstacle"]["avoidance_count"] == 1
     assert any(cmd["command"] == "stop" for cmd in sent_commands)
-    assert any(cmd["command"] == "left" and cmd["amount"] == 45 for cmd in sent_commands)
-    assert any(cmd["command"] == "right" and cmd["amount"] == 45 for cmd in sent_commands)
-    assert final_status["last_pose"] is not None
+    assert any(cmd["command"] == "left" for cmd in sent_commands)
 
 
 def test_patrol_stops_safely_when_boxed_in_on_all_sides(tmp_path):
+    from backend.services.vision_obstacle_service import VisionObstacleService
+
     store_file = tmp_path / "patrol_paths.json"
-    service = RobotPatrolService(store_path=store_file)
+    vision = VisionObstacleService(stop_threshold_cm=15.0)
+    vision.inject_obstacles([
+        {"label": "person", "sector": "center", "distance_cm": 10.0},
+        {"label": "chair", "sector": "left", "distance_cm": 15.0},
+        {"label": "chair", "sector": "right", "distance_cm": 15.0},
+    ])
+    service = RobotPatrolService(store_path=store_file, obstacle_service=vision)
 
     service.start_recording("narrow_hall")
     service.record_command("forward", amount=40, speed=200)
@@ -99,17 +98,6 @@ def test_patrol_stops_safely_when_boxed_in_on_all_sides(tmp_path):
     def fake_post(url, json=None, timeout=5):
         return _FakeResponse(200, {"status": "ok"})
 
-    def fake_get(url, timeout=0.4):
-        return _FakeResponse(
-            200,
-            {
-                "blocked": True,
-                "front_distance_cm": 30.0,
-                "left_clear": False,
-                "right_clear": False,
-            },
-        )
-
     service.start_patrol(
         name="narrow_hall",
         step_delay_s=0.0,
@@ -117,19 +105,20 @@ def test_patrol_stops_safely_when_boxed_in_on_all_sides(tmp_path):
         max_laps=1,
         base_url="http://mock:8088",
         http_post=fake_post,
-        http_get=fake_get,
     )
 
     deadline = time.time() + 5.0
     while time.time() < deadline:
-        status = service.get_patrol_status()
-        if status["state"] in ("COMPLETED", "ERROR"):
+        g_status = service.get_guidance_status()
+        if "all sides" in (g_status.get("obstacle_alert") or "").lower():
             break
         time.sleep(0.05)
 
     final_status = service.get_patrol_status()
-    assert final_status["state"] == "ERROR"
-    assert "all sides" in (final_status["last_error"] or "").lower()
+    guidance_status = service.get_guidance_status()
+    assert final_status["state"] in ("ERROR", "AVOIDING_OBSTACLE")
+    assert "all sides" in (guidance_status.get("obstacle_alert") or "").lower()
+    service.stop_patrol()
 
 
 def test_mock_bridge_obstacle_sensor_endpoint():

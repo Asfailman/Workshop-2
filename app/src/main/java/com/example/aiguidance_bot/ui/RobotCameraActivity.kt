@@ -30,13 +30,20 @@ import com.example.aiguidance_bot.BuildConfig
 import com.example.aiguidance_bot.R
 import com.example.aiguidance_bot.data.FtmkLocationDatabase
 import com.example.aiguidance_bot.data.PreferencesHelper
+import com.example.aiguidance_bot.telemetry.AdminRobotApiClient
 import com.example.aiguidance_bot.telemetry.DamanCommand
 import com.example.aiguidance_bot.telemetry.DamanRobotController
 import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 
 /**
  * Displays the live robot camera stream.
@@ -54,6 +61,8 @@ class RobotCameraActivity : AppCompatActivity() {
     companion object {
         // TODO: You can also set the default stream URL in gradle.properties (`robotCameraUrl=`)
         private const val HOLD_PULSE_INTERVAL_MS = 200L
+        private const val CAMERA_RECONNECT_DELAY_MS = 3000L
+        private const val MINIMAP_POLL_INTERVAL_MS = 1200L
         private const val STEP_LINEAR_CM = 15
         private const val STEP_TURN_DEG = 15
     }
@@ -68,6 +77,12 @@ class RobotCameraActivity : AppCompatActivity() {
     private lateinit var tvControlStatus: TextView
     private lateinit var btnRecordRoute: Button
     private lateinit var btnSavedRoutes: Button
+    private lateinit var btnPatrolLoopToggle: Button
+    private lateinit var btnAdminEStop: Button
+    private lateinit var btnToggleMiniMap: Button
+    private lateinit var cardMiniMap: LinearLayout
+    private lateinit var miniMapView: MiniMapView
+    private lateinit var tvMiniMapPose: TextView
     private lateinit var tvRecordingStatus: TextView
     private lateinit var layoutUserGuidance: LinearLayout
     private lateinit var tvGuidanceStatus: TextView
@@ -75,10 +90,20 @@ class RobotCameraActivity : AppCompatActivity() {
     private lateinit var btnStopGuidance: Button
 
     private var robotController = DamanRobotController()
+    private val miniMapClient = OkHttpClient.Builder()
+        .connectTimeout(2, TimeUnit.SECONDS)
+        .readTimeout(2, TimeUnit.SECONDS)
+        .build()
     private var holdJob: Job? = null
     private var guidancePollJob: Job? = null
+    private var cameraReconnectJob: Job? = null
+    private var miniMapPollJob: Job? = null
     private var activeDirection: String? = null
     private var isRecordingRoute: Boolean = false
+    private var isRecordingClosedLoop: Boolean = false
+    private var isPatrolLoopRunning: Boolean = false
+    private var isMiniMapVisible: Boolean = true
+    private val recordedLoopPoints = mutableListOf<MiniMapPoint>()
     private var recordingGenerateReverse: Boolean = true
     private var recordingLabel: String = ""
     private var textToSpeech: TextToSpeech? = null
@@ -123,7 +148,13 @@ class RobotCameraActivity : AppCompatActivity() {
         tvPlaceholderSubtitle = findViewById(R.id.tvPlaceholderSubtitle)
         tvControlStatus = findViewById(R.id.tvControlStatus)
         btnRecordRoute = findViewById(R.id.btnRecordRoute)
+        btnPatrolLoopToggle = findViewById(R.id.btnPatrolLoopToggle)
         btnSavedRoutes = findViewById(R.id.btnSavedRoutes)
+        btnAdminEStop = findViewById(R.id.btnAdminEStop)
+        btnToggleMiniMap = findViewById(R.id.btnToggleMiniMap)
+        cardMiniMap = findViewById(R.id.cardMiniMap)
+        miniMapView = findViewById(R.id.miniMapView)
+        tvMiniMapPose = findViewById(R.id.tvMiniMapPose)
         tvRecordingStatus = findViewById(R.id.tvRecordingStatus)
         tvGuidanceStatus = findViewById(R.id.tvGuidanceStatus)
         btnSelectAndGuide = findViewById(R.id.btnSelectAndGuide)
@@ -135,7 +166,10 @@ class RobotCameraActivity : AppCompatActivity() {
         } else {
             btnBack.setOnClickListener { finish() }
         }
-        findViewById<ImageButton>(R.id.btnCameraRefresh).setOnClickListener { loadCameraStream() }
+        findViewById<ImageButton>(R.id.btnCameraRefresh).setOnClickListener {
+            cameraReconnectJob?.cancel()
+            loadCameraStream()
+        }
         findViewById<Button>(R.id.btnSetCameraUrl).setOnClickListener { showSetCameraUrlDialog() }
 
         configureWebView()
@@ -159,6 +193,7 @@ class RobotCameraActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 if (!url.isNullOrBlank() && url != "about:blank") {
+                    cameraReconnectJob?.cancel()
                     tvCameraStatus.text = if (BuildConfig.IS_ADMIN) {
                         "Live • Admin Control"
                     } else {
@@ -176,9 +211,10 @@ class RobotCameraActivity : AppCompatActivity() {
                 if (request?.isForMainFrame == true) {
                     showPlaceholder(
                         title = "Cannot Connect to Robot Camera",
-                        subtitle = "Check that the robot stream URL is reachable on your network, then tap Refresh."
+                        subtitle = "Auto-retrying every 3s... Check that the robot stream URL is reachable."
                     )
-                    tvCameraStatus.text = "Disconnected"
+                    tvCameraStatus.text = "Disconnected (retrying...)"
+                    scheduleCameraReconnect()
                 }
             }
         }
@@ -190,11 +226,19 @@ class RobotCameraActivity : AppCompatActivity() {
             tvCameraStatus.text = "Admin Control Mode"
             layoutAdminControls.visibility = View.VISIBLE
             layoutUserGuidance.visibility = View.GONE
+            btnToggleMiniMap.visibility = View.VISIBLE
+            cardMiniMap.visibility = if (isMiniMapVisible) View.VISIBLE else View.GONE
+            btnToggleMiniMap.setOnClickListener {
+                isMiniMapVisible = !isMiniMapVisible
+                cardMiniMap.visibility = if (isMiniMapVisible) View.VISIBLE else View.GONE
+            }
             setupAdminHoldControls()
         } else {
             tvCameraTitle.text = "Robot Guidance & Camera"
             tvCameraStatus.text = "Guidance Mode"
             layoutAdminControls.visibility = View.GONE
+            btnToggleMiniMap.visibility = View.GONE
+            cardMiniMap.visibility = View.GONE
             layoutUserGuidance.visibility = View.VISIBLE
             setupUserGuidanceControls()
         }
@@ -207,12 +251,14 @@ class RobotCameraActivity : AppCompatActivity() {
         bindHoldButton(findViewById(R.id.btnMoveRight), "right", STEP_TURN_DEG, "Right")
 
         btnRecordRoute.setOnClickListener {
-            if (isRecordingRoute) {
-                showStopRecordingDialog()
-            } else {
-                showStartRecordingDialog()
+            when {
+                isRecordingClosedLoop -> stopClosedLoopRecording()
+                isRecordingRoute -> showStopRecordingDialog()
+                else -> showRecordModePickerDialog()
             }
         }
+        btnPatrolLoopToggle.setOnClickListener { handlePatrolLoopToggle() }
+        btnAdminEStop.setOnClickListener { triggerEmergencyStop() }
         btnSavedRoutes.setOnClickListener { showSavedRoutesDialog() }
     }
 
@@ -254,33 +300,49 @@ class RobotCameraActivity : AppCompatActivity() {
 
         holdJob = lifecycleScope.launch {
             while (isActive && activeDirection == command) {
-                val res = robotController.sendCommand(
-                    DamanCommand(
+                if (isRecordingClosedLoop) {
+                    val recRes = robotController.sendBackendTeleop(
                         command = command,
                         amount = amount,
                         speed = DamanRobotController.DEFAULT_SPEED
                     )
-                )
-                if (res.isFailure) {
-                    val err = res.exceptionOrNull()?.message ?: "Bridge unreachable"
-                    tvControlStatus.text = "Move $label failed: $err"
+                    if (recRes.isFailure) {
+                        val err = recRes.exceptionOrNull()?.message ?: "Backend unreachable"
+                        tvControlStatus.text = "Record $label failed: $err"
+                    } else {
+                        tvControlStatus.text = "● Recording Loop: $label"
+                        val count = recRes.getOrNull()?.optJSONObject("recording")?.optInt("command_count", 0) ?: 0
+                        tvRecordingStatus.text = "● REC LOOP ($recordingLabel): $count steps"
+                    }
                 } else {
-                    tvControlStatus.text = "Moving: $label"
-                    if (isRecordingRoute) {
-                        val recRes = robotController.recordRouteCommand(
+                    val res = robotController.sendCommand(
+                        DamanCommand(
                             command = command,
                             amount = amount,
                             speed = DamanRobotController.DEFAULT_SPEED
                         )
-                        recRes.onSuccess { status ->
-                            val count = status.optInt("recorded_command_count", 0)
-                            val distM = status.optDouble("total_distance_m", 0.0)
-                            tvRecordingStatus.text = String.format(
-                                "● REC: %s (%d steps • %.2f m)",
-                                recordingLabel,
-                                count,
-                                distM
+                    )
+                    if (res.isFailure) {
+                        val err = res.exceptionOrNull()?.message ?: "Bridge unreachable"
+                        tvControlStatus.text = "Move $label failed: $err"
+                    } else {
+                        tvControlStatus.text = "Moving: $label"
+                        if (isRecordingRoute) {
+                            val recRes = robotController.recordRouteCommand(
+                                command = command,
+                                amount = amount,
+                                speed = DamanRobotController.DEFAULT_SPEED
                             )
+                            recRes.onSuccess { status ->
+                                val count = status.optInt("recorded_command_count", 0)
+                                val distM = status.optDouble("total_distance_m", 0.0)
+                                tvRecordingStatus.text = String.format(
+                                    "● REC: %s (%d steps • %.2f m)",
+                                    recordingLabel,
+                                    count,
+                                    distM
+                                )
+                            }
                         }
                     }
                 }
@@ -312,26 +374,19 @@ class RobotCameraActivity : AppCompatActivity() {
         return PreferencesHelper.getRobotCameraUrl(this, BuildConfig.ROBOT_CAMERA_URL)
     }
 
-    private fun refreshRobotController(cameraUrl: String) {
-        val defaultBridge = BuildConfig.ROBOT_BRIDGE_URL.trim()
-        val resolvedBridge = if (defaultBridge.contains("10.0.2.2") && cameraUrl.isNotBlank()) {
-            try {
-                val uri = java.net.URI(cameraUrl)
-                val host = uri.host
-                if (!host.isNullOrBlank() && host != "10.0.2.2") {
-                    val scheme = if (uri.scheme.isNullOrBlank()) "http" else uri.scheme
-                    val port = if (uri.port > 0) uri.port else 8088
-                    "$scheme://$host:$port"
-                } else {
-                    defaultBridge
-                }
-            } catch (_: Exception) {
-                defaultBridge
-            }
-        } else {
-            defaultBridge
-        }
-        robotController = DamanRobotController(baseUrl = resolvedBridge)
+    private fun currentBridgeUrl(): String {
+        return PreferencesHelper.getRobotBridgeUrl(this, BuildConfig.ROBOT_BRIDGE_URL)
+    }
+
+    private fun currentBackendUrl(): String {
+        return PreferencesHelper.getBackendUrl(this, BuildConfig.WORKSHOP_BACKEND_URL)
+    }
+
+    private fun refreshRobotController(@Suppress("UNUSED_PARAMETER") cameraUrl: String) {
+        robotController = DamanRobotController(
+            baseUrlProvider = { currentBridgeUrl() },
+            backendBaseUrlProvider = { currentBackendUrl() }
+        )
     }
 
     private fun loadCameraStream() {
@@ -351,8 +406,29 @@ class RobotCameraActivity : AppCompatActivity() {
         layoutPlaceholder.visibility = View.GONE
         webView.visibility = View.VISIBLE
         tvCameraStatus.text = "Connecting..."
-        val headers = mapOf("ngrok-skip-browser-warning" to "true")
-        webView.loadUrl(url, headers)
+        val lower = url.lowercase()
+        if (lower.endsWith("/video_feed") || lower.contains("mjpeg") || lower.endsWith(".mjpg")) {
+            val escapedUrl = url.replace("\"", "&quot;")
+            val html = """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+                  <style>
+                    html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+                    img{width:100%;height:100%;object-fit:contain;display:block;}
+                  </style>
+                </head>
+                <body>
+                  <img src="$escapedUrl" alt="Robot Camera" />
+                </body>
+                </html>
+            """.trimIndent()
+            webView.loadDataWithBaseURL(url, html, "text/html", "utf-8", null)
+        } else {
+            val headers = mapOf("ngrok-skip-browser-warning" to "true")
+            webView.loadUrl(url, headers)
+        }
     }
 
     private fun showPlaceholder(title: String, subtitle: String) {
@@ -705,27 +781,452 @@ class RobotCameraActivity : AppCompatActivity() {
     }
 
     private fun showSetCameraUrlDialog() {
-        val input = EditText(this).apply {
-            hint = "http://<ROBOT_IP>:8080/video_feed"
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 16)
+        }
+
+        val cameraLabel = TextView(this).apply {
+            text = "Robot Tablet Camera URL"
+            textSize = 13f
+        }
+        val cameraInput = EditText(this).apply {
+            hint = "http://192.168.0.43:8090/video_feed"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setText(currentCameraUrl())
-            setPadding(48, 32, 48, 32)
+        }
+        container.addView(cameraLabel)
+        container.addView(cameraInput)
+
+        val bridgeInput: EditText?
+        val backendInput: EditText?
+        if (BuildConfig.IS_ADMIN) {
+            val bridgeLabel = TextView(this).apply {
+                text = "Robot Bridge Control URL (PC / Robot :8088)"
+                textSize = 13f
+                setPadding(0, 24, 0, 0)
+            }
+            val bInput = EditText(this).apply {
+                hint = "http://192.168.0.23:8088"
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                setText(currentBridgeUrl())
+            }
+            container.addView(bridgeLabel)
+            container.addView(bInput)
+            bridgeInput = bInput
+
+            val backendLabel = TextView(this).apply {
+                text = "FastAPI Backend URL (PC :8000 / ngrok)"
+                textSize = 13f
+                setPadding(0, 24, 0, 0)
+            }
+            val apiInput = EditText(this).apply {
+                hint = "http://192.168.0.23:8000"
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                setText(currentBackendUrl())
+            }
+            container.addView(backendLabel)
+            container.addView(apiInput)
+            backendInput = apiInput
+        } else {
+            bridgeInput = null
+            backendInput = null
+        }
+
+        val dialogTitle = if (BuildConfig.IS_ADMIN) "Robot URLs (Camera, Bridge & Backend)" else "Robot Camera Stream URL"
+        val dialogMessage = if (BuildConfig.IS_ADMIN) {
+            "Enter the tablet camera URL (8090), bridge URL (8088), and FastAPI backend URL (8000). Leave blank to use gradle.properties."
+        } else {
+            "Enter the robot's live camera URL (saved on this device). Leave blank to use gradle.properties."
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Robot Camera Stream URL")
-            .setMessage("Enter the robot's live camera URL (saved on this device). Leave blank to use gradle.properties.")
-            .setView(input)
-            .setPositiveButton("Connect") { _, _ ->
-                PreferencesHelper.setRobotCameraUrl(this, input.text?.toString().orEmpty())
+            .setTitle(dialogTitle)
+            .setMessage(dialogMessage)
+            .setView(container)
+            .setPositiveButton("Save & Connect") { _, _ ->
+                PreferencesHelper.setRobotCameraUrl(this, cameraInput.text?.toString().orEmpty())
+                if (bridgeInput != null) {
+                    PreferencesHelper.setRobotBridgeUrl(this, bridgeInput.text?.toString().orEmpty())
+                }
+                if (backendInput != null) {
+                    PreferencesHelper.setBackendUrl(this, backendInput.text?.toString().orEmpty())
+                }
                 loadCameraStream()
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
+    private fun scheduleCameraReconnect() {
+        if (currentCameraUrl().isBlank()) return
+        if (cameraReconnectJob?.isActive == true) return
+        cameraReconnectJob = lifecycleScope.launch {
+            delay(CAMERA_RECONNECT_DELAY_MS)
+            if (isActive && currentCameraUrl().isNotBlank()) {
+                loadCameraStream()
+            }
+        }
+    }
+
+    private fun startMiniMapPolling() {
+        if (!BuildConfig.IS_ADMIN) return
+        miniMapPollJob?.cancel()
+        miniMapPollJob = lifecycleScope.launch {
+            while (isActive) {
+                pollAndRenderMiniMap()
+                delay(MINIMAP_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun stopMiniMapPolling() {
+        miniMapPollJob?.cancel()
+        miniMapPollJob = null
+    }
+
+    private suspend fun pollAndRenderMiniMap() {
+        val backend = currentBackendUrl()
+        if (backend.isBlank()) return
+
+        val (statusJson, patrolJson) = withContext(Dispatchers.IO) {
+            val s = runCatching {
+                miniMapClient.newCall(
+                    Request.Builder()
+                        .url("$backend/api/v1/robot/status")
+                        .addHeader("ngrok-skip-browser-warning", "true")
+                        .get()
+                        .build()
+                ).execute().use { if (it.isSuccessful) it.body?.string() else null }
+            }.getOrNull()
+
+            val p = runCatching {
+                miniMapClient.newCall(
+                    Request.Builder()
+                        .url("$backend/api/v1/robot/patrol/status")
+                        .addHeader("ngrok-skip-browser-warning", "true")
+                        .get()
+                        .build()
+                ).execute().use { if (it.isSuccessful) it.body?.string() else null }
+            }.getOrNull()
+            s to p
+        }
+
+        var posePt: MiniMapPoint? = null
+        var headingDeg = 0f
+        var totalDistM: Float? = null
+        var patrolPctText = ""
+        val trailPts = mutableListOf<MiniMapPoint>()
+        val obstaclePts = mutableListOf<MiniMapPoint>()
+        val activePatrolPts = mutableListOf<MiniMapPoint>()
+
+        if (!statusJson.isNullOrBlank()) {
+            runCatching {
+                val root = JSONObject(statusJson)
+                val simState = root.optJSONObject("bridge")?.optJSONObject("sim_state")
+                if (simState != null && simState.has("total_distance_m")) {
+                    totalDistM = simState.optDouble("total_distance_m", 0.0).toFloat()
+                }
+                val poseObj = simState?.optJSONObject("pose")
+                if (poseObj != null) {
+                    posePt = MiniMapPoint(
+                        poseObj.optDouble("x_m", 0.0).toFloat(),
+                        poseObj.optDouble("y_m", 0.0).toFloat()
+                    )
+                    headingDeg = poseObj.optDouble("heading_deg", 0.0).toFloat()
+                }
+                val trailArr = simState?.optJSONArray("trail")
+                if (trailArr != null) {
+                    for (i in 0 until trailArr.length()) {
+                        val item = trailArr.optJSONObject(i) ?: continue
+                        trailPts.add(
+                            MiniMapPoint(
+                                item.optDouble("x_m", 0.0).toFloat(),
+                                item.optDouble("y_m", 0.0).toFloat()
+                            )
+                        )
+                    }
+                }
+                val obsArr = simState?.optJSONArray("obstacles")
+                if (obsArr != null) {
+                    for (i in 0 until obsArr.length()) {
+                        val item = obsArr.optJSONObject(i) ?: continue
+                        obstaclePts.add(
+                            MiniMapPoint(
+                                item.optDouble("x_m", 0.0).toFloat(),
+                                item.optDouble("y_m", 0.0).toFloat()
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!patrolJson.isNullOrBlank()) {
+            runCatching {
+                val pRoot = JSONObject(patrolJson)
+                val state = pRoot.optString("state", "IDLE")
+                isPatrolLoopRunning = state == "RUNNING"
+                btnPatrolLoopToggle.text = if (isPatrolLoopRunning) "■ Stop" else "▶ Patrol"
+                val curStep = pRoot.optInt("current_step_index", 0)
+                val totalSteps = pRoot.optInt("total_steps", 0)
+                if (isPatrolLoopRunning && totalSteps > 0) {
+                    val pct = ((curStep.toFloat() / totalSteps.toFloat()) * 100f).toInt().coerceIn(0, 100)
+                    patrolPctText = " • $pct%"
+                }
+
+                if (posePt == null) {
+                    val lastPose = pRoot.optJSONObject("last_pose")
+                    if (lastPose != null) {
+                        posePt = MiniMapPoint(
+                            lastPose.optDouble("x_m", 0.0).toFloat(),
+                            lastPose.optDouble("y_m", 0.0).toFloat()
+                        )
+                        headingDeg = lastPose.optDouble("heading_deg", 0.0).toFloat()
+                    }
+                }
+                val pathArr = pRoot.optJSONArray("active_patrol_path_points")
+                if (pathArr != null) {
+                    for (i in 0 until pathArr.length()) {
+                        val item = pathArr.optJSONObject(i) ?: continue
+                        activePatrolPts.add(
+                            MiniMapPoint(
+                                item.optDouble("x_m", 0.0).toFloat(),
+                                item.optDouble("y_m", 0.0).toFloat()
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        if (isRecordingClosedLoop && posePt != null) {
+            val prev = recordedLoopPoints.lastOrNull()
+            if (prev == null || kotlin.math.hypot((posePt!!.x - prev.x).toDouble(), (posePt!!.y - prev.y).toDouble()) > 0.03) {
+                recordedLoopPoints.add(posePt!!)
+            }
+        }
+
+        val displayPath = if (isRecordingClosedLoop || recordedLoopPoints.isNotEmpty()) {
+            recordedLoopPoints.toList()
+        } else {
+            activePatrolPts.toList()
+        }
+        miniMapView.updateMap(
+            recordedPath = displayPath,
+            trail = trailPts,
+            pose = posePt,
+            headingDeg = headingDeg,
+            obstacles = obstaclePts
+        )
+        val computedDistM = totalDistM ?: MiniMapProjection.totalDistanceMeters(
+            if (recordedLoopPoints.size >= 2) recordedLoopPoints else trailPts
+        )
+        tvMiniMapPose.text = if (posePt != null) {
+            String.format(
+                Locale.US,
+                "Pose: (%.2f, %.2f) • %.0f°\nDist: %.1fm%s",
+                posePt!!.x,
+                posePt!!.y,
+                headingDeg,
+                computedDistM,
+                patrolPctText
+            )
+        } else {
+            "Pose: Offline\nDist: --"
+        }
+    }
+
+    private fun triggerEmergencyStop() {
+        activeDirection = null
+        holdJob?.cancel()
+        holdJob = null
+        tvControlStatus.text = "E-STOP triggered!"
+
+        lifecycleScope.launch {
+            val bridgeRes = robotController.stop()
+            val api = AdminRobotApiClient(baseUrlProvider = { currentBackendUrl() })
+            val backendRes = api.emergencyStop()
+            isPatrolLoopRunning = false
+            btnPatrolLoopToggle.text = "▶ Patrol"
+            tvControlStatus.text = when {
+                bridgeRes.isSuccess && backendRes.isSuccess -> "E-STOP sent (Bridge + Patrol halted)"
+                backendRes.isSuccess -> "E-STOP sent (Backend patrol halted)"
+                bridgeRes.isSuccess -> "E-STOP sent (Bridge stopped)"
+                else -> "E-STOP failed — check Bridge & Backend URLs"
+            }
+            pollAndRenderMiniMap()
+        }
+    }
+
+    private fun showRecordModePickerDialog() {
+        val options = arrayOf(
+            "Closed-Loop Patrol (A → B → C → D → A)",
+            "Point-to-Point Route (Start → End)"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Choose Recording Mode")
+            .setItems(options) { _, which ->
+                if (which == 0) {
+                    showClosedLoopRecordDialog()
+                } else {
+                    showStartRecordingDialog()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showClosedLoopRecordDialog() {
+        val input = EditText(this).apply {
+            hint = "e.g. lobby_loop_1"
+            setText("patrol_1")
+            setSelection(text.length)
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 8)
+            addView(input)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Record Closed-Loop Patrol")
+            .setMessage("Position robot at A on the 2D Mini-Map, then drive A → B → C → D. Tap '■ Close Loop' when done to auto-connect D → A.")
+            .setView(container)
+            .setPositiveButton("Start Recording") { _, _ ->
+                val name = input.text?.toString()?.trim().orEmpty()
+                if (name.isEmpty()) {
+                    Toast.makeText(this, "Patrol name is required", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                lifecycleScope.launch {
+                    val res = robotController.startBackendRecording(name)
+                    res.onSuccess {
+                        isRecordingClosedLoop = true
+                        recordingLabel = name
+                        recordedLoopPoints.clear()
+                        btnRecordRoute.text = "■ Close Loop"
+                        tvRecordingStatus.visibility = View.VISIBLE
+                        tvRecordingStatus.text = "● REC LOOP ($name): Drive A → B → C → D"
+                    }.onFailure { err ->
+                        Toast.makeText(
+                            this@RobotCameraActivity,
+                            "Start failed: ${err.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun stopClosedLoopRecording() {
+        lifecycleScope.launch {
+            val res = robotController.stopBackendRecording(autoCloseLoop = true)
+            res.onSuccess { body ->
+                isRecordingClosedLoop = false
+                btnRecordRoute.text = "● Record"
+                tvRecordingStatus.visibility = View.GONE
+                val savedName = body.optString("name", recordingLabel)
+                val count = body.optInt("command_count", 0)
+                recordedLoopPoints.firstOrNull()?.let { startPt ->
+                    if (recordedLoopPoints.lastOrNull() != startPt) {
+                        recordedLoopPoints.add(startPt)
+                    }
+                }
+                Toast.makeText(
+                    this@RobotCameraActivity,
+                    "Saved closed loop '$savedName' ($count steps, D → A connected)",
+                    Toast.LENGTH_LONG
+                ).show()
+            }.onFailure { err ->
+                Toast.makeText(
+                    this@RobotCameraActivity,
+                    "Stop recording failed: ${err.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun handlePatrolLoopToggle() {
+        if (isPatrolLoopRunning) {
+            lifecycleScope.launch {
+                val res = robotController.stopBackendPatrol()
+                res.onSuccess {
+                    isPatrolLoopRunning = false
+                    btnPatrolLoopToggle.text = "▶ Patrol"
+                    tvControlStatus.text = "Patrol stopped"
+                }.onFailure { err ->
+                    Toast.makeText(
+                        this@RobotCameraActivity,
+                        "Stop patrol failed: ${err.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            return
+        }
+
+        lifecycleScope.launch {
+            val api = AdminRobotApiClient(baseUrlProvider = { currentBackendUrl() })
+            val listRes = api.listPatrols()
+            listRes.onFailure { err ->
+                Toast.makeText(
+                    this@RobotCameraActivity,
+                    "Could not load patrols: ${err.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }.onSuccess { patrols ->
+                if (patrols.isEmpty()) {
+                    Toast.makeText(
+                        this@RobotCameraActivity,
+                        "No saved patrol loops yet. Tap '● Record' first!",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@onSuccess
+                }
+                val labels = patrols.map {
+                    String.format(Locale.US, "%s (%d steps, %.1fm)", it.name, it.commandCount, it.totalDistanceM)
+                }.toTypedArray()
+                AlertDialog.Builder(this@RobotCameraActivity)
+                    .setTitle("Start Patrol Loop")
+                    .setItems(labels) { _, which ->
+                        val chosen = patrols[which]
+                        lifecycleScope.launch {
+                            val startRes = robotController.startBackendPatrol(chosen.name)
+                            startRes.onSuccess {
+                                isPatrolLoopRunning = true
+                                btnPatrolLoopToggle.text = "■ Stop"
+                                tvControlStatus.text = "▶ Patrol '${chosen.name}' running"
+                            }.onFailure { err ->
+                                Toast.makeText(
+                                    this@RobotCameraActivity,
+                                    "Start patrol failed: ${err.message}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (currentCameraUrl().isNotBlank()) {
+            loadCameraStream()
+        }
+        startMiniMapPolling()
+    }
+
     override fun onPause() {
         super.onPause()
+        cameraReconnectJob?.cancel()
+        cameraReconnectJob = null
+        stopMiniMapPolling()
         // Safety failsafe: stop robot if admin leaves screen while holding a button
         stopHoldMovement()
     }

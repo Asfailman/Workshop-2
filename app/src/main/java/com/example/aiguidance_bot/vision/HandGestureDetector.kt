@@ -58,6 +58,9 @@ class HandGestureDetector(
                 .setBaseOptions(baseOptions)
                 .setRunningMode(RunningMode.IMAGE)
                 .setNumHands(2)
+                .setMinHandDetectionConfidence(0.35f)
+                .setMinHandPresenceConfidence(0.35f)
+                .setMinTrackingConfidence(0.35f)
                 .build()
             GestureRecognizer.createFromOptions(context, options)
         } catch (_: Throwable) {
@@ -91,7 +94,7 @@ class HandGestureDetector(
                 cameraProvider = provider
 
                 val analysis = ImageAnalysis.Builder()
-                    .setTargetResolution(Size(480, 360))
+                    .setTargetResolution(Size(960, 720))
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
@@ -278,13 +281,13 @@ class HandGestureDetector(
             val bearingDeg = normalizedOffset * (HORIZONTAL_FOV_DEG / 2.0)
 
             val handSpan = max(
-                0.04,
+                0.02,
                 hypot(
                     (matchedLandmarks[0].x() - matchedLandmarks[12].x()).toDouble(),
                     (matchedLandmarks[0].y() - matchedLandmarks[12].y()).toDouble()
                 )
             )
-            val estimatedDistanceCm = ((HAND_SPAN_AT_100CM / handSpan) * 100.0).coerceIn(15.0, 350.0)
+            val estimatedDistanceCm = ((HAND_SPAN_AT_100CM / handSpan) * 100.0).coerceIn(15.0, 600.0)
 
             val event = HandSummonEvent(
                 bearingDeg = bearingDeg,
@@ -298,7 +301,7 @@ class HandGestureDetector(
     companion object {
         private const val MODEL_ASSET_PATH = "gesture_recognizer.task"
         private const val TARGET_GESTURE = "Open_Palm"
-        private const val MIN_GESTURE_SCORE = 0.60f
+        private const val MIN_GESTURE_SCORE = 0.48f
         private const val ANALYSIS_INTERVAL_MS = 160L
         private const val REQUIRED_CONSECUTIVE_FRAMES = 3
         private const val HORIZONTAL_FOV_DEG = 60.0

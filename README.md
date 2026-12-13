@@ -26,9 +26,9 @@ An intelligent conversational guidance and campus navigation system for **FTMK /
 ```
 
 ### Directory Overview
-1. **[`app/`](app/build.gradle.kts)** — Android app (**Campus Bot**, `compileSdk = 35`, `minSdk = 23` for DAMAN Android 6.0+, `targetSdk = 35`, Java 11, AGP `8.7.3`, Kotlin `2.0.21`, Gradle `8.9`) with two build flavors:
-   - **`user` flavor (`assembleUserDebug`)**: Runs on the DAMAN robot's chest tablet (`MainActivity` splash welcome speech, Whisper push-to-talk, `SpeechSanitizer` clean TTS, `HandGestureDetector` open-palm summon, `ObstacleFrameAnalyzer` camera obstacle detection, `TabletCameraStreamer` MJPEG stream on `:8090/video_feed`, 3D floor map [`ftmk_map.html`](app/src/main/assets/ftmk_map.html), and [`DamanRobotController.kt`](app/src/main/java/com/example/aiguidance_bot/telemetry/DamanRobotController.kt)).
-   - **`admin` flavor (`assembleAdminDebug`)**: Runs on the operator's phone/tablet ([`RobotCameraActivity.kt`](app/src/main/java/com/example/aiguidance_bot/ui/RobotCameraActivity.kt)) for live robot tablet camera viewing, press-and-hold driving (`Front`, `Back`, `Left`, `Right`), and runtime Camera/Bridge URL configuration.
+1. **[`app/`](app/build.gradle.kts)** — Android app (**Campus Bot**, `compileSdk = 35`, `minSdk = 23` for DAMAN Android 6.0+, `targetSdk = 35`, Java 11, AGP `9.2.0`, Kotlin `2.0.21`, Gradle `9.6.0`) with two build flavors:
+   - **`user` flavor (`assembleUserDebug`)**: Runs on the DAMAN robot's chest tablet (`MainActivity` auto-starts `TabletCameraStreamer` MJPEG stream on `:8090/video_feed` and `HandGestureDetector` open-palm summon up to 6m, `SpeechSanitizer` clean TTS, `AUTO`/`EN`/`BM` bilingual toggle, `● Online`/`● Offline` health indicator with `LocalFallbackResponder`, Whisper push-to-talk, `ObstacleFrameAnalyzer`, 3D floor map [`ftmk_map.html`](app/src/main/assets/ftmk_map.html), and [`DamanRobotController.kt`](app/src/main/java/com/example/aiguidance_bot/telemetry/DamanRobotController.kt)).
+   - **`admin` flavor (`assembleAdminDebug`)**: Runs on the operator's phone/tablet ([`RobotCameraActivity.kt`](app/src/main/java/com/example/aiguidance_bot/ui/RobotCameraActivity.kt)) with auto-reconnecting live robot camera view, toggleable **2D Mini-Map** ([`MiniMapView.kt`](app/src/main/java/com/example/aiguidance_bot/ui/MiniMapView.kt)) showing live pose/scale/distance/`A` start marker, **Closed-Loop Patrol Recording (`A → B → C → D → A`)** & point-to-point route recording, **`▶ Patrol` / `■ Stop`**, **`E-STOP`**, press-and-hold driving, and 3 runtime-adjustable URLs (Camera, Bridge, FastAPI Backend).
 2. **[`module_1_back_end/`](module_1_back_end/readme.md)** — FastAPI server exposing query, voice STT, routing, destination lookup, recommendation, patrol loop, and obstacle-avoidance endpoints.
 3. **[`AI/`](AI/README.md)** — `NLPModule` (Ollama `llama3.2:3b`), `CampusNLP` (STT phonetic repair + entity extraction), and `RecommendationEngine`.
 4. **[`models/`](models/README.md)** — Local Whisper.cpp `.bin` model weights (downloaded via script, excluded from Git).
@@ -211,8 +211,8 @@ Full request/response JSON schemas are documented in [`module_1_back_end/docs/ap
 From the repository root (`Workshop-2/`):
 
 ```powershell
-# Full pytest suite for robot simulation, obstacle avoidance, and handoff docs
-python -m pytest tests/test_obstacle_avoidance.py tests/test_daman_simulation.py tests/test_handoff_docs_and_deps.py tests/test_map_robot_simulation.py tests/test_daman_ngrok_config.py -v
+# Full pytest suite for robot simulation, obstacle avoidance, route recording, and handoff docs
+python -m pytest tests/test_daman_simulation.py tests/test_admin_route_recording.py tests/test_vision_obstacle_avoidance.py tests/test_obstacle_avoidance.py tests/test_handoff_docs_and_deps.py tests/test_map_robot_simulation.py tests/test_daman_ngrok_config.py -v
 
 # Recommendation engine unit tests
 python -m AI.recommendation.tests.test_recommendation
@@ -228,7 +228,7 @@ python tests/test_voice_stt.py
 
 # Android unit tests & dual-APK builds
 $env:JAVA_HOME = "C:\Users\user\.jdks\jbr-21.0.11"
-.\gradlew.bat testUserDebugUnitTest assembleUserDebug assembleAdminDebug
+.\gradlew.bat testUserDebugUnitTest testAdminDebugUnitTest assembleUserDebug assembleAdminDebug
 ```
 
 ---

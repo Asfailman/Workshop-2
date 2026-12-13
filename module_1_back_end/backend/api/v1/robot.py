@@ -504,7 +504,7 @@ async def summon_robot_to_user(req: RobotSummonRequest):
                     "speed": req.speed,
                     "gesture": req.gesture,
                 },
-                timeout=8,
+                timeout=20,
             )
             if getattr(sim_resp, "status_code", 500) < 400:
                 sim_state = sim_resp.json()
@@ -556,12 +556,12 @@ async def return_robot_to_patrol(req: RobotReturnRequest):
 
     if ROBOT_MODE == "simulation":
         try:
-            resume_name = robot_patrol_service.clear_summon_anchor()
+            resume_name, resume_step_idx = robot_patrol_service.consume_summon_resume()
             sim_should_resume = bool(req.resume_patrol and not resume_name)
             sim_resp = requests.post(
                 f"{get_robot_base_url().rstrip('/')}/sim/return",
                 json={"speed": req.speed, "resume_patrol": sim_should_resume},
-                timeout=8,
+                timeout=20,
             )
             if getattr(sim_resp, "status_code", 500) < 400:
                 sim_state = sim_resp.json()
@@ -569,7 +569,10 @@ async def return_robot_to_patrol(req: RobotReturnRequest):
                     robot_patrol_service._last_pose = sim_state["pose"]
                 resumed_patrol = None
                 if req.resume_patrol and resume_name:
-                    resumed_patrol = robot_patrol_service.start_patrol(name=resume_name)
+                    resumed_patrol = robot_patrol_service.start_patrol(
+                        name=resume_name,
+                        start_step_index=resume_step_idx,
+                    )
                 return {
                     "plan": plan,
                     "dispatch": {"status": "dispatched", "mode": "SIMULATION", "sim_state": sim_state},
@@ -582,10 +585,13 @@ async def return_robot_to_patrol(req: RobotReturnRequest):
         plan["commands"],
         step_delay_s=req.step_delay_s,
     )
-    resume_name = robot_patrol_service.clear_summon_anchor()
+    resume_name, resume_step_idx = robot_patrol_service.consume_summon_resume()
     resumed_patrol = None
     if req.resume_patrol and resume_name:
-        resumed_patrol = robot_patrol_service.start_patrol(name=resume_name)
+        resumed_patrol = robot_patrol_service.start_patrol(
+            name=resume_name,
+            start_step_index=resume_step_idx,
+        )
     return {
         "plan": plan,
         "dispatch": dispatch_result,

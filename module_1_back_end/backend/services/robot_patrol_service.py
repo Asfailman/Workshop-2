@@ -99,6 +99,9 @@ class RobotPatrolService:
         self._last_error: Optional[str] = None
         self._summon_anchor_pose: Optional[Dict[str, Any]] = None
         self._resume_patrol_name: Optional[str] = None
+        self._resume_step_index: int = 0
+        self._active_patrol_start_pose: Optional[Dict[str, Any]] = None
+        self._active_patrol_path_points: List[Dict[str, float]] = []
         self._guidance_meta: Optional[Dict[str, Any]] = None
         self._obstacle_alert: Optional[str] = None
         self._detour_count: int = 0
@@ -776,12 +779,42 @@ class RobotPatrolService:
     # Non-Stop Loop Runner
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _compute_path_points(
+        commands: List[Dict[str, Any]],
+        start_pose: Optional[Dict[str, Any]] = None,
+    ) -> List[Dict[str, float]]:
+        pose = dict(start_pose or {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0})
+        x = float(pose.get("x_m", 0.0))
+        y = float(pose.get("y_m", 0.0))
+        heading = float(pose.get("heading_deg", 0.0))
+        pts: List[Dict[str, float]] = [{"x_m": round(x, 4), "y_m": round(y, 4)}]
+        for cmd in commands:
+            c = str(cmd.get("command", "")).lower()
+            amt = float(cmd.get("amount", 0))
+            if c == "forward":
+                rad = math.radians(heading)
+                x += (amt / 100.0) * math.cos(rad)
+                y += (amt / 100.0) * math.sin(rad)
+                pts.append({"x_m": round(x, 4), "y_m": round(y, 4)})
+            elif c == "backward":
+                rad = math.radians(heading)
+                x -= (amt / 100.0) * math.cos(rad)
+                y -= (amt / 100.0) * math.sin(rad)
+                pts.append({"x_m": round(x, 4), "y_m": round(y, 4)})
+            elif c == "right":
+                heading = normalize_angle_deg(heading + amt)
+            elif c == "left":
+                heading = normalize_angle_deg(heading - amt)
+        return pts
+
     def start_patrol(
         self,
         name: str,
         step_delay_s: float = 0.08,
         dwell_seconds: Optional[float] = None,
         max_laps: Optional[int] = None,
+        start_step_index: int = 0,
         base_url: Optional[str] = None,
         http_post: Optional[Callable[..., Any]] = None,
     ) -> Dict[str, Any]:
@@ -798,13 +831,23 @@ class RobotPatrolService:
             if self._recording_active:
                 raise RuntimeError("Stop active recording before starting patrol.")
 
+            safe_start_idx = max(0, int(start_step_index)) % len(commands)
             self._stop_event.clear()
             self._patrol_state = "RUNNING"
             self._active_patrol_name = patrol["name"]
             self._laps_completed = 0
-            self._current_step_index = 0
+            self._current_step_index = safe_start_idx
             self._total_steps = len(commands)
             self._last_error = None
+            if safe_start_idx == 0 or self._active_patrol_start_pose is None:
+                base_start = dict(
+                    patrol.get("start_pose")
+                    or self._last_pose
+                    or {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0}
+                )
+                self._active_patrol_start_pose = base_start
+                self._active_patrol_path_points = self._compute_path_points(commands, base_start)
+            anchor_start_pose = dict(self._active_patrol_start_pose)
 
             lap_dwell = float(dwell_seconds) if dwell_seconds is not None else float(patrol.get("dwell_seconds", 0.5))
             target_base = (base_url or get_robot_base_url()).rstrip("/")
@@ -813,7 +856,7 @@ class RobotPatrolService:
 
             self._runner_thread = threading.Thread(
                 target=self._patrol_loop_worker,
-                args=(commands, float(step_delay_s), max(0.0, lap_dwell), max_laps, endpoint, post_fn),
+                args=(commands, float(step_delay_s), max(0.0, lap_dwell), max_laps, endpoint, post_fn, safe_start_idx, anchor_start_pose),
                 daemon=True,
                 name=f"DamanPatrol-{patrol['name']}",
             )
@@ -829,6 +872,8 @@ class RobotPatrolService:
         max_laps: Optional[int],
         endpoint: str,
         post_fn: Callable[..., Any],
+        start_step_index: int = 0,
+        anchor_start_pose: Optional[Dict[str, Any]] = None,
     ) -> None:
         lap = 0
         try:
@@ -839,7 +884,9 @@ class RobotPatrolService:
                         self._patrol_state = "COMPLETED"
                     return
 
-                for idx, cmd in enumerate(commands):
+                first_idx = start_step_index if lap == 0 else 0
+                for idx in range(first_idx, len(commands)):
+                    cmd = commands[idx]
                     if self._stop_event.is_set():
                         self._send_stop_best_effort(endpoint, post_fn)
                         with self._lock:
@@ -895,6 +942,30 @@ class RobotPatrolService:
                     with self._lock:
                         self._patrol_state = "COMPLETED"
                     return
+
+                # Re-align to exact lap start pose to prevent multi-lap integer rounding drift
+                if anchor_start_pose is not None:
+                    with self._lock:
+                        cur_pose = dict(self._last_pose) if self._last_pose else None
+                    if cur_pose is not None:
+                        dx = float(anchor_start_pose.get("x_m", 0.0)) - float(cur_pose.get("x_m", 0.0))
+                        dy = float(anchor_start_pose.get("y_m", 0.0)) - float(cur_pose.get("y_m", 0.0))
+                        d_err = math.hypot(dx, dy)
+                        h_err = abs(normalize_angle_deg(
+                            float(anchor_start_pose.get("heading_deg", 0.0)) - float(cur_pose.get("heading_deg", 0.0))
+                        ))
+                        if d_err > 0.03 or h_err > 1.5:
+                            corr_plan = self.motion_service.plan_return_to_pose(cur_pose, anchor_start_pose)
+                            for c_cmd in corr_plan.get("commands", []):
+                                if c_cmd.get("command") == "stop":
+                                    continue
+                                if self._stop_event.is_set():
+                                    break
+                                c_resp = post_fn(endpoint, json=c_cmd, timeout=5)
+                                c_body = c_resp.json() if hasattr(c_resp, "json") else {}
+                                if isinstance(c_body, dict) and "pose" in c_body:
+                                    with self._lock:
+                                        self._last_pose = c_body["pose"]
 
                 if dwell_seconds > 0 and self._stop_event.wait(dwell_seconds):
                     self._send_stop_best_effort(endpoint, post_fn)
@@ -1140,6 +1211,8 @@ class RobotPatrolService:
                 "last_error": self._last_error,
                 "summon_anchor_pose": self._summon_anchor_pose,
                 "resume_patrol_name": self._resume_patrol_name,
+                "active_patrol_start_pose": self._active_patrol_start_pose,
+                "active_patrol_path_points": list(self._active_patrol_path_points),
                 "recording": self.get_recording_status(),
             }
 
@@ -1147,11 +1220,13 @@ class RobotPatrolService:
         with self._lock:
             was_running = self._patrol_state == "RUNNING"
             self._resume_patrol_name = self._active_patrol_name if was_running else None
+            self._resume_step_index = self._current_step_index if was_running else 0
             pose = anchor_pose or self._last_pose or {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0}
             self._summon_anchor_pose = dict(pose)
             return {
                 "anchor_pose": dict(self._summon_anchor_pose),
                 "resume_patrol_name": self._resume_patrol_name,
+                "resume_step_index": self._resume_step_index,
             }
 
     def clear_summon_anchor(self) -> Optional[str]:
@@ -1159,7 +1234,17 @@ class RobotPatrolService:
             name = self._resume_patrol_name
             self._summon_anchor_pose = None
             self._resume_patrol_name = None
+            self._resume_step_index = 0
             return name
+
+    def consume_summon_resume(self) -> Tuple[Optional[str], int]:
+        with self._lock:
+            name = self._resume_patrol_name
+            step_idx = self._resume_step_index
+            self._summon_anchor_pose = None
+            self._resume_patrol_name = None
+            self._resume_step_index = 0
+            return name, step_idx
 
     # ------------------------------------------------------------------
     # Point-to-Point User Guidance (Recorded Route First, Dijkstra Fallback)

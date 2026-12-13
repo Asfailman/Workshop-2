@@ -102,6 +102,7 @@ venv.bak/
 
 # Testing, Coverage & Linters
 .pytest_cache/
+**/.pytest_cache/
 .coverage
 .coverage.*
 .cache
@@ -113,6 +114,7 @@ coverage.xml
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+*.orig
 
 # ==========================================
 # Audio, Media & Voice Recordings
