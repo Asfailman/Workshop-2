@@ -26,7 +26,7 @@ android {
         buildConfigField(
             "String",
             "ROBOT_BRIDGE_URL",
-            quotedProperty("robotBridgeUrl", "http://10.0.2.2:8088")
+            quotedProperty("robotBridgeUrl", "http://192.168.1.50:8088")
         )
         // TODO: Set robotCameraUrl in gradle.properties once you have the robot camera stream URL.
         buildConfigField(
@@ -38,7 +38,7 @@ android {
         buildConfigField(
             "Boolean",
             "ROBOT_SIMULATION_MODE",
-            providers.gradleProperty("robotSimulationMode").getOrElse("true").toBoolean().toString()
+            providers.gradleProperty("robotSimulationMode").getOrElse("false").toBoolean().toString()
         )
         buildConfigField("String", "SPEECH_LOCALE", quotedProperty("speechLocale", "en-US"))
         applicationId = "com.example.aiguidance_bot"

@@ -1,7 +1,8 @@
 import os
 
-# Robot configuration: defaults to local simulation ("127.0.0.1") until SV approves hardware testing.
-ROBOT_MODE = os.getenv("ROBOT_MODE", "simulation").strip().lower()
+# Robot configuration: defaults to physical DAMAN hardware ("192.168.1.50:8088").
+# Override with ROBOT_MODE=simulation ROBOT_IP=127.0.0.1 for local mock testing.
+ROBOT_MODE = os.getenv("ROBOT_MODE", "hardware").strip().lower()
 ROBOT_IP = os.getenv(
     "ROBOT_IP",
     "127.0.0.1" if ROBOT_MODE == "simulation" else "192.168.1.50",
