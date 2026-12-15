@@ -1346,8 +1346,8 @@
           : { x: 46.0, y: 37.8 };
         const fA = (activeRoute && !activeRoute.sameFloor && activeRoute.startInfo) ? activeRoute.startInfo.floor : 1;
         const fB = (activeRoute && !activeRoute.sameFloor && state.selectedRoom) ? state.selectedRoom.floor : 4;
-        const offA = levelOffsets[Math.min(fA, fB)] ?? -18.0;
-        const offB = levelOffsets[Math.max(fA, fB)] ?? 18.0;
+        const offA = (levelOffsets[Math.min(fA, fB)] !== undefined) ? levelOffsets[Math.min(fA, fB)] : -18.0;
+        const offB = (levelOffsets[Math.max(fA, fB)] !== undefined) ? levelOffsets[Math.max(fA, fB)] : 18.0;
         const beamStroke = state.routeMode === "STAIRS" ? "#f59e0b" : "#38bdf8";
         const pBot = [+(beamNode.x - Math.sin(rad) * offA * aspect).toFixed(2), +(beamNode.y - Math.cos(rad) * offA).toFixed(2)];
         const pTop = [+(beamNode.x - Math.sin(rad) * offB * aspect).toFixed(2), +(beamNode.y - Math.cos(rad) * offB).toFixed(2)];
@@ -1942,7 +1942,8 @@
       const room = findFacilityOrRoom(roomId);
       if (!room) return;
       if (typeof stopRobotSimulation === "function") stopRobotSimulation(true);
-      document.getElementById("robotAvatar")?.classList.add("hidden");
+      var _robotAvatarEl = document.getElementById("robotAvatar");
+      if (_robotAvatarEl) _robotAvatarEl.classList.add("hidden");
       state.selectedRoom = room;
       if (autoSwitchFloor) {
         state.activeFloor = room.floor;
@@ -1955,7 +1956,8 @@
 
     function setStartRoom(roomId, autoSwitchToDest = false) {
       if (typeof stopRobotSimulation === "function") stopRobotSimulation(true);
-      document.getElementById("robotAvatar")?.classList.add("hidden");
+      var _robotAvatarEl = document.getElementById("robotAvatar");
+      if (_robotAvatarEl) _robotAvatarEl.classList.add("hidden");
       if (!roomId) {
         state.startRoom = null;
       } else {
@@ -1988,7 +1990,8 @@
 
     function swapStartAndDest() {
       if (typeof stopRobotSimulation === "function") stopRobotSimulation(true);
-      document.getElementById("robotAvatar")?.classList.add("hidden");
+      var _robotAvatarEl = document.getElementById("robotAvatar");
+      if (_robotAvatarEl) _robotAvatarEl.classList.add("hidden");
       const prevDest = state.selectedRoom;
       const prevStart = state.startRoom
         || FTMK_ROOMS.find(r => r.id === (state.startKey === "A1_CACT" ? "A1_A_1" : "A1_A_2"));
@@ -3025,7 +3028,8 @@
       state.robotAnimTimer = requestAnimationFrame(simCtrl.tick);
     }
 
-    document.getElementById("btnFollowCamera")?.addEventListener("click", () => {
+    var _btnFollowCam = document.getElementById("btnFollowCamera");
+    if (_btnFollowCam) _btnFollowCam.addEventListener("click", () => {
       state.followCamera = !state.followCamera;
       updateFollowCameraButtonUi();
     });
@@ -3044,8 +3048,10 @@
       renderMapAndRoute();
     }
 
-    document.getElementById("btnModeLift")?.addEventListener("click", () => setRouteMode("LIFT"));
-    document.getElementById("btnModeStairs")?.addEventListener("click", () => setRouteMode("STAIRS"));
+    var _btnModeLift = document.getElementById("btnModeLift");
+    if (_btnModeLift) _btnModeLift.addEventListener("click", () => setRouteMode("LIFT"));
+    var _btnModeStairs = document.getElementById("btnModeStairs");
+    if (_btnModeStairs) _btnModeStairs.addEventListener("click", () => setRouteMode("STAIRS"));
     document.getElementById("btnSimulateRobot").addEventListener("click", startRobotSimulation);
 
     // View Mode Switcher (Hybrid 3D | GeoJSON 3D | 4F Stack | 2D Plan)

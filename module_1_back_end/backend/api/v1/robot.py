@@ -4,7 +4,7 @@ import requests
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from backend.core.config import ROBOT_DEFAULT_SPEED, ROBOT_IP, ROBOT_MODE, ROBOT_PORT, get_robot_base_url
+from backend.core.config import ROBOT_DEFAULT_SPEED, ROBOT_IP, ROBOT_MODE, ROBOT_PORT, ROBOT_PROTOCOL, get_robot_base_url
 from backend.services.robot_motion_service import robot_motion_service
 from backend.services.robot_patrol_service import robot_patrol_service
 from backend.services.vision_obstacle_service import vision_obstacle_service
@@ -35,21 +35,33 @@ class RobotDispatchRequest(RobotPlanRequest):
 
 @router.get("/status")
 async def get_robot_status():
-    """Return configured DAMAN mode/URL and probe the active BridgeServer or simulator."""
+    """Return configured robot mode/URL and probe the active Reeman/DAMAN bridge."""
     base_url = get_robot_base_url()
     bridge_status: Dict[str, Any] = {"reachable": False}
     try:
-        health_resp = requests.get(f"{base_url}/health", timeout=2)
-        if health_resp.ok:
-            bridge_status = {"reachable": True, "health": health_resp.json()}
-            sim_resp = requests.get(f"{base_url}/sim/state", timeout=2)
-            if sim_resp.ok:
-                bridge_status["sim_state"] = sim_resp.json()
+        if ROBOT_PROTOCOL == "reeman":
+            pose = robot_motion_service.get_reeman_pose(base_url=base_url)
+            battery_check = robot_motion_service.check_and_handle_low_battery(base_url=base_url)
+            if pose is not None or battery_check.get("checked"):
+                bridge_status = {
+                    "reachable": True,
+                    "protocol": "reeman",
+                    "pose": pose,
+                    "battery_status": battery_check,
+                }
+        else:
+            health_resp = requests.get(f"{base_url}/health", timeout=2)
+            if health_resp.ok:
+                bridge_status = {"reachable": True, "health": health_resp.json()}
+                sim_resp = requests.get(f"{base_url}/sim/state", timeout=2)
+                if sim_resp.ok:
+                    bridge_status["sim_state"] = sim_resp.json()
     except Exception as exc:
         bridge_status["error"] = str(exc)
 
     return {
         "mode": ROBOT_MODE,
+        "protocol": ROBOT_PROTOCOL,
         "robot_ip": ROBOT_IP,
         "robot_port": ROBOT_PORT,
         "base_url": base_url,
@@ -100,10 +112,40 @@ async def dispatch_robot_motion(req: RobotDispatchRequest):
     return {"plan": plan, "dispatch": dispatch_result}
 
 
+class ReemanChargeRequest(BaseModel):
+    point: str = Field(default="charging_pile", description="Saved charging position name")
+    type: int = Field(default=0, ge=0, le=2, description="0=navigate & dock, 1=direct dock")
+
+
+class ReemanNavRequest(BaseModel):
+    x: float
+    y: float
+    theta: float = 0.0
+
+
+@router.post("/charge")
+async def return_robot_to_charge(req: ReemanChargeRequest = ReemanChargeRequest()):
+    """Halt any active patrol and send the Reeman robot back to its charging port."""
+    patrol_status = robot_patrol_service.stop_patrol()
+    charge_result = robot_motion_service.send_reeman_charge(point=req.point, dock_type=req.type)
+    return {"patrol": patrol_status, "charge": charge_result}
+
+
+@router.post("/nav")
+async def navigate_reeman_goal(req: ReemanNavRequest):
+    """Send a Reeman map navigation goal `(x, y, theta)`."""
+    nav_result = robot_motion_service.send_reeman_nav(req.x, req.y, req.theta)
+    return {"nav": nav_result}
+
+
 @router.post("/stop")
 async def stop_robot():
     """Send an immediate stop command (and halt any active patrol loop)."""
     patrol_status = robot_patrol_service.stop_patrol()
+    if ROBOT_PROTOCOL == "reeman":
+        speed_stop = robot_motion_service.send_reeman_speed(0.0, 0.0)
+        nav_cancel = robot_motion_service.cancel_reeman_nav()
+        return {"patrol": patrol_status, "dispatch": speed_stop, "nav_cancel": nav_cancel}
     stop_dispatch = robot_motion_service.dispatch_commands(
         [{"command": "stop", "amount": 0, "speed": ROBOT_DEFAULT_SPEED}]
     )

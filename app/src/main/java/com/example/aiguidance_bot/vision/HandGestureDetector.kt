@@ -75,6 +75,9 @@ class HandGestureDetector(
     private var lastAnalyzedAtMs = 0L
     private var consecutiveHits = 0
     private var hasTriggeredCurrentHold = false
+    private var prevLumaGrid: IntArray? = null
+    private var motionConsecutiveHits = 0
+    private var motionCooldownUntilMs = 0L
 
     fun start(
         lifecycleOwner: LifecycleOwner,
@@ -102,9 +105,15 @@ class HandGestureDetector(
                         it.setAnalyzer(cameraExecutor) { proxy -> analyzeFrame(proxy) }
                     }
 
-                val selector = CameraSelector.Builder()
+                val preferredSelector = CameraSelector.Builder()
                     .requireLensFacing(lensFacing)
                     .build()
+                val selector = when {
+                    provider.hasCamera(preferredSelector) -> preferredSelector
+                    provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
+                    provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
+                    else -> throw IllegalStateException("No camera available on this device")
+                }
 
                 provider.unbindAll()
                 if (previewView != null) {
@@ -119,7 +128,7 @@ class HandGestureDetector(
                 if (hasGesture) {
                     onStatusUpdate("Watching — Show Open Palm 🖐️", false)
                 } else {
-                    onStatusUpdate("Camera & Obstacle Watch Active (Gesture needs Android 7.0+)", false)
+                    onStatusUpdate("Watching — Wave / Raise Hand 🖐️ (Android 6.0 mode)", false)
                 }
             } catch (t: Throwable) {
                 isRunning = false
@@ -131,12 +140,16 @@ class HandGestureDetector(
     fun resetTrigger() {
         consecutiveHits = 0
         hasTriggeredCurrentHold = false
+        motionConsecutiveHits = 0
+        prevLumaGrid = null
     }
 
     fun stop() {
         isRunning = false
         consecutiveHits = 0
         hasTriggeredCurrentHold = false
+        motionConsecutiveHits = 0
+        prevLumaGrid = null
         mainExecutor.execute {
             try {
                 cameraProvider?.unbindAll()
@@ -165,7 +178,11 @@ class HandGestureDetector(
 
             val bitmap = imageProxyToUprightBitmap(imageProxy)
             onFrameBitmap?.invoke(bitmap)
-            val recognizer = getOrCreateGestureRecognizer() ?: return
+            val recognizer = getOrCreateGestureRecognizer()
+            if (recognizer == null) {
+                analyzeMotionFallback(bitmap)
+                return
+            }
             val mpImage = BitmapImageBuilder(bitmap).build()
             val result = recognizer.recognize(mpImage)
             if (isRunning) {
@@ -237,6 +254,94 @@ class HandGestureDetector(
         val palmWidth = max(0.03, hypot((lm[5].x() - lm[17].x()).toDouble(), (lm[5].y() - lm[17].y()).toDouble()))
         val thumbDist = hypot((lm[4].x() - lm[9].x()).toDouble(), (lm[4].y() - lm[9].y()).toDouble())
         return thumbDist > palmWidth * 0.55
+    }
+
+    /**
+     * Android 6.0 (API 23) fallback when MediaPipe GestureRecognizer is unavailable.
+     * Detects localized hand/arm waving motion in the upper-to-middle frame while ignoring
+     * whole-frame camera shake when the robot itself moves.
+     */
+    private fun analyzeMotionFallback(bitmap: Bitmap) {
+        val gridW = 16
+        val gridH = 12
+        val small = Bitmap.createScaledBitmap(bitmap, gridW, gridH, true)
+        val pixels = IntArray(gridW * gridH)
+        small.getPixels(pixels, 0, gridW, 0, 0, gridW, gridH)
+        if (small !== bitmap) small.recycle()
+
+        val currLuma = IntArray(gridW * gridH) { idx ->
+            val p = pixels[idx]
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            (r * 30 + g * 59 + b * 11) / 100
+        }
+
+        val prev = prevLumaGrid
+        prevLumaGrid = currLuma
+        if (prev == null || !isRunning) return
+
+        val now = System.currentTimeMillis()
+        if (now < motionCooldownUntilMs) return
+
+        var totalActive = 0
+        var upperActive = 0
+        var lowerActive = 0
+        var skinActive = 0
+        var upperSumX = 0.0
+
+        // Upper rows (1..5) for raised/waving hand; lower rows (7..11) detect walking body
+        for (y in 0 until gridH) {
+            for (x in 0 until gridW) {
+                val idx = y * gridW + x
+                val diff = kotlin.math.abs(currLuma[idx] - prev[idx])
+                if (diff >= 26) {
+                    totalActive++
+                    if (y in 1..5) {
+                        upperActive++
+                        upperSumX += (x + 0.5) / gridW
+                        val p = pixels[idx]
+                        val r = (p shr 16) and 0xFF
+                        val g = (p shr 8) and 0xFF
+                        val b = p and 0xFF
+                        val cb = 128 + (-0.1687 * r - 0.3313 * g + 0.5 * b).toInt()
+                        val cr = 128 + (0.5 * r - 0.4187 * g - 0.0813 * b).toInt()
+                        if (cb in 77..127 && cr in 133..175) {
+                            skinActive++
+                        }
+                    } else if (y in 7..11) {
+                        lowerActive++
+                    }
+                }
+            }
+        }
+
+        // Require localized upper-frame hand motion with skin tone, and low lower-body motion (ignore walking)
+        val isLocalizedWave = upperActive in 3..22 &&
+            skinActive >= 2 &&
+            lowerActive <= 6 &&
+            totalActive < 36
+        if (!isLocalizedWave) {
+            motionConsecutiveHits = 0
+            mainExecutor.execute { onStatusUpdate("Watching — Wave / Raise Hand 🖐️ (Android 6.0 mode)", false) }
+            return
+        }
+
+        motionConsecutiveHits++
+        mainExecutor.execute { onStatusUpdate("Hand wave detected! Hold...", true) }
+        if (motionConsecutiveHits >= 4) {
+            motionConsecutiveHits = 0
+            motionCooldownUntilMs = now + 4_000L
+            val avgX = (upperSumX / upperActive).coerceIn(0.0, 1.0)
+            val normalizedOffset = ((0.5 - avgX) / 0.5).coerceIn(-1.0, 1.0)
+            val bearingDeg = normalizedOffset * (HORIZONTAL_FOV_DEG / 2.0)
+            val event = HandSummonEvent(
+                bearingDeg = bearingDeg,
+                estimatedDistanceCm = 140.0,
+                raisedHand = "wave_motion"
+            )
+            mainExecutor.execute { onHandRaised(event) }
+        }
     }
 
     private fun evaluateGesture(result: GestureRecognizerResult) {

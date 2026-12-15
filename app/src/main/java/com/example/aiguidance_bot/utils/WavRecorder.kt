@@ -31,7 +31,7 @@ class WavRecorder {
     private val pcmLock = Any()
     private val pcmBuffer = ByteArrayOutputStream()
 
-    private val sampleRate = 16000
+    private var sampleRate = 16000
     private val channelConfig = AudioFormat.CHANNEL_IN_MONO
     private val audioFormat = AudioFormat.ENCODING_PCM_16BIT
 
@@ -47,28 +47,36 @@ class WavRecorder {
         }
         speechDetected = false
 
-        val minBuf = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioFormat)
-        val bufferSize = if (minBuf > 0) (minBuf * 2).coerceAtLeast(4096) else 4096
-
-        // Prefer MIC (hardware AGC keeps normal speech audible) then VOICE_RECOGNITION / DEFAULT
+        // Prefer MIC (hardware AGC keeps normal speech audible) then VOICE_RECOGNITION / CAMCORDER / DEFAULT
         val sources = intArrayOf(
             MediaRecorder.AudioSource.MIC,
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.CAMCORDER,
             MediaRecorder.AudioSource.DEFAULT
         )
+        val candidateRates = intArrayOf(16000, 44100, 48000)
 
         var record: AudioRecord? = null
-        for (source in sources) {
-            try {
-                val candidate = AudioRecord(source, sampleRate, channelConfig, audioFormat, bufferSize)
-                if (candidate.state == AudioRecord.STATE_INITIALIZED) {
-                    record = candidate
-                    break
-                } else {
-                    candidate.release()
+        var chosenBufferSize = 4096
+        outer@ for (rate in candidateRates) {
+            val minBuf = AudioRecord.getMinBufferSize(rate, channelConfig, audioFormat)
+            if (minBuf <= 0) continue
+            val bufSize = (minBuf * 2).coerceAtLeast(4096)
+            for (source in sources) {
+                try {
+                    val candidate = AudioRecord(source, rate, channelConfig, audioFormat, bufSize)
+                    if (candidate.state == AudioRecord.STATE_INITIALIZED) {
+                        record = candidate
+                        sampleRate = rate
+                        chosenBufferSize = bufSize
+                        Log.i("WavRecorder", "Initialized AudioRecord: rate=$rate source=$source buf=$bufSize")
+                        break@outer
+                    } else {
+                        candidate.release()
+                    }
+                } catch (e: Exception) {
+                    Log.w("WavRecorder", "Rate $rate Source $source failed: ${e.message}")
                 }
-            } catch (e: Exception) {
-                Log.w("WavRecorder", "Source $source failed: ${e.message}")
             }
         }
 
@@ -90,7 +98,7 @@ class WavRecorder {
         targetFile = outputFile
 
         recordingThread = Thread({
-            writePcmToWav(outputFile, bufferSize, onAmplitude, onSilenceDetected)
+            writePcmToWav(outputFile, chosenBufferSize, onAmplitude, onSilenceDetected)
         }, "WavRecordingThread")
         recordingThread?.start()
 
@@ -134,14 +142,14 @@ class WavRecorder {
                         i += 2
                     }
                     val rms = if (sampleCount > 0) kotlin.math.sqrt(sumSq / sampleCount).toInt() else 0
-                    if (rms >= 65) {
+                    if (rms >= 20) {
                         speechDetected = true
                     }
                     onAmplitude?.invoke(rms)
 
                     if (onSilenceDetected != null && !silenceNotified) {
                         val now = System.currentTimeMillis()
-                        if (rms >= 120) {
+                        if (rms >= 40) {
                             hasDetectedSpeech = true
                             silenceStartMs = 0L
                         } else if (hasDetectedSpeech && now - recordingStartMs > 600L) {

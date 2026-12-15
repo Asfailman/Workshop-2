@@ -15,9 +15,11 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import requests
 
 from backend.core.config import (
+    LOW_BATTERY_THRESHOLD_PCT,
     ROBOT_DEFAULT_SPEED,
     ROBOT_GESTURE_PATH,
     ROBOT_MODE,
+    ROBOT_PROTOCOL,
     get_robot_base_url,
 )
 from backend.services.routing_service import RoutingService
@@ -79,10 +81,11 @@ def chunk_forward_commands(distance_m: float, speed: int = ROBOT_DEFAULT_SPEED) 
 
 
 class RobotMotionService:
-    """Translates indoor routes and waypoint telemetry into DAMAN base commands."""
+    """Translates indoor routes and waypoint telemetry into DAMAN or Reeman base commands."""
 
     def __init__(self, routing_service: Optional[RoutingService] = None):
         self.routing_service = routing_service or RoutingService()
+        self._last_auto_charge_at: float = 0.0
 
     def plan_from_waypoints(
         self,
@@ -477,6 +480,165 @@ class RobotMotionService:
             "target_url": endpoint,
             "gesture": clean_gesture,
             "response": body,
+        }
+
+    # --- Reeman Bigman SLAM HTTP API helpers ---
+
+    def send_reeman_speed(
+        self,
+        vx: float,
+        vth: float,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Send manual linear/angular velocity (`POST /cmd/speed`) to Reeman base."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        endpoint = f"{target_base}/cmd/speed"
+        post_fn = http_post or requests.post
+        payload = {"vx": float(vx), "vth": float(vth)}
+        try:
+            resp = post_fn(endpoint, json=payload, timeout=3)
+            return {
+                "status": "ok" if getattr(resp, "ok", True) else "error",
+                "http_status": getattr(resp, "status_code", 200),
+                "target_url": endpoint,
+                "payload": payload,
+            }
+        except Exception as exc:
+            return {"status": "error", "target_url": endpoint, "error": str(exc)}
+
+    def send_reeman_nav(
+        self,
+        x: float,
+        y: float,
+        theta: float = 0.0,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Navigate Reeman base to map coordinates (`POST /cmd/nav`)."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        endpoint = f"{target_base}/cmd/nav"
+        post_fn = http_post or requests.post
+        payload = {"x": float(x), "y": float(y), "theta": float(theta)}
+        try:
+            resp = post_fn(endpoint, json=payload, timeout=5)
+            return {
+                "status": "ok" if getattr(resp, "ok", True) else "error",
+                "http_status": getattr(resp, "status_code", 200),
+                "target_url": endpoint,
+                "payload": payload,
+            }
+        except Exception as exc:
+            return {"status": "error", "target_url": endpoint, "error": str(exc)}
+
+    def cancel_reeman_nav(
+        self,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Cancel active Reeman navigation goal (`POST /cmd/cancel_goal`)."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        endpoint = f"{target_base}/cmd/cancel_goal"
+        post_fn = http_post or requests.post
+        try:
+            resp = post_fn(endpoint, json={}, timeout=3)
+            return {
+                "status": "ok" if getattr(resp, "ok", True) else "error",
+                "http_status": getattr(resp, "status_code", 200),
+                "target_url": endpoint,
+            }
+        except Exception as exc:
+            return {"status": "error", "target_url": endpoint, "error": str(exc)}
+
+    def send_reeman_charge(
+        self,
+        point: str = "charging_pile",
+        dock_type: int = 0,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Command Reeman base to return to charging port (`POST /cmd/charge`)."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        endpoint = f"{target_base}/cmd/charge"
+        post_fn = http_post or requests.post
+        payload = {"type": int(dock_type), "point": point}
+        try:
+            resp = post_fn(endpoint, json=payload, timeout=5)
+            return {
+                "status": "ok" if getattr(resp, "ok", True) else "error",
+                "http_status": getattr(resp, "status_code", 200),
+                "target_url": endpoint,
+                "payload": payload,
+            }
+        except Exception as exc:
+            return {"status": "error", "target_url": endpoint, "error": str(exc)}
+
+    def get_reeman_pose(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch live `(x, y, theta)` pose from `GET /reeman/pose`."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        get_fn = http_get or requests.get
+        try:
+            resp = get_fn(f"{target_base}/reeman/pose", timeout=2)
+            if getattr(resp, "ok", False):
+                return resp.json()
+        except Exception:
+            pass
+        return None
+
+    def get_reeman_base_status(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch `{battery, chargeFlag, emergencyButton}` from `GET /reeman/base_encode`."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        get_fn = http_get or requests.get
+        try:
+            resp = get_fn(f"{target_base}/reeman/base_encode", timeout=2)
+            if getattr(resp, "ok", False):
+                return resp.json()
+        except Exception:
+            pass
+        return None
+
+    def check_and_handle_low_battery(
+        self,
+        threshold_pct: int = LOW_BATTERY_THRESHOLD_PCT,
+        cooldown_s: float = 45.0,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """If battery < threshold_pct and not charging/estopped, trigger return-to-charge."""
+        status = self.get_reeman_base_status(base_url=base_url, http_get=http_get)
+        if not status:
+            return {"checked": False, "auto_charge_triggered": False}
+
+        battery = int(status.get("battery", 100))
+        charge_flag = int(status.get("chargeFlag", 0))
+        estop = int(status.get("emergencyButton", 0))
+        now = time.time()
+
+        triggered = False
+        charge_result: Optional[Dict[str, Any]] = None
+        if battery < threshold_pct and charge_flag == 0 and estop == 0:
+            if now - self._last_auto_charge_at >= cooldown_s:
+                self._last_auto_charge_at = now
+                charge_result = self.send_reeman_charge(base_url=base_url, http_post=http_post)
+                triggered = True
+
+        return {
+            "checked": True,
+            "battery": battery,
+            "chargeFlag": charge_flag,
+            "emergencyButton": estop,
+            "threshold_pct": threshold_pct,
+            "auto_charge_triggered": triggered,
+            "charge_result": charge_result,
         }
 
 

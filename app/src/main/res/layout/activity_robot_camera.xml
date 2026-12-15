@@ -311,6 +311,20 @@
                 android:textStyle="bold" />
 
             <Button
+                android:id="@+id/btnReturnCharge"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="0.95"
+                android:backgroundTint="#0284C7"
+                android:maxLines="1"
+                android:text="⚡ Charge"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Button
                 android:id="@+id/btnAdminEStop"
                 android:layout_width="0dp"
                 android:layout_height="40dp"

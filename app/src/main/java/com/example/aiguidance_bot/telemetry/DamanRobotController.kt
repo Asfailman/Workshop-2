@@ -223,13 +223,42 @@ class DamanRobotController(
             }
             val safeSpeed = DamanWaypointPlanner.clampSpeed(command.speed)
 
+            val baseUrl = baseUrlProvider().trim().trimEnd('/')
+            if (isReemanBridgeUrl(baseUrl)) {
+                val (vx, vth) = when (command.command) {
+                    "forward" -> 0.3 to 0.0
+                    "backward" -> -0.3 to 0.0
+                    "left" -> 0.0 to 0.5
+                    "right" -> 0.0 to -0.5
+                    else -> 0.0 to 0.0
+                }
+                val reemanPayload = JSONObject()
+                    .put("vx", vx)
+                    .put("vth", vth)
+                    .toString()
+                val reemanUrl = "$baseUrl/cmd/speed"
+                val reemanReq = Request.Builder()
+                    .url(reemanUrl)
+                    .post(reemanPayload.toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+                client.newCall(reemanReq).execute().use { response ->
+                    val body = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        return@withContext Result.failure(
+                            IOException("Reeman HTTP ${response.code}: $body")
+                        )
+                    }
+                    return@withContext Result.success(body)
+                }
+            }
+
             val payload = JSONObject()
                 .put("command", command.command)
                 .put("amount", safeAmount)
                 .put("speed", safeSpeed)
                 .toString()
 
-            val targetUrl = "${baseUrlProvider().trim().trimEnd('/')}/manual/base"
+            val targetUrl = "$baseUrl/manual/base"
             val request = Request.Builder()
                 .url(targetUrl)
                 .post(payload.toRequestBody(JSON_MEDIA_TYPE))
@@ -249,7 +278,45 @@ class DamanRobotController(
         }
     }
 
-    suspend fun stop(): Result<String> = sendCommand(DamanCommand("stop", 0, defaultSpeed))
+    suspend fun stop(): Result<String> {
+        val res = sendCommand(DamanCommand("stop", 0, defaultSpeed))
+        val baseUrl = baseUrlProvider().trim().trimEnd('/')
+        if (isReemanBridgeUrl(baseUrl)) {
+            postJsonToUrl("$baseUrl/cmd/cancel_goal", JSONObject())
+        }
+        return res
+    }
+
+    fun isReemanBridgeUrl(baseUrl: String = baseUrlProvider().trim().trimEnd('/')): Boolean {
+        return baseUrl.isNotBlank() && !baseUrl.contains(":8088")
+    }
+
+    suspend fun returnToCharge(
+        point: String = "charging_pile",
+        dockType: Int = 0
+    ): Result<JSONObject> {
+        val baseUrl = baseUrlProvider().trim().trimEnd('/')
+        if (isReemanBridgeUrl(baseUrl)) {
+            val payload = JSONObject()
+                .put("type", dockType)
+                .put("point", point)
+            return postJsonToUrl("$baseUrl/cmd/charge", payload)
+        }
+        val payload = JSONObject()
+            .put("type", dockType)
+            .put("point", point)
+        return postJsonToUrl(backendRobotUrl("charge"), payload)
+    }
+
+    suspend fun fetchReemanPose(): Result<JSONObject> {
+        val baseUrl = baseUrlProvider().trim().trimEnd('/')
+        return getJsonFromUrl("$baseUrl/reeman/pose")
+    }
+
+    suspend fun fetchReemanBatteryStatus(): Result<JSONObject> {
+        val baseUrl = baseUrlProvider().trim().trimEnd('/')
+        return getJsonFromUrl("$baseUrl/reeman/base_encode")
+    }
 
     suspend fun dispatchSequence(
         commands: List<DamanCommand>,

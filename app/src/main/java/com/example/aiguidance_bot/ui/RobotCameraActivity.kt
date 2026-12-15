@@ -78,7 +78,9 @@ class RobotCameraActivity : AppCompatActivity() {
     private lateinit var btnRecordRoute: Button
     private lateinit var btnSavedRoutes: Button
     private lateinit var btnPatrolLoopToggle: Button
+    private lateinit var btnReturnCharge: Button
     private lateinit var btnAdminEStop: Button
+    private var lastAutoChargeAtMs: Long = 0L
     private lateinit var btnToggleMiniMap: Button
     private lateinit var cardMiniMap: LinearLayout
     private lateinit var miniMapView: MiniMapView
@@ -150,6 +152,7 @@ class RobotCameraActivity : AppCompatActivity() {
         btnRecordRoute = findViewById(R.id.btnRecordRoute)
         btnPatrolLoopToggle = findViewById(R.id.btnPatrolLoopToggle)
         btnSavedRoutes = findViewById(R.id.btnSavedRoutes)
+        btnReturnCharge = findViewById(R.id.btnReturnCharge)
         btnAdminEStop = findViewById(R.id.btnAdminEStop)
         btnToggleMiniMap = findViewById(R.id.btnToggleMiniMap)
         cardMiniMap = findViewById(R.id.cardMiniMap)
@@ -258,6 +261,7 @@ class RobotCameraActivity : AppCompatActivity() {
             }
         }
         btnPatrolLoopToggle.setOnClickListener { handlePatrolLoopToggle() }
+        btnReturnCharge.setOnClickListener { triggerReturnToCharge(isAuto = false) }
         btnAdminEStop.setOnClickListener { triggerEmergencyStop() }
         btnSavedRoutes.setOnClickListener { showSavedRoutesDialog() }
     }
@@ -920,6 +924,32 @@ class RobotCameraActivity : AppCompatActivity() {
         val obstaclePts = mutableListOf<MiniMapPoint>()
         val activePatrolPts = mutableListOf<MiniMapPoint>()
 
+        if (robotController.isReemanBridgeUrl()) {
+            val reemanPoseRes = robotController.fetchReemanPose()
+            reemanPoseRes.getOrNull()?.let { poseJson ->
+                if (poseJson.has("x") && poseJson.has("y")) {
+                    posePt = MiniMapPoint(
+                        poseJson.optDouble("x", 0.0).toFloat(),
+                        poseJson.optDouble("y", 0.0).toFloat()
+                    )
+                    headingDeg = Math.toDegrees(poseJson.optDouble("theta", 0.0)).toFloat()
+                }
+            }
+            val batRes = robotController.fetchReemanBatteryStatus()
+            batRes.getOrNull()?.let { batJson ->
+                val battery = batJson.optInt("battery", 100)
+                val chargeFlag = batJson.optInt("chargeFlag", 0)
+                val estop = batJson.optInt("emergencyButton", 0)
+                val nowMs = System.currentTimeMillis()
+                if (battery < 10 && chargeFlag == 0 && estop == 0 && (nowMs - lastAutoChargeAtMs >= 45_000L)) {
+                    lastAutoChargeAtMs = nowMs
+                    triggerReturnToCharge(isAuto = true, batteryPct = battery)
+                } else if (battery < 10 && chargeFlag == 0) {
+                    tvControlStatus.text = "Low battery ($battery%) — return to charger"
+                }
+            }
+        }
+
         if (!statusJson.isNullOrBlank()) {
             runCatching {
                 val root = JSONObject(statusJson)
@@ -1034,6 +1064,34 @@ class RobotCameraActivity : AppCompatActivity() {
             )
         } else {
             "Pose: Offline\nDist: --"
+        }
+    }
+
+    private fun triggerReturnToCharge(isAuto: Boolean, batteryPct: Int? = null) {
+        activeDirection = null
+        holdJob?.cancel()
+        holdJob = null
+        val reason = if (isAuto) {
+            "Low battery (${batteryPct ?: "<10"}%) — returning to charger..."
+        } else {
+            "Returning to charging port..."
+        }
+        tvControlStatus.text = reason
+
+        lifecycleScope.launch {
+            if (isPatrolLoopRunning) {
+                val api = AdminRobotApiClient(baseUrlProvider = { currentBackendUrl() })
+                api.stopPatrol()
+                isPatrolLoopRunning = false
+                btnPatrolLoopToggle.text = "▶ Patrol"
+            }
+            val res = robotController.returnToCharge()
+            tvControlStatus.text = if (res.isSuccess) {
+                if (isAuto) "Auto-returning to charger (battery ${batteryPct ?: "<10"}%)"
+                else "⚡ Returning to charging_pile..."
+            } else {
+                "Charge failed: ${res.exceptionOrNull()?.message ?: "unreachable"}"
+            }
         }
     }
 

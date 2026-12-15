@@ -26,7 +26,7 @@ android {
         buildConfigField(
             "String",
             "ROBOT_BRIDGE_URL",
-            quotedProperty("robotBridgeUrl", "http://192.168.1.50:8088")
+            quotedProperty("robotBridgeUrl", "http://192.168.0.238")
         )
         // TODO: Set robotCameraUrl in gradle.properties once you have the robot camera stream URL.
         buildConfigField(
