@@ -19,6 +19,8 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizer
 import com.google.mediapipe.tasks.vision.gesturerecognizer.GestureRecognizerResult
+import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
+import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.hypot
@@ -45,6 +47,8 @@ class HandGestureDetector(
     private val cameraExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var gestureRecognizerInitAttempted = false
     private var gestureRecognizer: GestureRecognizer? = null
+    private var poseLandmarkerInitAttempted = false
+    private var poseLandmarker: PoseLandmarker? = null
 
     private fun getOrCreateGestureRecognizer(): GestureRecognizer? {
         if (gestureRecognizerInitAttempted) return gestureRecognizer
@@ -58,9 +62,9 @@ class HandGestureDetector(
                 .setBaseOptions(baseOptions)
                 .setRunningMode(RunningMode.IMAGE)
                 .setNumHands(2)
-                .setMinHandDetectionConfidence(0.35f)
-                .setMinHandPresenceConfidence(0.35f)
-                .setMinTrackingConfidence(0.35f)
+                .setMinHandDetectionConfidence(0.22f)
+                .setMinHandPresenceConfidence(0.22f)
+                .setMinTrackingConfidence(0.22f)
                 .build()
             GestureRecognizer.createFromOptions(context, options)
         } catch (_: Throwable) {
@@ -69,12 +73,37 @@ class HandGestureDetector(
         return gestureRecognizer
     }
 
+    private fun getOrCreatePoseLandmarker(): PoseLandmarker? {
+        if (poseLandmarkerInitAttempted) return poseLandmarker
+        poseLandmarkerInitAttempted = true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return null
+        poseLandmarker = try {
+            val baseOptions = BaseOptions.builder()
+                .setModelAssetPath(POSE_MODEL_ASSET_PATH)
+                .build()
+            val options = PoseLandmarker.PoseLandmarkerOptions.builder()
+                .setBaseOptions(baseOptions)
+                .setRunningMode(RunningMode.IMAGE)
+                .setNumPoses(2)
+                .setMinPoseDetectionConfidence(0.35f)
+                .setMinPosePresenceConfidence(0.35f)
+                .setMinTrackingConfidence(0.35f)
+                .build()
+            PoseLandmarker.createFromOptions(context, options)
+        } catch (_: Throwable) {
+            null
+        }
+        return poseLandmarker
+    }
+
     private val mainExecutor by lazy { ContextCompat.getMainExecutor(context) }
     private var cameraProvider: ProcessCameraProvider? = null
     private var isRunning = false
     private var lastAnalyzedAtMs = 0L
     private var consecutiveHits = 0
+    private var poseConsecutiveHits = 0
     private var hasTriggeredCurrentHold = false
+    private var zoomCropPhase = 0
     private var prevLumaGrid: IntArray? = null
     private var motionConsecutiveHits = 0
     private var motionCooldownUntilMs = 0L
@@ -97,7 +126,7 @@ class HandGestureDetector(
                 cameraProvider = provider
 
                 val analysis = ImageAnalysis.Builder()
-                    .setTargetResolution(Size(960, 720))
+                    .setTargetResolution(Size(1920, 1080))
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
@@ -139,6 +168,7 @@ class HandGestureDetector(
 
     fun resetTrigger() {
         consecutiveHits = 0
+        poseConsecutiveHits = 0
         hasTriggeredCurrentHold = false
         motionConsecutiveHits = 0
         prevLumaGrid = null
@@ -147,6 +177,7 @@ class HandGestureDetector(
     fun stop() {
         isRunning = false
         consecutiveHits = 0
+        poseConsecutiveHits = 0
         hasTriggeredCurrentHold = false
         motionConsecutiveHits = 0
         prevLumaGrid = null
@@ -165,6 +196,11 @@ class HandGestureDetector(
         } catch (_: Throwable) {
         }
         gestureRecognizer = null
+        try {
+            poseLandmarker?.close()
+        } catch (_: Throwable) {
+        }
+        poseLandmarker = null
         cameraExecutor.shutdown()
     }
 
@@ -186,7 +222,52 @@ class HandGestureDetector(
             val mpImage = BitmapImageBuilder(bitmap).build()
             val result = recognizer.recognize(mpImage)
             if (isRunning) {
-                evaluateGesture(result)
+                var matched = evaluateGesture(result, cropLeft = 0f, cropWidth = 1f, cropHeight = 1f)
+                if (!matched && bitmap.width >= 200 && bitmap.height >= 200) {
+                    // Sweep left-upper, center-upper, right-upper crops across frames for moving turns & distance
+                    val cropLeftFrac = when (zoomCropPhase % 3) {
+                        0 -> 0.20f
+                        1 -> 0.02f
+                        else -> 0.38f
+                    }
+                    zoomCropPhase = (zoomCropPhase + 1) % 3
+                    val cropX = (bitmap.width * cropLeftFrac).toInt()
+                    val cropY = (bitmap.height * 0.05f).toInt()
+                    val cropW = (bitmap.width * 0.60f).toInt().coerceAtLeast(1)
+                    val cropH = (bitmap.height * 0.72f).toInt().coerceAtLeast(1)
+                    val zoomed = Bitmap.createBitmap(bitmap, cropX, cropY, cropW, cropH)
+                    val zoomResult = recognizer.recognize(BitmapImageBuilder(zoomed).build())
+                    if (zoomed !== bitmap) zoomed.recycle()
+                    if (isRunning) {
+                        matched = evaluateGesture(zoomResult, cropLeft = cropLeftFrac, cropWidth = 0.60f, cropHeight = 0.72f, isFinalPass = true)
+                    }
+                }
+                if (!matched && isRunning) {
+                    getOrCreatePoseLandmarker()?.let { poseDetector ->
+                        val poseResult = poseDetector.detect(mpImage)
+                        var poseMatched = false
+                        if (isRunning) {
+                            poseMatched = evaluatePoseRaise(poseResult, cropLeft = 0f, cropWidth = 1f, cropHeight = 1f, isFinalPass = false)
+                        }
+                        if (!poseMatched && isRunning && bitmap.width >= 200 && bitmap.height >= 200) {
+                            // 10m long-distance pose pass: zoom into center-horizon band
+                            val cropX = (bitmap.width * 0.15f).toInt()
+                            val cropY = (bitmap.height * 0.10f).toInt()
+                            val cropW = (bitmap.width * 0.70f).toInt().coerceAtLeast(1)
+                            val cropH = (bitmap.height * 0.75f).toInt().coerceAtLeast(1)
+                            val poseZoom = Bitmap.createBitmap(bitmap, cropX, cropY, cropW, cropH)
+                            val zoomPoseResult = poseDetector.detect(BitmapImageBuilder(poseZoom).build())
+                            if (poseZoom !== bitmap) poseZoom.recycle()
+                            if (isRunning) {
+                                evaluatePoseRaise(zoomPoseResult, cropLeft = 0.15f, cropWidth = 0.70f, cropHeight = 0.75f, isFinalPass = true)
+                            }
+                        } else if (!poseMatched && isRunning) {
+                            poseConsecutiveHits = 0
+                        }
+                    }
+                } else if (matched) {
+                    poseConsecutiveHits = 0
+                }
             }
         } catch (t: Throwable) {
             if (isRunning) mainExecutor.execute { onError(t) }
@@ -241,19 +322,8 @@ class HandGestureDetector(
 
     private fun isOpenPalmUpright(lm: List<NormalizedLandmark>): Boolean {
         if (lm.size < 21) return false
-        // Palm upright: middle MCP (9) above wrist (0)
-        if (lm[9].y() >= lm[0].y()) return false
-        // All 4 fingers extended: tip (8,12,16,20) above PIP joint (6,10,14,18)
-        val fingersOpen =
-            lm[8].y() < lm[6].y() &&
-                lm[12].y() < lm[10].y() &&
-                lm[16].y() < lm[14].y() &&
-                lm[20].y() < lm[18].y()
-        if (!fingersOpen) return false
-        // Thumb spread away from palm center
-        val palmWidth = max(0.03, hypot((lm[5].x() - lm[17].x()).toDouble(), (lm[5].y() - lm[17].y()).toDouble()))
-        val thumbDist = hypot((lm[4].x() - lm[9].x()).toDouble(), (lm[4].y() - lm[9].y()).toDouble())
-        return thumbDist > palmWidth * 0.55
+        val pts = lm.map { HandPoint(it.x(), it.y()) }
+        return KazuhitoLandmarkClassifier.isOpenHand(pts)
     }
 
     /**
@@ -262,8 +332,8 @@ class HandGestureDetector(
      * whole-frame camera shake when the robot itself moves.
      */
     private fun analyzeMotionFallback(bitmap: Bitmap) {
-        val gridW = 16
-        val gridH = 12
+        val gridW = 32
+        val gridH = 24
         val small = Bitmap.createScaledBitmap(bitmap, gridW, gridH, true)
         val pixels = IntArray(gridW * gridH)
         small.getPixels(pixels, 0, gridW, 0, 0, gridW, gridH)
@@ -290,14 +360,14 @@ class HandGestureDetector(
         var skinActive = 0
         var upperSumX = 0.0
 
-        // Upper rows (1..5) for raised/waving hand; lower rows (7..11) detect walking body
+        // Upper rows (1..12) for raised/waving hand; lower rows (15..23) detect walking body
         for (y in 0 until gridH) {
             for (x in 0 until gridW) {
                 val idx = y * gridW + x
                 val diff = kotlin.math.abs(currLuma[idx] - prev[idx])
-                if (diff >= 26) {
+                if (diff >= 18) {
                     totalActive++
-                    if (y in 1..5) {
+                    if (y in 1..12) {
                         upperActive++
                         upperSumX += (x + 0.5) / gridW
                         val p = pixels[idx]
@@ -309,7 +379,7 @@ class HandGestureDetector(
                         if (cb in 77..127 && cr in 133..175) {
                             skinActive++
                         }
-                    } else if (y in 7..11) {
+                    } else if (y in 15..23) {
                         lowerActive++
                     }
                 }
@@ -317,10 +387,10 @@ class HandGestureDetector(
         }
 
         // Require localized upper-frame hand motion with skin tone, and low lower-body motion (ignore walking)
-        val isLocalizedWave = upperActive in 3..22 &&
-            skinActive >= 2 &&
-            lowerActive <= 6 &&
-            totalActive < 36
+        val isLocalizedWave = upperActive in 2..60 &&
+            skinActive >= 1 &&
+            lowerActive <= 18 &&
+            totalActive < 110
         if (!isLocalizedWave) {
             motionConsecutiveHits = 0
             mainExecutor.execute { onStatusUpdate("Watching — Wave / Raise Hand 🖐️ (Android 6.0 mode)", false) }
@@ -344,11 +414,18 @@ class HandGestureDetector(
         }
     }
 
-    private fun evaluateGesture(result: GestureRecognizerResult) {
+    private fun evaluateGesture(
+        result: GestureRecognizerResult,
+        cropLeft: Float = 0f,
+        cropWidth: Float = 1f,
+        cropHeight: Float = 1f,
+        isFinalPass: Boolean = false
+    ): Boolean {
         val landmarksList = result.landmarks()
         val gesturesList = result.gestures()
 
         var matchedLandmarks: List<NormalizedLandmark>? = null
+        var matchedScore = 0f
         var ignoredLabel: String? = null
 
         for (i in landmarksList.indices) {
@@ -357,8 +434,15 @@ class HandGestureDetector(
             val name = topCategory?.categoryName().orEmpty()
             val score = topCategory?.score() ?: 0f
 
-            if (name == TARGET_GESTURE && score >= MIN_GESTURE_SCORE && isOpenPalmUpright(lm)) {
+            val isAcceptedLabel = name == TARGET_GESTURE ||
+                name == "Victory" ||
+                name == "Pointing_Up" ||
+                name == "ILoveYou" ||
+                name == "None" ||
+                name.isBlank()
+            if (isOpenPalmUpright(lm) && isAcceptedLabel) {
                 matchedLandmarks = lm
+                matchedScore = if (name == TARGET_GESTURE) score else 0f
                 break
             } else if (name.isNotBlank() && name != "None") {
                 ignoredLabel = name
@@ -366,32 +450,33 @@ class HandGestureDetector(
         }
 
         if (matchedLandmarks == null) {
-            consecutiveHits = 0
-            hasTriggeredCurrentHold = false
-            val msg = if (ignoredLabel != null) {
-                "Ignored $ignoredLabel — Show Open Palm 🖐️"
-            } else {
-                "Watching — Show Open Palm 🖐️"
+            if (isFinalPass || landmarksList.isNotEmpty()) {
+                consecutiveHits = (consecutiveHits - 1).coerceAtLeast(0)
+                if (consecutiveHits == 0) {
+                    hasTriggeredCurrentHold = false
+                }
+                val msg = if (ignoredLabel != null) {
+                    "Ignored $ignoredLabel — Raise Hand 🖐️"
+                } else {
+                    "Watching — Raise Hand 🖐️"
+                }
+                mainExecutor.execute { onStatusUpdate(msg, false) }
             }
-            mainExecutor.execute { onStatusUpdate(msg, false) }
-            return
+            return false
         }
 
         consecutiveHits += 1
-        mainExecutor.execute { onStatusUpdate("Open Palm detected! Hold steady...", true) }
-        if (consecutiveHits >= REQUIRED_CONSECUTIVE_FRAMES && !hasTriggeredCurrentHold) {
+        mainExecutor.execute { onStatusUpdate("Hand detected! Summoning...", true) }
+        val instantTrigger = matchedScore >= INSTANT_OPEN_PALM_SCORE
+        if ((instantTrigger || consecutiveHits >= REQUIRED_CONSECUTIVE_FRAMES) && !hasTriggeredCurrentHold) {
             hasTriggeredCurrentHold = true
-            val palmCenterX = matchedLandmarks[9].x().toDouble()
+            val palmCenterX = (cropLeft + matchedLandmarks[9].x() * cropWidth).toDouble().coerceIn(0.0, 1.0)
             val normalizedOffset = ((0.5 - palmCenterX) / 0.5).coerceIn(-1.0, 1.0)
             val bearingDeg = normalizedOffset * (HORIZONTAL_FOV_DEG / 2.0)
 
-            val handSpan = max(
-                0.02,
-                hypot(
-                    (matchedLandmarks[0].x() - matchedLandmarks[12].x()).toDouble(),
-                    (matchedLandmarks[0].y() - matchedLandmarks[12].y()).toDouble()
-                )
-            )
+            val dx = (matchedLandmarks[0].x() - matchedLandmarks[12].x()) * cropWidth
+            val dy = (matchedLandmarks[0].y() - matchedLandmarks[12].y()) * cropHeight
+            val handSpan = max(0.015, hypot(dx.toDouble(), dy.toDouble()))
             val estimatedDistanceCm = ((HAND_SPAN_AT_100CM / handSpan) * 100.0).coerceIn(15.0, 600.0)
 
             val event = HandSummonEvent(
@@ -401,14 +486,68 @@ class HandGestureDetector(
             )
             mainExecutor.execute { onHandRaised(event) }
         }
+        return true
+    }
+
+    private fun evaluatePoseRaise(
+        poseResult: PoseLandmarkerResult,
+        cropLeft: Float = 0f,
+        cropWidth: Float = 1f,
+        cropHeight: Float = 1f,
+        isFinalPass: Boolean = true
+    ): Boolean {
+        val poses = poseResult.landmarks()
+        var bestMatch: PoseRaiseMatch? = null
+        for (lmList in poses) {
+            val pts = lmList.map { lm ->
+                PosePoint(
+                    x = lm.x(),
+                    y = lm.y(),
+                    visibility = lm.visibility().orElse(1.0f)
+                )
+            }
+            val match = PoseRaiseMath.evaluateRaisedArm(
+                landmarks = pts,
+                cropLeft = cropLeft,
+                cropWidth = cropWidth,
+                cropHeight = cropHeight
+            )
+            if (match != null) {
+                bestMatch = match
+                break
+            }
+        }
+
+        if (bestMatch == null) {
+            if (isFinalPass) {
+                // Strict reset: brief arm swings while walking past never accumulate hits
+                poseConsecutiveHits = 0
+            }
+            return false
+        }
+
+        poseConsecutiveHits += 1
+        mainExecutor.execute { onStatusUpdate("Raised hand seen — hold briefly...", true) }
+        if (poseConsecutiveHits >= REQUIRED_POSE_FRAMES && !hasTriggeredCurrentHold) {
+            hasTriggeredCurrentHold = true
+            val event = HandSummonEvent(
+                bearingDeg = bestMatch.bearingDeg,
+                estimatedDistanceCm = bestMatch.estimatedDistanceCm,
+                raisedHand = "pose_${bestMatch.side}"
+            )
+            mainExecutor.execute { onHandRaised(event) }
+        }
+        return true
     }
 
     companion object {
         private const val MODEL_ASSET_PATH = "gesture_recognizer.task"
+        private const val POSE_MODEL_ASSET_PATH = "pose_landmarker_lite.task"
         private const val TARGET_GESTURE = "Open_Palm"
-        private const val MIN_GESTURE_SCORE = 0.48f
-        private const val ANALYSIS_INTERVAL_MS = 160L
-        private const val REQUIRED_CONSECUTIVE_FRAMES = 3
+        private const val INSTANT_OPEN_PALM_SCORE = 0.42f
+        private const val ANALYSIS_INTERVAL_MS = 120L
+        private const val REQUIRED_CONSECUTIVE_FRAMES = 2
+        private const val REQUIRED_POSE_FRAMES = 2
         private const val HORIZONTAL_FOV_DEG = 60.0
         private const val HAND_SPAN_AT_100CM = 0.28
     }

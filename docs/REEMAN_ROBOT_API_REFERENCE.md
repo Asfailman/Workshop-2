@@ -96,8 +96,8 @@ Format: `[x_meters, y_meters, theta_deg]`
 
 ### Charging & Auto-Docking
 - **`POST /cmd/charge`**
-  - Navigate to `charging_pile` and dock: `{"type": 0, "point": "charging_pile"}`
-  - Direct dock when near charger: `{"type": 1, "point": "charging_pile"}`
+  - Navigate to `charging_pile` and dock: `{"type": 1, "point": "charging_pile"}`
+  - Direct dock when near charger: `{"type": 0, "point": "charging_pile"}`
 
 ### Cruise / Patrol
 - **`POST /cmd/cruise_start`** — Start patrol cruise

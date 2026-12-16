@@ -14,7 +14,7 @@ ROBOT_PROTOCOL = os.getenv(
 ).strip().lower()
 ROBOT_DEFAULT_SPEED = int(os.getenv("ROBOT_DEFAULT_SPEED", "200"))
 ROBOT_GESTURE_PATH = os.getenv("ROBOT_GESTURE_PATH", "/manual/gesture").strip() or "/manual/gesture"
-ROBOT_CAMERA_URL = os.getenv("ROBOT_CAMERA_URL", "").strip()
+ROBOT_CAMERA_URL = os.getenv("ROBOT_CAMERA_URL", "http://192.168.0.150:8090/video_feed").strip()
 OBSTACLE_STOP_DISTANCE_CM = float(os.getenv("OBSTACLE_STOP_DISTANCE_CM", "15.0"))
 LOW_BATTERY_THRESHOLD_PCT = int(os.getenv("LOW_BATTERY_THRESHOLD_PCT", "10"))
 

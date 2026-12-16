@@ -54,6 +54,7 @@ import com.example.aiguidance_bot.vision.HandGestureDetector
 import com.example.aiguidance_bot.vision.HandSummonEvent
 import com.example.aiguidance_bot.vision.ObstacleFrameAnalyzer
 import com.example.aiguidance_bot.vision.TabletCameraStreamer
+import com.example.aiguidance_bot.vision.WakeWordMatcher
 import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -126,6 +127,10 @@ class MainActivity : AppCompatActivity() {
     private var wasLoadingMessages = false
     private var lastSimPingAtMs = 0L
     private var idleReturnJob: Job? = null
+    private var wakeWordWatchJob: Job? = null
+    private var wakeWordRestartJob: Job? = null
+    private var wakeWordRecognizer: SpeechRecognizer? = null
+    private var isWakeWordListening = false
     private lateinit var cardGestureWatch: MaterialCardView
     private lateinit var previewGestureCam: PreviewView
     private lateinit var tvGestureWatchStatus: TextView
@@ -1099,6 +1104,8 @@ class MainActivity : AppCompatActivity() {
         voiceTimerJob?.cancel()
         wordRevealJob?.cancel()
         idleReturnJob?.cancel()
+        wakeWordWatchJob?.cancel()
+        stopWakeWordListening()
         try {
             speechRecognizer?.destroy()
         } catch (_: Exception) {}
@@ -1171,6 +1178,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
         detector.start(this, previewView = if (::previewGestureCam.isInitialized) previewGestureCam else null)
+        if (streamStarted && tabletIp != null) {
+            val streamUrl = "http://$tabletIp:${TabletCameraStreamer.DEFAULT_PORT}/video_feed"
+            lifecycleScope.launch {
+                robotController.registerTabletCamera(streamUrl, autoStart = true)
+                robotController.acknowledgeCameraSummon()
+            }
+        }
+        startCameraStatusWatchLoop()
+        if (!BuildConfig.IS_ADMIN && isRobotWatchActive && !isHandlingSummon && !isInSummonedConversation) {
+            startWakeWordListening()
+        }
         if (showToast) {
             Toast.makeText(this, "Gesture Watch ON: raise hand to summon robot", Toast.LENGTH_SHORT).show()
         }
@@ -1182,6 +1200,9 @@ class MainActivity : AppCompatActivity() {
         keepCameraStreamAlive: Boolean = false
     ) {
         isRobotWatchActive = false
+        wakeWordWatchJob?.cancel()
+        wakeWordWatchJob = null
+        stopWakeWordListening()
         stopSplashWelcomeLoop()
         stopSpeech()
         obstacleAnalyzer.reset()
@@ -1262,6 +1283,172 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun startCameraStatusWatchLoop() {
+        wakeWordWatchJob?.cancel()
+        wakeWordWatchJob = lifecycleScope.launch {
+            while (isActive && isRobotWatchActive) {
+                delay(1000L)
+                if (!isActive || !isRobotWatchActive || isHandlingSummon || isInSummonedConversation) {
+                    continue
+                }
+                val statusRes = robotController.fetchCameraWatchStatus()
+                val statusJson = statusRes.getOrNull() ?: continue
+                if (statusJson.optBoolean("summoned", false)) {
+                    val bearingDeg = statusJson.optDouble("last_summon_bearing_deg", 0.0)
+                    handlePcVisionSummon(bearingDeg)
+                    break
+                }
+            }
+        }
+    }
+
+    private fun startWakeWordListening() {
+        if (BuildConfig.IS_ADMIN || !isRobotWatchActive || isHandlingSummon || isInSummonedConversation) {
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            return
+        }
+        runOnUiThread {
+            if (BuildConfig.IS_ADMIN || !isRobotWatchActive || isHandlingSummon || isInSummonedConversation) {
+                return@runOnUiThread
+            }
+            if (isWakeWordListening) return@runOnUiThread
+
+            try {
+                wakeWordRecognizer?.destroy()
+            } catch (_: Exception) {}
+
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+                setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        isWakeWordListening = true
+                    }
+
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+
+                    override fun onError(error: Int) {
+                        isWakeWordListening = false
+                        if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) return
+                        scheduleWakeWordRestart(delayMs = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 800L else 350L)
+                    }
+
+                    override fun onResults(results: Bundle?) {
+                        isWakeWordListening = false
+                        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                        if (matches.any { WakeWordMatcher.isWakePhrase(it) }) {
+                            triggerWakeWordSummon()
+                            return
+                        }
+                        scheduleWakeWordRestart(delayMs = 300L)
+                    }
+
+                    override fun onPartialResults(partialResults: Bundle?) {
+                        val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                        if (matches.any { WakeWordMatcher.isWakePhrase(it) }) {
+                            triggerWakeWordSummon()
+                        }
+                    }
+
+                    override fun onEvent(eventType: Int, params: Bundle?) {}
+                })
+            }
+            wakeWordRecognizer = recognizer
+
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-MY")
+                putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("en-MY", "ms-MY", "en-US"))
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 800L)
+            }
+            try {
+                isWakeWordListening = true
+                recognizer.startListening(intent)
+            } catch (_: Exception) {
+                isWakeWordListening = false
+            }
+        }
+    }
+
+    private fun scheduleWakeWordRestart(delayMs: Long = 350L) {
+        wakeWordRestartJob?.cancel()
+        wakeWordRestartJob = lifecycleScope.launch {
+            delay(delayMs)
+            if (isActive && !BuildConfig.IS_ADMIN && isRobotWatchActive && !isHandlingSummon && !isInSummonedConversation) {
+                startWakeWordListening()
+            }
+        }
+    }
+
+    private fun triggerWakeWordSummon() {
+        if (!isRobotWatchActive || isHandlingSummon || isInSummonedConversation) return
+        stopWakeWordListening()
+        handleHandSummon(HandSummonEvent(0.0, 250.0, "wake_word"))
+    }
+
+    private fun stopWakeWordListening() {
+        wakeWordRestartJob?.cancel()
+        wakeWordRestartJob = null
+        isWakeWordListening = false
+        val recognizer = wakeWordRecognizer
+        wakeWordRecognizer = null
+        if (recognizer != null) {
+            runOnUiThread {
+                try {
+                    recognizer.stopListening()
+                } catch (_: Exception) {}
+                try {
+                    recognizer.destroy()
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun handlePcVisionSummon(bearingDeg: Double) {
+        runOnUiThread {
+            if (isHandlingSummon) return@runOnUiThread
+            isHandlingSummon = true
+            stopRobotWatchMode(
+                resetSummonFlag = false,
+                hideSplash = false,
+                keepCameraStreamAlive = true
+            )
+            updateRobotSplash(RobotScreenState.APPROACHING)
+            Toast.makeText(
+                this,
+                "👋 Summoned via camera (${bearingDeg.toInt()}°)! Coming to you now...",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            lifecycleScope.launch {
+                try {
+                    delay(1200L)
+                    updateRobotSplash(RobotScreenState.CHATBOT)
+                    isInSummonedConversation = true
+                    hasAskedQuestionInSummon = false
+                    chatViewModel.appendAiGreeting("👋 Hello! How can I help you?")
+                    speakText("How can I help you?", "summon_greeting_${System.currentTimeMillis()}")
+                    etMessageInput.requestFocus()
+                    resetConversationIdleTimer(forceSimPing = true)
+                } finally {
+                    isHandlingSummon = false
+                }
+            }
+        }
+    }
+
     private fun handleHandSummon(event: HandSummonEvent) {
         runOnUiThread {
             if (isHandlingSummon) return@runOnUiThread
@@ -1280,7 +1467,7 @@ class MainActivity : AppCompatActivity() {
                     val summonRes = robotController.summonRobotToUser(
                         bearingDeg = event.bearingDeg,
                         estimatedDistanceCm = event.estimatedDistanceCm,
-                        stopDistanceCm = 15.0,
+                        stopDistanceCm = 60.0,
                         speed = 80,
                         stepDelayS = 0.12,
                         gesture = "hands_up"
