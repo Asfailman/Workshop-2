@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "gsd": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "-p",
+        "@opengsd/gsd-core",
+        "gsd-mcp-server"
+      ]
+    },
+    "context-mode": {
+      "command": "node",
+      "args": [
+        "C:/Users/asfai/AppData/Roaming/npm/node_modules/context-mode/server.mjs"
+      ]
+    }
+  }
+}
