@@ -32,15 +32,22 @@ class HandGestureDetector(
     private val context: Context,
     private val onHandRaised: (HandSummonEvent) -> Unit,
     private val onStatusUpdate: (statusText: String, handDetected: Boolean) -> Unit = { _, _ -> },
-    private val onError: (Throwable) -> Unit = {}
+    private val onError: (Throwable) -> Unit = {},
+    private val onHumanDetected: (DetectedObstacle) -> Unit = {},
+    private val onObstaclesDetected: (SceneObstacleSummary) -> Unit = {}
 ) {
     private val cameraExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val actionDetector: MoveNetActionDetector by lazy { MoveNetActionDetector(context) }
+    private val obstacleDetector: ObstacleObjectDetector by lazy { ObstacleObjectDetector(context) }
 
     private val mainExecutor by lazy { ContextCompat.getMainExecutor(context) }
     private var cameraProvider: ProcessCameraProvider? = null
     private var isRunning = false
     private var lastAnalyzedAtMs = 0L
+    private var analyzedFrameCount = 0
+    private var consecutiveHumanScans = 0
+    private var lastHumanGreetAtMs = 0L
+    private var lastObstacleSummary: SceneObstacleSummary? = null
 
     fun start(
         lifecycleOwner: LifecycleOwner,
@@ -68,26 +75,58 @@ class HandGestureDetector(
                         it.setAnalyzer(cameraExecutor) { proxy -> analyzeFrame(proxy) }
                     }
 
-                val selector = CameraSelector.Builder()
-                    .requireLensFacing(lensFacing)
-                    .build()
+                val selector = resolveAvailableCamera(provider, lensFacing)
+                if (selector == null) {
+                    throw IllegalStateException("No camera found on this device (tried front, back, external)")
+                }
 
                 provider.unbindAll()
+                var boundWithPreview = false
                 if (previewView != null) {
-                    val preview = Preview.Builder().build().also {
-                        it.setSurfaceProvider(previewView.surfaceProvider)
+                    try {
+                        val preview = Preview.Builder().build().also {
+                            it.setSurfaceProvider(previewView.surfaceProvider)
+                        }
+                        provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+                        boundWithPreview = true
+                    } catch (_: Throwable) {
+                        // Some Android 6.0 LEGACY cameras cannot open Preview + ImageAnalysis together
+                        provider.unbindAll()
                     }
-                    provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
-                } else {
+                }
+                if (!boundWithPreview) {
                     provider.bindToLifecycle(lifecycleOwner, selector, analysis)
                 }
                 val modeTag = if (actionDetector.hasCustomClassifier) "Custom ML" else "MoveNet Pose"
                 onStatusUpdate("Watching ($modeTag) — Wave or Raise Hand 👋", false)
             } catch (t: Throwable) {
                 isRunning = false
+                val msg = t.message ?: t.javaClass.simpleName
+                onStatusUpdate("Camera failed: $msg", false)
                 mainExecutor.execute { onError(t) }
             }
         }, mainExecutor)
+    }
+
+    private fun resolveAvailableCamera(
+        provider: ProcessCameraProvider,
+        preferredLensFacing: Int
+    ): CameraSelector? {
+        val candidates = listOf(
+            CameraSelector.Builder().requireLensFacing(preferredLensFacing).build(),
+            CameraSelector.DEFAULT_BACK_CAMERA,
+            CameraSelector.DEFAULT_FRONT_CAMERA,
+            CameraSelector.Builder().build()
+        )
+        for (candidate in candidates) {
+            try {
+                if (provider.hasCamera(candidate)) {
+                    return candidate
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        return null
     }
 
     fun resetTrigger() {
@@ -108,6 +147,7 @@ class HandGestureDetector(
     fun release() {
         stop()
         actionDetector.close()
+        obstacleDetector.close()
         cameraExecutor.shutdown()
     }
 
@@ -118,18 +158,50 @@ class HandGestureDetector(
                 return
             }
             lastAnalyzedAtMs = now
+            analyzedFrameCount += 1
 
             val bitmap = imageProxyToUprightBitmap(imageProxy)
-            val result = try {
-                actionDetector.analyzeBitmap(bitmap)
+            val result: PoseActionFrameResult
+            var sceneSummary: SceneObstacleSummary? = null
+            try {
+                result = actionDetector.analyzeBitmap(bitmap)
+                if (analyzedFrameCount % OBSTACLE_SCAN_STRIDE == 0) {
+                    sceneSummary = obstacleDetector.detectBitmap(bitmap)
+                    lastObstacleSummary = sceneSummary
+                }
             } finally {
                 bitmap.recycle()
             }
 
             if (!isRunning) return
 
+            if (sceneSummary != null) {
+                mainExecutor.execute { onObstaclesDetected(sceneSummary) }
+                val human = sceneSummary.closestHuman
+                if (human != null && human.estimatedDistanceCm <= HUMAN_GREET_MAX_DISTANCE_CM) {
+                    consecutiveHumanScans += 1
+                    if (
+                        consecutiveHumanScans >= REQUIRED_HUMAN_SCANS &&
+                        now - lastHumanGreetAtMs >= HUMAN_GREET_COOLDOWN_MS &&
+                        !result.triggered
+                    ) {
+                        lastHumanGreetAtMs = now
+                        consecutiveHumanScans = 0
+                        mainExecutor.execute { onHumanDetected(human) }
+                    }
+                } else {
+                    consecutiveHumanScans = 0
+                }
+            }
+
             val active = result.action != "idle"
-            mainExecutor.execute { onStatusUpdate(result.statusText, active) }
+            val obs = lastObstacleSummary?.obstacles?.firstOrNull()
+            val statusText = if (!active && obs != null) {
+                "${result.statusText} • ⚠️ ${obs.label} (${obs.sector})"
+            } else {
+                result.statusText
+            }
+            mainExecutor.execute { onStatusUpdate(statusText, active) }
 
             if (result.triggered) {
                 val event = HandSummonEvent(
@@ -184,5 +256,9 @@ class HandGestureDetector(
 
     companion object {
         private const val ANALYSIS_INTERVAL_MS = 100L // ~10 FPS on RK3399 CPU
+        private const val OBSTACLE_SCAN_STRIDE = 3 // ~3.3 FPS for SSD MobileNet obstacle & human scan
+        private const val REQUIRED_HUMAN_SCANS = 3
+        private const val HUMAN_GREET_MAX_DISTANCE_CM = 230.0
+        private const val HUMAN_GREET_COOLDOWN_MS = 20_000L
     }
 }

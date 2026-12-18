@@ -1048,6 +1048,28 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     Toast.makeText(this, "Camera gesture error: ${err.message}", Toast.LENGTH_SHORT).show()
                 }
+            },
+            onHumanDetected = { human ->
+                runOnUiThread {
+                    if (!isHandlingSummon && !isInSummonedConversation) {
+                        val distM = String.format("%.1fm", human.estimatedDistanceCm / 100.0)
+                        if (::tvGestureWatchStatus.isInitialized) {
+                            tvGestureWatchStatus.text = "👤 Human scanned ($distM) — What can I help you?"
+                            tvGestureWatchStatus.setTextColor(Color.parseColor("#38BDF8"))
+                        }
+                        chatViewModel.appendAiGreeting("👋 Hello! What can I help you?")
+                        speakText("What can I help you?", "human_scan_greeting_${System.currentTimeMillis()}")
+                    }
+                }
+            },
+            onObstaclesDetected = { summary ->
+                runOnUiThread {
+                    val closeObs = summary.obstacles.firstOrNull { it.estimatedDistanceCm <= 35.0 }
+                    if (closeObs != null && ::tvGestureWatchStatus.isInitialized) {
+                        tvGestureWatchStatus.text = "🛑 Close obstacle: ${closeObs.label} (${closeObs.sector})"
+                        tvGestureWatchStatus.setTextColor(Color.parseColor("#F87171"))
+                    }
+                }
             }
         ).also { handGestureDetector = it }
 

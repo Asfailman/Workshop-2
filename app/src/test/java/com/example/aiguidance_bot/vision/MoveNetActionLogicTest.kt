@@ -48,10 +48,29 @@ class MoveNetActionLogicTest {
         assertFalse(analyzer.evaluateFrame(raised).triggered)
         assertFalse(analyzer.evaluateFrame(idle).triggered) // 1 dropped frame should NOT reset!
         assertFalse(analyzer.evaluateFrame(raised).triggered)
-        val thirdHit = analyzer.evaluateFrame(raised) // 3 hits within 5-frame window
-        assertEquals(PoseActionAnalyzer.ACTION_RAISE_HAND, thirdHit.action)
-        assertTrue(thirdHit.triggered)
-        assertEquals(100.0, thirdHit.estimatedDistanceCm, 5.0)
+        assertFalse(analyzer.evaluateFrame(raised).triggered)
+        val fourthHit = analyzer.evaluateFrame(raised) // 4 hits within 6-frame window
+        assertEquals(PoseActionAnalyzer.ACTION_RAISE_HAND, fourthHit.action)
+        assertTrue(fourthHit.triggered)
+        assertEquals(100.0, fourthHit.estimatedDistanceCm, 5.0)
+    }
+
+    @Test
+    fun `empty room or wrists down rejects false-positive custom classifier`() {
+        val analyzer = PoseActionAnalyzer()
+        val emptyRoom = List(PoseActionAnalyzer.NUM_KEYPOINTS) { PoseKeypoint(0.5f, 0.5f, 0.1f) }
+        repeat(6) {
+            val res = analyzer.evaluateFrame(emptyRoom, customAction = "raise_hand", customConfidence = 0.99f)
+            assertEquals("idle", res.action)
+            assertFalse(res.triggered)
+        }
+
+        val wristsDown = makeNeutralPose(leftWristY = 0.72f, rightWristY = 0.72f)
+        repeat(6) {
+            val res = analyzer.evaluateFrame(wristsDown, customAction = "raise_hand", customConfidence = 0.90f)
+            assertEquals("idle", res.action)
+            assertFalse(res.triggered)
+        }
     }
 
     @Test
