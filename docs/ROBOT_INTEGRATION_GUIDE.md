@@ -35,11 +35,13 @@ FastAPI Backend (module_1_back_end/)
 Robot host/port configuration lives in [`module_1_back_end/backend/core/config.py`](../module_1_back_end/backend/core/config.py):
 
 ```python
-ROBOT_IP = "192.168.1.50"
-ROBOT_PORT = 8088
+ROBOT_MODE = os.getenv("ROBOT_MODE", "hardware").strip().lower()
+ROBOT_IP = os.getenv("ROBOT_IP", "127.0.0.1" if ROBOT_MODE == "simulation" else "192.168.0.238")
+ROBOT_PORT = int(os.getenv("ROBOT_PORT", "8088" if ROBOT_MODE == "simulation" else "80"))
+ROBOT_PROTOCOL = os.getenv("ROBOT_PROTOCOL", "daman" if ROBOT_MODE == "simulation" else "reeman").strip().lower()
 ```
 
-Update `ROBOT_IP` and `ROBOT_PORT` to match your humanoid robot's onboard bridge or ROS gateway on the local network.
+Update `ROBOT_IP`, `ROBOT_PORT`, and `ROBOT_PROTOCOL` (via environment variables or `config.py`) to match your humanoid robot's onboard bridge or ROS gateway on the local network. See [`REEMAN_ROBOT_API_REFERENCE.md`](REEMAN_ROBOT_API_REFERENCE.md) for Reeman SLAM HTTP API details.
 
 ---
 

@@ -30,11 +30,12 @@ soundfile>=0.12.1
 numpy>=1.26.0
 cffi>=1.17.0
 
-# --- Optional Fallback STT & Webcam Streaming (Commented out to keep install lightweight) ---
-# Uncomment only if you specifically need PyTorch-based Whisper (~2+ GB), Vosk, or PC webcam MJPEG streaming:
+# --- Optional Fallback STT & Vision/Webcam Streaming (Commented out to keep install lightweight) ---
+# Uncomment only if you specifically need PyTorch-based Whisper (~2+ GB), Vosk, YOLOv8, or webcam MJPEG streaming:
 # openai-whisper>=20231117
 # vosk>=0.3.45
 # opencv-python>=4.9.0
+# ultralytics>=8.0.0
 
 # --- Testing & Quality Assurance ---
 pytest>=8.0.0

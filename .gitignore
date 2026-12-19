@@ -211,6 +211,7 @@ service_account.json
 .agents/rules/
 .agents/workflows/
 .agents/ecc-install-state.json
+.superpowers/
 .claude/
 .codex/
 node_modules/

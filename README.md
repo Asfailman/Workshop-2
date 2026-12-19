@@ -33,7 +33,7 @@ An intelligent conversational guidance and campus navigation system for **FTMK /
 3. **[`AI/`](AI/README.md)** — `NLPModule` (Ollama `llama3.2:3b`), `CampusNLP` (STT phonetic repair + entity extraction), and `RecommendationEngine`.
 4. **[`models/`](models/README.md)** — Local Whisper.cpp `.bin` model weights (downloaded via script, excluded from Git).
 5. **[`scripts/`](scripts/run_backend.py)** — Windows `.bat` launchers, Python runner, `mock_daman_bridge.py` (2D simulator + 270° LiDAR sensor simulation on `:8088`), and `setup/download_models.py`.
-6. **[`docs/`](docs/ROBOT_INTEGRATION_GUIDE.md)** — Humanoid robot integration guide and [`docs/legacy_daman_starter/`](docs/legacy_daman_starter/README_FOR_STUDENTS.txt) hardware starter files (including `ros_obstacle_bridge.py` for 270° LiDAR/ultrasonic).
+6. **[`docs/`](docs/ROBOT_INTEGRATION_GUIDE.md)** — Humanoid robot integration guide, [`REEMAN_ROBOT_API_REFERENCE.md`](docs/REEMAN_ROBOT_API_REFERENCE.md), and [`docs/legacy_daman_starter/`](docs/legacy_daman_starter/README_FOR_STUDENTS.txt) hardware starter files (including `ros_obstacle_bridge.py` for 270° LiDAR/ultrasonic).
 7. **[`tests/`](tests/test_map_robot_simulation.py)** — Voice STT, obstacle avoidance, DAMAN simulator, map simulation, chat parity, and routing tests (`pytest` / `unittest`).
 
 ---
@@ -88,7 +88,7 @@ docker compose up --build -d
 ### 3. (Optional) Override Robot IP / Simulation Mode or Run Ollama in Docker
 - **Simulation mode** (no physical robot):
   ```powershell
-  $env:ROBOT_MODE="simulation"; $env:ROBOT_IP="host.docker.internal"; $env:ROBOT_PORT="8088"; docker compose up -d
+  $env:ROBOT_MODE="simulation"; $env:ROBOT_PROTOCOL="daman"; $env:ROBOT_IP="host.docker.internal"; $env:ROBOT_PORT="8088"; docker compose up -d
   ```
 - **Run Ollama inside Docker too** (if Ollama is not installed on the host):
   ```powershell
@@ -194,12 +194,12 @@ Quick Swagger test on `POST /api/v1/assistant/query`:
      # Or public ngrok URL:
      # workshopBackendUrl=https://<your-ngrok-domain>
      ```
-   - **DAMAN Robot Bridge URL (`robotBridgeUrl`) & Mode (`robotSimulationMode`)**:
+   - **Robot Bridge URL (`robotBridgeUrl`) & Mode (`robotSimulationMode`)**:
      ```properties
-     # Physical DAMAN robot (default SV IP: 192.168.1.50:8088):
-     robotBridgeUrl=http://192.168.1.50:8088
+     # Physical Reeman Bigman robot (default port 80 SLAM HTTP API: 192.168.0.238):
+     robotBridgeUrl=http://192.168.0.238
      robotSimulationMode=false
-     # Or Android Emulator -> PC simulator:
+     # Or Android Emulator -> PC mock DAMAN BridgeServer simulator:
      # robotBridgeUrl=http://10.0.2.2:8088
      # robotSimulationMode=true
      ```
@@ -220,7 +220,7 @@ Quick Swagger test on `POST /api/v1/assistant/query`:
 | Service / Component | Default Port | Purpose |
 |---|---|---|
 | **FastAPI Backend** (`scripts/run_backend.py`) | `8000` | AI chat, Whisper STT, routing, patrol loop, `/api/v1/robot/obstacle` |
-| **DAMAN Robot BridgeServer** (physical `192.168.1.50` or `scripts/mock_daman_bridge.py`) | `8088` | Base wheel control (`POST /manual/base`), E-stop, `/sensors/obstacle` |
+| **Robot SLAM / BridgeServer** (physical Reeman `192.168.0.238:80` or `scripts/mock_daman_bridge.py` on `:8088`) | `80` / `8088` | Base wheel control, SLAM navigation, E-stop, `/sensors/obstacle` |
 | **Tablet Camera MJPEG Streamer** (`TabletCameraStreamer.kt` in `user` APK) | `8090` | Streams chest tablet front camera at `http://<TABLET_IP>:8090/video_feed` |
 
 For full protocol details, ROS 270° LiDAR bridge (`ros_obstacle_bridge.py`), and simulator walkthrough, see **[`docs/ROBOT_INTEGRATION_GUIDE.md`](docs/ROBOT_INTEGRATION_GUIDE.md)**.
@@ -229,7 +229,7 @@ For full protocol details, ROS 270° LiDAR bridge (`ros_obstacle_bridge.py`), an
 
 ## 📡 Key API Endpoints
 
-forFull request/response JSON schemas are documented in [`module_1_back_end/docs/api_contract.md`](module_1_back_end/docs/api_contract.md).
+Full request/response JSON schemas are documented in [`module_1_back_end/docs/api_contract.md`](module_1_back_end/docs/api_contract.md).
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -261,11 +261,18 @@ python -m pytest tests/test_daman_simulation.py tests/test_admin_route_recording
 # Recommendation engine unit tests
 python -m AI.recommendation.tests.test_recommendation
 
-# Backend routing & assistant verification tests
+# Backend routing, chatbot, STT, & map verification tests
 python -m unittest tests/test_all_locations_directions.py
 python -m unittest tests/test_nearest_toilet.py
 python -m unittest tests/test_stairs_priority.py
 python -m unittest tests/test_map_chat_parity.py
+python -m pytest tests/test_chatbot_full.py tests/test_stt_sensitivity.py tests/test_ui_features.py -v
+
+# Node.js 3D map & Android 6 compatibility verification scripts
+node scripts/verify_ftmk_map_android6.js
+node scripts/verify_geojson_parity.js
+node scripts/verify_stair_priority.js
+node scripts/verify_stair_visibility.js
 
 # Voice STT benchmark (requires models/ggml-base.bin)
 python tests/test_voice_stt.py
