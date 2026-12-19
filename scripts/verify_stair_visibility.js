@@ -69,6 +69,31 @@ assert.strictEqual(
   `Expected 0 Stairs entries in pathOnlyFacilities, got ${pathOnlyStairs.length}`
 );
 
+// 4. Assert #facilityLegend includes tappable Toilets and Stairs buttons
+const legendBlock = extractBlock(html, 'id="facilityLegend"', "</div>");
+assert(
+  /<button\b[^>]*data-legend-cat="Stairs"[^>]*>/i.test(legendBlock),
+  'Expected #facilityLegend to include a tappable <button> with data-legend-cat="Stairs"'
+);
+assert(
+  /<button\b[^>]*data-legend-cat="Toilets"[^>]*>/i.test(legendBlock),
+  'Expected #facilityLegend to include a tappable <button> with data-legend-cat="Toilets"'
+);
+
+// 5. Assert resolveFacilityByName resolves stair queries across floors
+const resolveCode = extractBlock(
+  html,
+  "function resolveFacilityByName(",
+  "// Global functions callable"
+);
+vm.runInContext(resolveCode + "\nthis.resolveFacilityByName = resolveFacilityByName;", sandbox);
+const stairDefault = sandbox.resolveFacilityByName("stairs");
+assert(stairDefault && stairDefault.cat === "Stairs" && stairDefault.floor === 1,
+  `Expected resolveFacilityByName("stairs") to return Aras 1 Stairs, got ${JSON.stringify(stairDefault)}`);
+const stairL3BlockB = sandbox.resolveFacilityByName("block b stairs level 3");
+assert(stairL3BlockB && stairL3BlockB.id === "L3_FAC_STAIRS_B_MID",
+  `Expected resolveFacilityByName("block b stairs level 3") -> L3_FAC_STAIRS_B_MID, got ${JSON.stringify(stairL3BlockB)}`);
+
 console.log(
-  `All stair visibility checks passed (${stairBlocks.length} 3D stair blocks across Aras 1-4, 0 path-only stairs).`
+  `All stair visibility checks passed (${stairBlocks.length} 3D stair blocks across Aras 1-4, 0 path-only stairs, legend toggles & stair lookup verified).`
 );

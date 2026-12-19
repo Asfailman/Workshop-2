@@ -404,51 +404,63 @@
   "stairway_nodes": [
     {
       "node": "HUB_A_LIFT",
-      "label": "Block A Central Stairs"
+      "label": "Block A Central Stairs",
+      "tier": 2
     },
     {
       "node": "LW_J1",
-      "label": "Block B2 / E Upper Stairs"
+      "label": "Block B2 / E Upper Stairs",
+      "tier": 2
     },
     {
       "node": "LW_J3",
-      "label": "Left Wing Upper Stairs"
+      "label": "Left Wing Upper Stairs",
+      "tier": 2
     },
     {
       "node": "LW_J6",
-      "label": "Block D Mid Stairs"
+      "label": "Block D Mid Stairs",
+      "tier": 1
     },
     {
       "node": "LW_SOUTH_TOILET",
-      "label": "Left Wing South Stairs"
+      "label": "Left Wing South Stairs",
+      "tier": 1
     },
     {
       "node": "RW_J1",
-      "label": "Block B Upper Stairs"
+      "label": "Block B Upper Stairs",
+      "tier": 2
     },
     {
       "node": "RW_J3",
-      "label": "Block C Upper Stairs"
+      "label": "Block C Upper Stairs",
+      "tier": 2
     },
     {
       "node": "RW_J4",
-      "label": "Block B Upper Stairs (AI Lab 3)"
+      "label": "Block B Upper Stairs (AI Lab 3)",
+      "tier": 2
     },
     {
       "node": "RW_MID_WC_B",
-      "label": "Block B Mid Stairs"
+      "label": "Block B Mid Stairs",
+      "tier": 1
     },
     {
       "node": "E1_CORRIDOR_2",
-      "label": "Block C Mid Stairs"
+      "label": "Block C Mid Stairs",
+      "tier": 1
     },
     {
       "node": "E1_LR1_DOOR",
-      "label": "Block C Lower Stairs"
+      "label": "Block C Lower Stairs",
+      "tier": 1
     },
     {
       "node": "RW_SOUTH_TOILET",
-      "label": "Block B South-End Stairs"
+      "label": "Block B South-End Stairs",
+      "tier": 1
     }
   ],
   "locations": {

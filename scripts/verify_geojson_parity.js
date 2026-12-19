@@ -109,6 +109,27 @@ assert.strictEqual(
   `Feature count mismatch: ftmk_map.geojson has ${geojson.features.length}, ftmk_map.html FTMK_GEOJSON has ${htmlGeoJson.features.length}`
 );
 
+// 4. Verify Aras 4 Block D and Block E hall/wing footprints exist and match between HTML and GeoJSON
+const requiredAras4Wings = [
+  "A4_B_1", "A4_B_2", "A4_D_1", "A4_D_2",
+  "A4_C1_HALL", "A4_C1_NECK", "A4_C2_HALL",
+  "A4_E1_HALL_1", "A4_E1_HALL_2",
+  "A4_E2_HALL_1", "A4_E2_HALL_2"
+];
+requiredAras4Wings.forEach(wingId => {
+  const hf = htmlGeoJson.features.find(f => f.properties && f.properties.id === wingId);
+  const gf = geojsonById.get(wingId);
+  assert(hf, `Missing Aras 4 wing ${wingId} in ftmk_map.html FTMK_GEOJSON`);
+  assert(gf, `Missing Aras 4 wing ${wingId} in ftmk_map.geojson`);
+  assert.strictEqual(hf.properties.level, 4, `${wingId}: expected level 4 in ftmk_map.html`);
+  assert.strictEqual(gf.properties.level, 4, `${wingId}: expected level 4 in ftmk_map.geojson`);
+  assertCoordsClose(gf.geometry.coordinates[0], hf.geometry.coordinates[0], wingId);
+});
+
+const summaryMatch = html.match(/id="geoJsonSummaryText">([^<]+)</);
+assert(summaryMatch && summaryMatch[1].indexOf(String(geojson.features.length)) !== -1,
+  `#geoJsonSummaryText does not mention ${geojson.features.length} features`);
+
 console.log(
-  `GeoJSON parity passed: ${geojson.features.length} features synced across Aras 1-4 (${htmlFacilities.length} Stairs/Toilets 3D blocks, ${htmlNames.size} rooms).`
+  `GeoJSON parity passed: ${geojson.features.length} features synced across Aras 1-4 (${htmlFacilities.length} Stairs/Toilets 3D blocks, ${htmlNames.size} rooms, ${requiredAras4Wings.length} Aras 4 wings).`
 );

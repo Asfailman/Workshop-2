@@ -93,6 +93,7 @@ class TestMapVisualAndRobotSimulation(unittest.TestCase):
         cases = [
             (None, "C-ACT", "STAIRS"),
             (None, "Network Lab 1", "STAIRS"),
+            (None, "Robotics Lab", "STAIRS"),
             ("AI Lab 1", "Programming Lab 1", "STAIRS"),
             (None, "Seminar Hall", "LIFT"),
         ]
@@ -101,7 +102,7 @@ class TestMapVisualAndRobotSimulation(unittest.TestCase):
         self.assertEqual(res["bridgeSpecsCount"], 4)
         self.assertEqual(res["courtyardPtsCount"], 4)
 
-        same_floor, net1, ai_to_prog, seminar_lift = res["outputs"]
+        same_floor, net1, robotics, ai_to_prog, seminar_lift = res["outputs"]
 
         # 1. Same-floor direct route (Main Entrance -> C-ACT)
         self.assertTrue(same_floor["sameFloor"])
@@ -109,16 +110,27 @@ class TestMapVisualAndRobotSimulation(unittest.TestCase):
         self.assertEqual(same_floor["rawTimelineMeters"], same_floor["totalMeters"])
         self.assertGreater(same_floor["crumbDots"], 0)
 
-        # 2. Ascending multi-floor climb (Main Entrance -> Network Lab 1, L1 -> L2 -> L3)
+        # 2. Ascending multi-floor climb (Main Entrance -> Network Lab 1, L1 -> L2 -> L3 via Tier 1 E1_CORRIDOR_2)
         self.assertFalse(net1["sameFloor"])
+        self.assertEqual(net1["viaNode"], "E1_CORRIDOR_2")
         self.assertEqual(net1["rawTimelineMeters"], net1["totalMeters"])
         self.assertEqual(
             [(c["fromFloor"], c["toFloor"]) for c in net1["climbPhases"]],
             [(1, 2), (2, 3)],
         )
         self.assertTrue(all(c["hasStairSpec"] and c["mode"] == "STAIRS" for c in net1["climbPhases"]))
-        self.assertGreater(net1["crumbDots"], 0)
-        self.assertGreater(net1["crumbChevrons"], 0)
+
+        # 2b. Ascending multi-floor climb with non-zero destination leg (Main Entrance -> Robotics Lab, L1 -> L2 -> L3)
+        self.assertFalse(robotics["sameFloor"])
+        self.assertEqual(robotics["viaNode"], "RW_MID_WC_B")
+        self.assertEqual(robotics["rawTimelineMeters"], robotics["totalMeters"])
+        self.assertEqual(
+            [(c["fromFloor"], c["toFloor"]) for c in robotics["climbPhases"]],
+            [(1, 2), (2, 3)],
+        )
+        self.assertTrue(all(c["hasStairSpec"] and c["mode"] == "STAIRS" for c in robotics["climbPhases"]))
+        self.assertGreater(robotics["crumbDots"], 0)
+        self.assertGreater(robotics["crumbChevrons"], 0)
 
         # 3. Descending multi-floor climb (AI Lab 1 L2 -> Programming Lab 1 L1)
         self.assertFalse(ai_to_prog["sameFloor"])

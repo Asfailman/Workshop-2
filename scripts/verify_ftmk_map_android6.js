@@ -54,6 +54,8 @@ if (scriptMatches.length === 0) {
       { label: 'Array.prototype.flat (.flat()', pattern: /\.flat\(/ },
       { label: 'Object.entries(', pattern: /Object\.entries\(/ },
       { label: 'Object.values(', pattern: /Object\.values\(/ },
+      { label: 'NodeList.forEach (querySelectorAll(...).forEach)', pattern: /querySelectorAll\([^)]*\)\s*\.forEach\(/ },
+      { label: 'ES2016 Array/String .includes(', pattern: /\.includes\(/ },
     ];
     for (const check of forbiddenJs) {
       if (check.pattern.test(scriptBody)) {
@@ -82,6 +84,7 @@ if (!styleMatch) {
     '.bg-sky-600',
     '.bg-amber-600',
     '.bg-emerald-600',
+    '.text-emerald-400',
     '.cat-chip',
     '#btnToggle3D',
     '#btnModeStairs',

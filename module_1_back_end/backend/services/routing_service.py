@@ -249,18 +249,25 @@ class RoutingService:
         via_label: Optional[str] = None
 
         if not same_floor and self.stairway_nodes:
-            best_cost = float("inf")
-            for st in self.stairway_nodes:
-                st_node = st["node"]
-                leg1 = self._shortest_corridor_path(start_wp, st_node)
-                leg2 = self._shortest_corridor_path(st_node, dest_wp)
-                if not leg1 or not leg2:
-                    continue
-                cost = self._measure_corridor_pct(leg1) + self._measure_corridor_pct(leg2)
-                if cost < best_cost - 1e-6:
-                    best_cost = cost
-                    via_node = st_node
-                    via_label = st["label"]
+            tiers = (
+                [st for st in self.stairway_nodes if st.get("tier") == 1],
+                [st for st in self.stairway_nodes if st.get("tier") != 1],
+            )
+            for tier_nodes in tiers:
+                if via_node:
+                    break
+                best_cost = float("inf")
+                for st in tier_nodes:
+                    st_node = st["node"]
+                    leg1 = self._shortest_corridor_path(start_wp, st_node)
+                    leg2 = self._shortest_corridor_path(st_node, dest_wp)
+                    if not leg1 or not leg2:
+                        continue
+                    cost = self._measure_corridor_pct(leg1) + self._measure_corridor_pct(leg2)
+                    if cost < best_cost - 1e-6:
+                        best_cost = cost
+                        via_node = st_node
+                        via_label = st["label"]
 
         raw_steps: List[Dict[str, Any]] = []
         used_nodes: List[str] = []
