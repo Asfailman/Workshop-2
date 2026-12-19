@@ -723,7 +723,7 @@
     <div class="px-4 py-3 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between">
       <div>
         <h2 class="text-xs font-extrabold text-white uppercase tracking-wider">ftmk_map.geojson — Complete 3D Indoor Map Dataset</h2>
-        <p class="text-[11px] text-slate-400" id="geoJsonSummaryText">293 GeoJSON Features across Aras 1–4 (Floor Slabs, Corridors, 73 Rooms, 17 Wings, 66 Surau/Toilet/Stair 3D Blocks, POIs &amp; Graph)</p>
+        <p class="text-[11px] text-slate-400" id="geoJsonSummaryText">296 GeoJSON Features across Aras 1–4 (Floor Slabs, Corridors, 73 Rooms, 17 Wings, 69 Surau/Toilet/Stair 3D Blocks, POIs &amp; Graph)</p>
       </div>
       <div class="flex items-center gap-2">
         <button class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-[11px] font-bold text-white shadow" id="btnDownloadGeoJson">⬇ Download .geojson</button>
@@ -1066,9 +1066,10 @@
       // Parameterized facility & skybridge blueprints (identical (x,y) positions across levels)
       const TOILET_SPECS = [
         { code: "FAC_TOILET_A",     n: "Block A Lobby Restroom",                m: "Tandas Lobi Blok A",              b: "Block A",      cx: 48.45, cy: 38.65, w: 1.55, hp: 3.6,  ang: 0,   dx: 47.4, dy: 38.6, wp: "HUB_A_LIFT" },
-        { code: "FAC_TOILET_E_SW",  n: "Left Wing South Restroom",              m: "Tandas Sayap Kiri (Blok E / B2)", b: "Block E / B2", cx: 20.6,  cy: 75.7,  w: 4.3,  hp: 2.7,  ang: 42,  dx: 21.3, dy: 73.2, wp: "LW_SOUTH_TOILET", levels: [1, 2, 3] },
-        { code: "FAC_TOILET_B_MID", n: "Block B Mid Restroom",                  m: "Tandas Tengah Blok B",            b: "Block B",      cx: 61.8,  cy: 64.4,  w: 2.8,  hp: 1.8,  ang: -42, dx: 63.9, dy: 62.6, wp: "RW_MID_WC_B" },
-        { code: "FAC_TOILET_B_END", n: "Block B South-End Restroom",            m: "Tandas Hujung Blok B",            b: "Block B",      cx: 76.3,  cy: 84.3,  w: 3.8,  hp: 2.1,  ang: -42, dx: 77.3, dy: 82.1, wp: "RW_SOUTH_TOILET", levels: [1, 2, 3] }
+        { code: "FAC_TOILET_E_SW",  n: "Left Wing South Restroom",              m: "Tandas Sayap Kiri (Blok E / B2)", b: "Block E / B2", cx: 20.9,  cy: 74.5,  w: 3.6,  hp: 2.3,  ang: 42,  dx: 21.4, dy: 73.0, wp: "LW_SOUTH_TOILET", levels: [1, 2, 3] },
+        { code: "FAC_TOILET_B_MID", n: "Block B Mid Restroom",                  m: "Tandas Tengah Blok B",            b: "Block B",      cx: 62.6,  cy: 64.6,  w: 2.4,  hp: 1.8,  ang: -42, dx: 63.8, dy: 63.3, wp: "RW_MID_WC_B" },
+        { code: "FAC_TOILET_C_MID", n: "Block C Mid Restroom",                  m: "Tandas Tengah Blok C",            b: "Block C",      cx: 74.6,  cy: 62.5,  w: 2.5,  hp: 1.8,  ang: -42, dx: 72.0, dy: 62.6, wp: "E1_CORRIDOR_2", levels: [1, 2, 3] },
+        { code: "FAC_TOILET_B_END", n: "Block B South-End Restroom",            m: "Tandas Hujung Blok B",            b: "Block B",      cx: 76.9,  cy: 83.2,  w: 3.2,  hp: 2.0,  ang: -42, dx: 77.5, dy: 81.8, wp: "RW_SOUTH_TOILET", levels: [1, 2, 3] }
       ];
       const STAIR_SPECS = [
         { code: "FAC_STAIRS_D_N",   n: "Left Wing North Stairs (Block D)",      m: "Tangga Utara Blok D",             b: "Block D",      cx: 35.4,  cy: 34.0,  w: 1.4, hp: 1.3, ang: 42,  dx: 36.2, dy: 36.0, wp: "HUB_A_CACT" },
@@ -1076,15 +1077,15 @@
         { code: "FAC_STAIRS_E_N",   n: "Block E North Stairs",                  m: "Tangga Utara Blok E",             b: "Block E",      cx: 40.3,  cy: 42.3,  w: 1.4, hp: 1.3, ang: 42,  dx: 39.1, dy: 43.4, wp: "LW_J1" },
         { code: "FAC_STAIRS_E_S",   n: "Block E Mid Stairs",                    m: "Tangga Tengah Blok E",            b: "Block E",      cx: 29.3,  cy: 58.6,  w: 1.4, hp: 1.3, ang: 42,  dx: 29.7, dy: 55.3, wp: "LW_J4", levels: [1, 2, 3] },
         { code: "FAC_STAIRS_D_MID", n: "Block D Mid Stairs",                    m: "Tangga Tengah Blok D",            b: "Block D",      cx: 17.3,  cy: 62.4,  w: 1.3, hp: 1.2, ang: 42,  dx: 18.2, dy: 61.1, wp: "LW_J6", levels: [1, 2, 3] },
-        { code: "FAC_STAIRS_E_SW",  n: "Left Wing South Stairs (by Toilet)",    m: "Tangga Selatan Sayap Kiri",       b: "Block E",      cx: 21.0,  cy: 71.3,  w: 1.4, hp: 1.3, ang: 42,  dx: 21.8, dy: 72.5, wp: "LW_SOUTH_TOILET", levels: [1, 2, 3] },
+        { code: "FAC_STAIRS_E_SW",  n: "Left Wing South Stairs (by Toilet)",    m: "Tangga Selatan Sayap Kiri",       b: "Block E",      cx: 22.8,  cy: 72.6,  w: 1.4, hp: 1.2, ang: 42,  dx: 21.8, dy: 72.5, wp: "LW_SOUTH_TOILET", levels: [1, 2, 3] },
         { code: "FAC_STAIRS_C_N",   n: "Right Wing North Stairs (Block C)",     m: "Tangga Utara Blok C",             b: "Block C",      cx: 54.4,  cy: 34.1,  w: 1.4, hp: 1.3, ang: -42, dx: 53.6, dy: 36.0, wp: "HUB_A_RIGHT" },
         { code: "FAC_STAIRS_C_S",   n: "Right Wing Upper Stairs (Block C)",     m: "Tangga Atas Blok C",              b: "Block C",      cx: 62.1,  cy: 48.6,  w: 1.4, hp: 1.3, ang: -42, dx: 59.8, dy: 48.2, wp: "RW_J3" },
         { code: "FAC_STAIRS_B_N",   n: "Block B North Stairs",                  m: "Tangga Utara Blok B",             b: "Block B",      cx: 49.4,  cy: 42.4,  w: 1.4, hp: 1.3, ang: -42, dx: 50.6, dy: 43.4, wp: "RW_J1" },
         { code: "FAC_STAIRS_B_S",   n: "Block B Upper Stairs (by AI Lab 3)",    m: "Tangga Atas Blok B (AI Lab 3)",   b: "Block B",      cx: 60.4,  cy: 57.6,  w: 1.4, hp: 1.3, ang: -42, dx: 60.8, dy: 55.4, wp: "RW_J4" },
-        { code: "FAC_STAIRS_B_MID", n: "Block B Mid Stairs (by Mid Toilet)",    m: "Tangga Tengah Blok B",            b: "Block B",      cx: 63.8,  cy: 63.3,  w: 1.4, hp: 1.2, ang: -42, dx: 64.4, dy: 62.6, wp: "RW_MID_WC_B" },
-        { code: "FAC_STAIRS_C_MID", n: "Block C Mid Stairs",                    m: "Tangga Tengah Blok C",            b: "Block C",      cx: 73.6,  cy: 64.2,  w: 1.5, hp: 1.3, ang: -42, dx: 71.7, dy: 61.9, wp: "E1_CORRIDOR_2" },
+        { code: "FAC_STAIRS_B_MID", n: "Block B Mid Stairs (by Mid Toilet)",    m: "Tangga Tengah Blok B",            b: "Block B",      cx: 64.4,  cy: 62.7,  w: 1.4, hp: 1.2, ang: -42, dx: 64.4, dy: 62.6, wp: "RW_MID_WC_B" },
+        { code: "FAC_STAIRS_C_MID", n: "Block C Mid Stairs",                    m: "Tangga Tengah Blok C",            b: "Block C",      cx: 72.8,  cy: 64.1,  w: 1.4, hp: 1.2, ang: -42, dx: 71.7, dy: 61.9, wp: "E1_CORRIDOR_2" },
         { code: "FAC_STAIRS_C_LOW", n: "Block C Lower Stairs",                  m: "Tangga Bawah Blok C",             b: "Block C",      cx: 81.3,  cy: 74.8,  w: 1.3, hp: 1.2, ang: -42, dx: 80.3, dy: 73.6, wp: "E1_LR1_DOOR", levels: [1, 2, 3] },
-        { code: "FAC_STAIRS_B_END", n: "Block B South-End Stairs",              m: "Tangga Hujung Blok B",            b: "Block B",      cx: 78.9,  cy: 83.5,  w: 1.4, hp: 1.3, ang: -42, dx: 77.9, dy: 82.0, wp: "RW_SOUTH_TOILET", levels: [1, 2, 3] }
+        { code: "FAC_STAIRS_B_END", n: "Block B South-End Stairs",              m: "Tangga Hujung Blok B",            b: "Block B",      cx: 79.3,  cy: 82.2,  w: 1.4, hp: 1.2, ang: -42, dx: 77.9, dy: 82.0, wp: "RW_SOUTH_TOILET", levels: [1, 2, 3] }
       ];
       const BRIDGE_SPECS = [
         { code: "BRIDGE_LW_UPPER", levels: [2,3,4], b: "Block D & E", cx: 27.4, cy: 55.0, w: 2.8, hp: 1.4, ang: 42,  dx: 28.0, dy: 54.4, wp: "LW_BRIDGE_UPPER",
@@ -1517,8 +1518,8 @@
         }
         extrudeGroup.appendChild(roofPoly);
 
-        // Subtle flush doorway threshold marker facing corridor
-        if ((p.feature_type === "room" || isFac || isBridge) && p.door_x_pct && p.door_y_pct) {
+        // Subtle flush doorway threshold marker facing corridor (skip Stairs)
+        if ((p.feature_type === "room" || (isFac && p.category !== "Stairs") || isBridge) && p.door_x_pct && p.door_y_pct) {
           const doorDot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
           doorDot.setAttribute("cx", +(p.door_x_pct + stackShiftX + ex * 0.25).toFixed(2));
           doorDot.setAttribute("cy", +(p.door_y_pct + stackShiftY + ey * 0.25).toFixed(2));

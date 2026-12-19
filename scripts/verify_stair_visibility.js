@@ -98,8 +98,8 @@ assert(
   "Expected blue-circled L4_FAC_STAIRS_D_S to remain on Aras 4"
 );
 assert(
-  !geoFeatures.some(f => f.properties && f.properties.id.indexOf("FAC_TOILET_C_MID") !== -1),
-  "Expected FAC_TOILET_C_MID to be removed on all floors"
+  geoFeatures.some(f => f.properties && f.properties.id === "L1_FAC_TOILET_C_MID"),
+  "Expected L1_FAC_TOILET_C_MID to be present on Aras 1-3"
 );
 
 // 3. Assert no Stairs block is relegated to pathOnlyFacilities
