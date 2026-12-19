@@ -857,20 +857,21 @@
       ["E1_LR1_DOOR", "RW_BRIDGE_END"]
     ];
 
-    // 15 Stairwell waypoints used when multi-floor mode uses Stairs (moving path only, no 3D box)
+    // 12 Stairwell waypoints used when multi-floor mode uses Stairs (moving path only, no 3D box)
+    // tier: 1 = Blue-tier mid/south wing stairs (preferred); tier: 2 = Red-tier upper/entrance stairs (fallback)
     const STAIRWAY_NODES = [
-      { node: "HUB_A_LIFT",      label: "Block A Central Stairs" },
-      { node: "LW_J1",           label: "Block B2 / E Upper Stairs" },
-      { node: "LW_J3",           label: "Left Wing Upper Stairs" },
-      { node: "LW_J6",           label: "Block D Mid Stairs" },
-      { node: "LW_SOUTH_TOILET", label: "Left Wing South Stairs" },
-      { node: "RW_J1",           label: "Block B Upper Stairs" },
-      { node: "RW_J3",           label: "Block C Upper Stairs" },
-      { node: "RW_J4",           label: "Block B Upper Stairs (AI Lab 3)" },
-      { node: "RW_MID_WC_B",     label: "Block B Mid Stairs" },
-      { node: "E1_CORRIDOR_2",   label: "Block C Mid Stairs" },
-      { node: "E1_LR1_DOOR",     label: "Block C Lower Stairs" },
-      { node: "RW_SOUTH_TOILET", label: "Block B South-End Stairs" }
+      { node: "HUB_A_LIFT",      label: "Block A Central Stairs",            tier: 2 },
+      { node: "LW_J1",           label: "Block B2 / E Upper Stairs",         tier: 2 },
+      { node: "LW_J3",           label: "Left Wing Upper Stairs",            tier: 2 },
+      { node: "LW_J6",           label: "Block D Mid Stairs",                tier: 1 },
+      { node: "LW_SOUTH_TOILET", label: "Left Wing South Stairs",            tier: 1 },
+      { node: "RW_J1",           label: "Block B Upper Stairs",              tier: 2 },
+      { node: "RW_J3",           label: "Block C Upper Stairs",              tier: 2 },
+      { node: "RW_J4",           label: "Block B Upper Stairs (AI Lab 3)",   tier: 2 },
+      { node: "RW_MID_WC_B",     label: "Block B Mid Stairs",                tier: 1 },
+      { node: "E1_CORRIDOR_2",   label: "Block C Mid Stairs",                tier: 1 },
+      { node: "E1_LR1_DOOR",     label: "Block C Lower Stairs",              tier: 1 },
+      { node: "RW_SOUTH_TOILET", label: "Block B South-End Stairs",          tier: 1 }
     ];
 
     const START_POINTS = {
@@ -1730,16 +1731,22 @@
       let viaNode = null;
       let viaLabel = null;
       if (!sameFloor && state.routeMode === "STAIRS" && Array.isArray(STAIRWAY_NODES) && STAIRWAY_NODES.length > 0) {
-        let bestCost = Infinity;
-        for (const st of STAIRWAY_NODES) {
-          const leg1 = shortestCorridorPath(startInfo.node, st.node);
-          const leg2 = shortestCorridorPath(st.node, room.wp);
-          if (leg1.length === 0 || leg2.length === 0) continue;
-          const cost = measureCorridorPct(leg1) + measureCorridorPct(leg2);
-          if (cost < bestCost - 1e-6) {
-            bestCost = cost;
-            viaNode = st.node;
-            viaLabel = st.label;
+        const tiers = [
+          STAIRWAY_NODES.filter(st => st.tier === 1),
+          STAIRWAY_NODES.filter(st => st.tier !== 1)
+        ];
+        for (let t = 0; t < tiers.length && !viaNode; t++) {
+          let bestCost = Infinity;
+          for (const st of tiers[t]) {
+            const leg1 = shortestCorridorPath(startInfo.node, st.node);
+            const leg2 = shortestCorridorPath(st.node, room.wp);
+            if (leg1.length === 0 || leg2.length === 0) continue;
+            const cost = measureCorridorPct(leg1) + measureCorridorPct(leg2);
+            if (cost < bestCost - 1e-6) {
+              bestCost = cost;
+              viaNode = st.node;
+              viaLabel = st.label;
+            }
           }
         }
       } else if (!sameFloor) {
