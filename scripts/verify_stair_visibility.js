@@ -136,10 +136,10 @@ const stairL3BlockB = sandbox.resolveFacilityByName("block b stairs level 3");
 assert(stairL3BlockB && stairL3BlockB.id === "L3_FAC_STAIRS_B_MID",
   `Expected resolveFacilityByName("block b stairs level 3") -> L3_FAC_STAIRS_B_MID, got ${JSON.stringify(stairL3BlockB)}`);
 
-// 6. Assert drag-and-drop Edit mode is removed as requested
+// 6. Assert 2D Arrange mode + Save File controls exist
 assert(
-  html.indexOf('id="btnToggleEdit"') === -1 && html.indexOf('id="editModePanel"') === -1,
-  "Expected #btnToggleEdit and #editModePanel to be removed"
+  html.indexOf('id="btnToggleArrange"') !== -1 && html.indexOf('id="btnArrSave"') !== -1,
+  "Expected #btnToggleArrange and #btnArrSave for 2D Arrange + Save layout file mode"
 );
 
 console.log(

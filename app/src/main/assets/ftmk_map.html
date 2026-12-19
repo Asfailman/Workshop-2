@@ -511,6 +511,41 @@
       .control-stack-card { padding: 4px; border-radius: 10px; }
       .control-stack-card button, #btnToggle3D { width: 34px; height: 28px; font-size: 10px; }
     }
+    /* Arrange Mode (2D Flat Drag-and-Drop + Save Cache JSON) */
+    #btnToggleArrange.bg-emerald-600 { background: #059669; color: #ffffff; }
+    #arrangePanel {
+      position: absolute;
+      left: 50%;
+      bottom: 54px;
+      -webkit-transform: translateX(-50%);
+      transform: translateX(-50%);
+      z-index: 46;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid #38bdf8;
+      border-radius: 12px;
+      padding: 8px 10px;
+      color: #f8fafc;
+      font-size: 11px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+      max-width: 94%;
+    }
+    #arrangePanel .arr-row { display: flex; flex-wrap: wrap; align-items: center; }
+    #arrangePanel .arr-row > * { margin-right: 6px; margin-bottom: 4px; }
+    #arrangePanel .arr-btn {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #arrangePanel .arr-btn-save { background: #059669; border-color: #34d399; color: #ffffff; }
+    #arrangePanel .arr-btn-danger { background: #991b1b; border-color: #ef4444; color: #ffffff; }
+    .is-arrange-active #routeSvg { pointer-events: auto !important; }
+    .is-arrange-active .geo3d-roof { cursor: move !important; pointer-events: auto !important; }
+    .is-arrange-active #roomPinsLayer { pointer-events: none !important; }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col md:flex-row overflow-hidden bg-slate-900">
@@ -623,6 +658,7 @@
 <button class="w-10 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs" id="btnRotateLeft" title="Rotate Left (or 2-Finger Turn Left)">↺</button>
 <button class="w-10 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs" id="btnRotateRight" title="Rotate Right (or 2-Finger Turn Right)">↻</button>
 <button class="w-10 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 font-bold text-xs" id="btnRecenter" title="Recenter &amp; Reset Angle">⌖</button>
+<button class="w-10 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold text-xs" id="btnToggleArrange" title="Arrange Mode (2D Drag &amp; Save Layout JSON)">✏️</button>
 </div>
 </div>
 <!-- Interactive Pan & Zoom Map Viewport -->
@@ -715,6 +751,24 @@
           Go to Target Floor
         </button>
 </div>
+</div>
+<!-- Arrange Mode Panel (2D Drag & Save to Cache / File) -->
+<div class="hidden" id="arrangePanel">
+  <div class="arr-row">
+    <span id="arrangeLabel" style="font-weight:800; color:#38bdf8;">Arrange Mode (2D): Drag any room, stair, or toilet</span>
+    <span id="arrangeCoords" style="font-family:monospace; color:#cbd5e1;"></span>
+  </div>
+  <div class="arr-row">
+    <button type="button" class="arr-btn" id="btnArrAngMinus">Ang -1°</button>
+    <button type="button" class="arr-btn" id="btnArrAngPlus">Ang +1°</button>
+    <button type="button" class="arr-btn" id="btnArrWMinus">W -0.2</button>
+    <button type="button" class="arr-btn" id="btnArrWPlus">W +0.2</button>
+    <button type="button" class="arr-btn" id="btnArrHMinus">H -0.2</button>
+    <button type="button" class="arr-btn" id="btnArrHPlus">H +0.2</button>
+    <button type="button" class="arr-btn arr-btn-save" id="btnArrSave">💾 Save File</button>
+    <button type="button" class="arr-btn arr-btn-danger" id="btnArrReset">Reset</button>
+    <button type="button" class="arr-btn" id="btnArrDone">Done</button>
+  </div>
 </div>
 </main>
 <!-- MODAL: COMPLETE 3D FTMK_MAP.GEOJSON INSPECTOR & DOWNLOAD -->
@@ -1282,6 +1336,8 @@
       panX: 0,
       panY: 0,
       followCamera: true,
+      arrangeMode: false,
+      arrangeSelectedId: null,
       robotPaused: false,
       robotSimCtrl: null,
       robotAnimTimer: null,
@@ -1511,10 +1567,24 @@
 
         if (p.feature_type === "room" || isFac || isBridge) {
           roofPoly.addEventListener("click", (e) => {
+            if (state.arrangeMode) return;
             e.stopPropagation();
             enable3DView();
             handleMapRoomClick(p.id, true);
           });
+        }
+        if (state.arrangeMode && (p.feature_type === "room" || isFac || isWing)) {
+          roofPoly.addEventListener("mousedown", (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            if (typeof startArrangeDrag === "function") startArrangeDrag(p.id, e.clientX, e.clientY);
+          });
+          roofPoly.addEventListener("touchstart", (e) => {
+            if (!e.touches || e.touches.length !== 1) return;
+            e.stopPropagation();
+            e.preventDefault();
+            if (typeof startArrangeDrag === "function") startArrangeDrag(p.id, e.touches[0].clientX, e.touches[0].clientY);
+          }, { passive: false });
         }
         extrudeGroup.appendChild(roofPoly);
 
@@ -3460,8 +3530,264 @@
       URL.revokeObjectURL(url);
     });
 
+    // =========================================================================
+    // ARRANGE MODE (2D Flat Drag-and-Drop + Save Cache JSON File)
+    // =========================================================================
+    const ARRANGE_STORAGE_KEY = "ftmk_layout_overrides_v1";
+    const btnToggleArrange = document.getElementById("btnToggleArrange");
+    const arrangePanel = document.getElementById("arrangePanel");
+    const arrangeLabel = document.getElementById("arrangeLabel");
+    const arrangeCoords = document.getElementById("arrangeCoords");
+    let arrangeDragState = null;
+    let arrangePrev3D = null;
+
+    function clientToStagePct2D(clientX, clientY) {
+      const r = mapStage.getBoundingClientRect();
+      return {
+        x: ((clientX - r.left) / (r.width || 1)) * 100,
+        y: ((clientY - r.top) / (r.height || 1)) * 100
+      };
+    }
+
+    function arrangeRectPct(cx, cy, w, hp, angDeg) {
+      const a = (angDeg || 0) * Math.PI / 180;
+      const hw = w / 2;
+      const hh = hp / 2;
+      const corners = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh], [-hw, -hh]];
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      return corners.map(pt => [
+        +(cx + (pt[0] * c - pt[1] * s) * (778 / 1100)).toFixed(2),
+        +(cy + (pt[0] * s + pt[1] * c)).toFixed(2)
+      ]);
+    }
+
+    function arrangePctToLatLon(px, py) {
+      const LAT0 = 2.31255, LON0 = 102.31985, DLAT = 0.00145, DLON = 0.00205;
+      return [+(LON0 + (px / 100) * DLON).toFixed(7), +(LAT0 + ((100 - py) / 100) * DLAT).toFixed(7)];
+    }
+
+    function findGeoFeature(id) {
+      const feats = (window.FTMK_GEOJSON && window.FTMK_GEOJSON.features) || [];
+      for (let i = 0; i < feats.length; i++) {
+        if (feats[i].properties && feats[i].properties.id === id) return feats[i];
+      }
+      return null;
+    }
+
+    function ensureCxCy(feat) {
+      const p = feat.properties;
+      if (p.center_x_pct !== undefined && p.center_y_pct !== undefined) return;
+      const pts = p.pct_coordinates || [];
+      let sx = 0, sy = 0, cnt = Math.max(1, pts.length - 1);
+      for (let i = 0; i < cnt; i++) {
+        sx += pts[i][0];
+        sy += pts[i][1];
+      }
+      p.center_x_pct = +(sx / cnt).toFixed(2);
+      p.center_y_pct = +(sy / cnt).toFixed(2);
+    }
+
+    function updateArrangeReadout(feat) {
+      if (!feat || !feat.properties) {
+        arrangeLabel.textContent = "Arrange Mode (2D): Drag any room, stair, or toilet";
+        arrangeCoords.textContent = "";
+        return;
+      }
+      const p = feat.properties;
+      arrangeLabel.textContent = (p.name || p.id) + " (L" + p.level + ")";
+      arrangeCoords.textContent =
+        "cx:" + (+p.center_x_pct).toFixed(2) +
+        " cy:" + (+p.center_y_pct).toFixed(2) +
+        " w:" + (+p.width_pct).toFixed(2) +
+        " hp:" + (+p.height_pct).toFixed(2) +
+        " ang:" + (p.angle_deg || 0);
+    }
+
+    function applyArrangeGeometry(feat, cx, cy, w, hp, ang) {
+      const p = feat.properties;
+      p.center_x_pct = +cx.toFixed(2);
+      p.center_y_pct = +cy.toFixed(2);
+      p.width_pct = +Math.max(0.6, w).toFixed(2);
+      p.height_pct = +Math.max(0.6, hp).toFixed(2);
+      p.angle_deg = Math.round(ang || 0);
+      const pct = arrangeRectPct(p.center_x_pct, p.center_y_pct, p.width_pct, p.height_pct, p.angle_deg);
+      p.pct_coordinates = pct;
+      if (feat.geometry && feat.geometry.type === "Polygon") {
+        feat.geometry.coordinates = [pct.map(pt => arrangePctToLatLon(pt[0], pt[1]))];
+      }
+    }
+
+    function getArrangeOverridesMap() {
+      try {
+        const raw = localStorage.getItem(ARRANGE_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    function saveArrangeOverride(feat) {
+      if (!feat || !feat.properties) return;
+      try {
+        const map = getArrangeOverridesMap();
+        const p = feat.properties;
+        map[p.id] = {
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          level: p.level,
+          cx: p.center_x_pct,
+          cy: p.center_y_pct,
+          w: p.width_pct,
+          hp: p.height_pct,
+          ang: p.angle_deg || 0
+        };
+        localStorage.setItem(ARRANGE_STORAGE_KEY, JSON.stringify(map));
+      } catch (err) {}
+    }
+
+    function loadArrangeOverrides() {
+      const map = getArrangeOverridesMap();
+      const keys = Object.keys(map);
+      for (let i = 0; i < keys.length; i++) {
+        const ov = map[keys[i]];
+        const feat = findGeoFeature(keys[i]);
+        if (feat && ov) {
+          applyArrangeGeometry(feat, ov.cx, ov.cy, ov.w, ov.hp, ov.ang);
+        }
+      }
+    }
+
+    window.startArrangeDrag = function(featureId, clientX, clientY) {
+      const feat = findGeoFeature(featureId);
+      if (!feat) return;
+      ensureCxCy(feat);
+      state.arrangeSelectedId = featureId;
+      isDragging = false;
+      isRotatingDrag = false;
+      const p = feat.properties;
+      const startPt = clientToStagePct2D(clientX, clientY);
+      arrangeDragState = {
+        id: featureId,
+        startX: startPt.x,
+        startY: startPt.y,
+        origCx: p.center_x_pct,
+        origCy: p.center_y_pct
+      };
+      updateArrangeReadout(feat);
+    };
+
+    function moveArrangeDrag(clientX, clientY) {
+      if (!arrangeDragState) return;
+      const feat = findGeoFeature(arrangeDragState.id);
+      if (!feat) return;
+      const pt = clientToStagePct2D(clientX, clientY);
+      const dx = pt.x - arrangeDragState.startX;
+      const dy = pt.y - arrangeDragState.startY;
+      const p = feat.properties;
+      applyArrangeGeometry(feat, arrangeDragState.origCx + dx, arrangeDragState.origCy + dy, p.width_pct, p.height_pct, p.angle_deg);
+      updateArrangeReadout(feat);
+      renderGeoJson3DExtrusion();
+    }
+
+    function endArrangeDrag() {
+      if (!arrangeDragState) return;
+      const feat = findGeoFeature(arrangeDragState.id);
+      arrangeDragState = null;
+      saveArrangeOverride(feat);
+    }
+
+    window.addEventListener("mousemove", (e) => {
+      if (state.arrangeMode && arrangeDragState) moveArrangeDrag(e.clientX, e.clientY);
+    });
+    window.addEventListener("mouseup", () => {
+      if (state.arrangeMode && arrangeDragState) endArrangeDrag();
+    });
+    window.addEventListener("touchmove", (e) => {
+      if (state.arrangeMode && arrangeDragState && e.touches && e.touches.length === 1) {
+        e.preventDefault();
+        moveArrangeDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: false });
+    window.addEventListener("touchend", () => {
+      if (state.arrangeMode && arrangeDragState) endArrangeDrag();
+    });
+
+    function nudgeArrange(dW, dHp, dAng) {
+      const feat = findGeoFeature(state.arrangeSelectedId);
+      if (!feat) return;
+      ensureCxCy(feat);
+      const p = feat.properties;
+      applyArrangeGeometry(feat, p.center_x_pct, p.center_y_pct, p.width_pct + dW, p.height_pct + dHp, (p.angle_deg || 0) + dAng);
+      updateArrangeReadout(feat);
+      renderGeoJson3DExtrusion();
+      saveArrangeOverride(feat);
+    }
+
+    function toggleArrangeMode(forceVal) {
+      state.arrangeMode = typeof forceVal === "boolean" ? forceVal : !state.arrangeMode;
+      if (state.arrangeMode) {
+        arrangePrev3D = { is3D: state.is3D, tiltX: state.tiltX, rotateZ: state.rotateZ };
+        state.is3D = false;
+        state.tiltX = 0;
+        state.rotateZ = 0;
+        applyTransform();
+        arrangePanel.classList.remove("hidden");
+        btnToggleArrange.classList.add("bg-emerald-600");
+        mapViewport.classList.add("is-arrange-active");
+        updateArrangeReadout(findGeoFeature(state.arrangeSelectedId));
+      } else {
+        arrangePanel.classList.add("hidden");
+        btnToggleArrange.classList.remove("bg-emerald-600");
+        mapViewport.classList.remove("is-arrange-active");
+        arrangeDragState = null;
+        if (arrangePrev3D) {
+          state.is3D = arrangePrev3D.is3D;
+          state.tiltX = arrangePrev3D.tiltX;
+          state.rotateZ = arrangePrev3D.rotateZ;
+          arrangePrev3D = null;
+          applyTransform();
+        }
+      }
+      renderGeoJson3DExtrusion();
+    }
+
+    btnToggleArrange.addEventListener("click", () => toggleArrangeMode());
+    document.getElementById("btnArrDone").addEventListener("click", () => toggleArrangeMode(false));
+    document.getElementById("btnArrAngMinus").addEventListener("click", () => nudgeArrange(0, 0, -1));
+    document.getElementById("btnArrAngPlus").addEventListener("click", () => nudgeArrange(0, 0, 1));
+    document.getElementById("btnArrWMinus").addEventListener("click", () => nudgeArrange(-0.2, 0, 0));
+    document.getElementById("btnArrWPlus").addEventListener("click", () => nudgeArrange(0.2, 0, 0));
+    document.getElementById("btnArrHMinus").addEventListener("click", () => nudgeArrange(0, -0.2, 0));
+    document.getElementById("btnArrHPlus").addEventListener("click", () => nudgeArrange(0, 0.2, 0));
+    document.getElementById("btnArrSave").addEventListener("click", (e) => {
+      const jsonStr = JSON.stringify(getArrangeOverridesMap(), null, 2);
+      try {
+        if (navigator.clipboard) navigator.clipboard.writeText(jsonStr);
+      } catch (err) {}
+      try {
+        const blob = new Blob([jsonStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "ftmk_layout_overrides.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (err) {}
+      e.target.textContent = "✓ Saved!";
+      setTimeout(() => { e.target.textContent = "💾 Save File"; }, 1800);
+    });
+    document.getElementById("btnArrReset").addEventListener("click", () => {
+      try { localStorage.removeItem(ARRANGE_STORAGE_KEY); } catch (err) {}
+      window.location.reload();
+    });
+
     // Initialize on load: respect route/room already selected by Android WebView, otherwise default to AI Lab 1
     window.onload = () => {
+      loadArrangeOverrides();
       applyTransform();
       setRouteMode(state.routeMode);
       if (window.__PENDING_NAV_PAIR) {
