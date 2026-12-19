@@ -109,13 +109,8 @@ assert.strictEqual(
   `Feature count mismatch: ftmk_map.geojson has ${geojson.features.length}, ftmk_map.html FTMK_GEOJSON has ${htmlGeoJson.features.length}`
 );
 
-// 4. Verify Aras 4 Block D and Block E hall/wing footprints exist and match between HTML and GeoJSON
-const requiredAras4Wings = [
-  "A4_B_1", "A4_B_2", "A4_D_1", "A4_D_2",
-  "A4_C1_HALL", "A4_C1_NECK", "A4_C2_HALL",
-  "A4_E1_HALL_1", "A4_E1_HALL_2",
-  "A4_E2_HALL_1", "A4_E2_HALL_2"
-];
+// 4. Verify Aras 4 core wings exist & match, and removed Aras 4 hall blocks stay absent
+const requiredAras4Wings = ["A4_B_1", "A4_B_2", "A4_D_1", "A4_D_2"];
 requiredAras4Wings.forEach(wingId => {
   const hf = htmlGeoJson.features.find(f => f.properties && f.properties.id === wingId);
   const gf = geojsonById.get(wingId);
@@ -124,6 +119,10 @@ requiredAras4Wings.forEach(wingId => {
   assert.strictEqual(hf.properties.level, 4, `${wingId}: expected level 4 in ftmk_map.html`);
   assert.strictEqual(gf.properties.level, 4, `${wingId}: expected level 4 in ftmk_map.geojson`);
   assertCoordsClose(gf.geometry.coordinates[0], hf.geometry.coordinates[0], wingId);
+});
+const removedAras4Halls = ["A4_C1_HALL", "A4_C1_NECK", "A4_C2_HALL", "A4_E1_HALL_1", "A4_E1_HALL_2", "A4_E2_HALL_1", "A4_E2_HALL_2"];
+removedAras4Halls.forEach(hallId => {
+  assert(!geojsonById.has(hallId), `Expected removed Aras 4 hall ${hallId} to be absent from ftmk_map.geojson`);
 });
 
 const summaryMatch = html.match(/id="geoJsonSummaryText">([^<]+)</);

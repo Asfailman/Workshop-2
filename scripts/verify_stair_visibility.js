@@ -45,22 +45,23 @@ const stairBlocks = geoFeatures.filter(
 );
 
 for (let lvl = 1; lvl <= 4; lvl++) {
+  const expectedForLvl = stairSpecs.filter(s => !s.levels || s.levels.indexOf(lvl) !== -1).length;
   const lvlBlocks = stairBlocks.filter(f => f.properties.level === lvl);
   assert.strictEqual(
     lvlBlocks.length,
-    stairSpecs.length,
-    `Expected ${stairSpecs.length} extruded Stair 3D blocks on Aras ${lvl}, got ${lvlBlocks.length}`
+    expectedForLvl,
+    `Expected ${expectedForLvl} extruded Stair 3D blocks on Aras ${lvl}, got ${lvlBlocks.length}`
   );
 
   const lvlRooms = sandbox.FTMK_ROOMS.filter(r => r.cat === "Stairs" && r.floor === lvl);
   assert.strictEqual(
     lvlRooms.length,
-    stairSpecs.length,
-    `Expected ${stairSpecs.length} Stair entries in FTMK_ROOMS on Aras ${lvl}, got ${lvlRooms.length}`
+    expectedForLvl,
+    `Expected ${expectedForLvl} Stair entries in FTMK_ROOMS on Aras ${lvl}, got ${lvlRooms.length}`
   );
 }
 
-// 2b. Assert Block A middle stair (FAC_STAIRS_A) is removed (14 stairwells x 4 floors = 56)
+// 2b. Assert Block A middle stair (FAC_STAIRS_A) is removed (14 stairwells total, 9 on Aras 4)
 assert.strictEqual(
   stairSpecs.length,
   14,
@@ -73,11 +74,11 @@ assert.strictEqual(
   `Expected 0 FAC_STAIRS_A blocks in Block A middle, got ${blockAStairs.length}`
 );
 
-// 2c. Assert Block E south-upper stair (FAC_STAIRS_E_S) does not overlap A4_B_2 (BLOK E)
-const a4b2 = geoFeatures.find(f => f.properties && f.properties.id === "A4_B_2");
-const stairsES = geoFeatures.find(f => f.properties && f.properties.id === "L4_FAC_STAIRS_E_S");
-assert(a4b2 && stairsES, "Expected A4_B_2 and L4_FAC_STAIRS_E_S to exist");
-const poly = a4b2.properties.pct_coordinates;
+// 2c. Assert Block E south-upper stair (L3_FAC_STAIRS_E_S) does not overlap A3_B_2 / A4_B_2 (BLOK E)
+const a3b2 = geoFeatures.find(f => f.properties && f.properties.id === "A3_B_2");
+const stairsES = geoFeatures.find(f => f.properties && f.properties.id === "L3_FAC_STAIRS_E_S");
+assert(a3b2 && stairsES, "Expected A3_B_2 and L3_FAC_STAIRS_E_S to exist");
+const poly = a3b2.properties.pct_coordinates;
 function pointInPoly(px, py, pts) {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -90,7 +91,15 @@ function pointInPoly(px, py, pts) {
 }
 assert(
   !pointInPoly(stairsES.properties.cx, stairsES.properties.cy, poly),
-  `Expected L4_FAC_STAIRS_E_S (${stairsES.properties.cx}, ${stairsES.properties.cy}) not to overlap A4_B_2 (BLOK E)`
+  `Expected L3_FAC_STAIRS_E_S (${stairsES.properties.cx}, ${stairsES.properties.cy}) not to overlap A3_B_2 (BLOK E)`
+);
+assert(
+  geoFeatures.some(f => f.properties && f.properties.id === "L4_FAC_STAIRS_D_S"),
+  "Expected blue-circled L4_FAC_STAIRS_D_S to remain on Aras 4"
+);
+assert(
+  !geoFeatures.some(f => f.properties && f.properties.id.indexOf("FAC_TOILET_C_MID") !== -1),
+  "Expected FAC_TOILET_C_MID to be removed on all floors"
 );
 
 // 3. Assert no Stairs block is relegated to pathOnlyFacilities
@@ -127,12 +136,12 @@ const stairL3BlockB = sandbox.resolveFacilityByName("block b stairs level 3");
 assert(stairL3BlockB && stairL3BlockB.id === "L3_FAC_STAIRS_B_MID",
   `Expected resolveFacilityByName("block b stairs level 3") -> L3_FAC_STAIRS_B_MID, got ${JSON.stringify(stairL3BlockB)}`);
 
-// 6. Assert interactive drag-and-drop Edit mode controls exist
+// 6. Assert drag-and-drop Edit mode is removed as requested
 assert(
-  html.indexOf('id="btnToggleEdit"') !== -1 && html.indexOf('id="editModePanel"') !== -1,
-  "Expected #btnToggleEdit and #editModePanel for drag-and-drop layout editing"
+  html.indexOf('id="btnToggleEdit"') === -1 && html.indexOf('id="editModePanel"') === -1,
+  "Expected #btnToggleEdit and #editModePanel to be removed"
 );
 
 console.log(
-  `All stair visibility checks passed (${stairBlocks.length} 3D stair blocks across Aras 1-4, 0 path-only stairs, legend toggles, stair lookup & edit mode verified).`
+  `All stair visibility checks passed (${stairBlocks.length} 3D stair blocks across Aras 1-4, 0 path-only stairs, legend toggles & stair lookup verified).`
 );
