@@ -218,4 +218,5 @@ ngrok.exe
 *.ggml
 .ollama/
 *debug_audio*.wav
+.worktrees/
 
