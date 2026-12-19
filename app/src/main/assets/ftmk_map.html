@@ -148,7 +148,7 @@
       transition: box-shadow 0.3s ease;
     }
     .is-3d-active .slab-3d-edge {
-      box-shadow: 0 18px 0 #cbd5e1, 0 22px 0 #94a3b8, 0 38px 65px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 16px 0 #94a3b8, 0 21px 0 #64748b, 0 38px 65px rgba(0, 0, 0, 0.72);
     }
     .billboard-3d {
       transform-origin: 50% 100%;
@@ -405,7 +405,7 @@
       background-color: #1e293b;
       color: #cbd5e1;
     }
-    .cat-chip.bg-sky-600 { background-color: #0284c7; border-color: #0284c7; color: #ffffff; }
+    .cat-chip.bg-sky-600 { background-color: #0284c7; border-color: #38bdf8; color: #ffffff; font-weight: 700; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.45); }
 
     #facilityLegend {
       position: absolute;
@@ -471,7 +471,7 @@
     .view-mode-pill-group { display: flex; align-items: center; background: #1e293b; padding: 4px; border-radius: 8px; border: 1px solid #334155; }
     .view-mode-pill-group > * + * { margin-left: 4px; }
     .view-mode-btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; border: none; cursor: pointer; color: #cbd5e1; background: transparent; }
-    .view-mode-btn.bg-sky-600 { background: #0284c7; color: #ffffff; }
+    .view-mode-btn.bg-sky-600 { background: #0284c7; color: #ffffff; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.45); }
 
     #bottomActionBar { position: relative; z-index: 20; flex-shrink: 0; background: rgba(15, 23, 42, 0.96); border-top: 1px solid #1e293b; padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
     #bottomActionBar > #routeStepsBar { margin-right: 8px; margin-bottom: 4px; min-width: 180px; }
@@ -479,7 +479,7 @@
     #bottomActionBar > div:last-child > * { margin-right: 6px; margin-top: 2px; margin-bottom: 2px; }
     #bottomActionBar > div:last-child > *:last-child { margin-right: 0; }
     #btnModeStairs, #btnModeLift { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; border-radius: 8px; font-size: 11px; font-weight: 700; color: #cbd5e1; background: transparent; }
-    #btnModeStairs.bg-sky-600, #btnModeLift.bg-sky-600 { background: #0284c7; color: #ffffff; }
+    #btnModeStairs.bg-sky-600, #btnModeLift.bg-sky-600 { background: #0284c7; color: #ffffff; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.45); }
     #btnFollowCamera { display: inline-flex; align-items: center; justify-content: center; padding: 6px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; background: #0284c7; color: #ffffff; }
     #btnFollowCamera.bg-slate-800 { background: #1e293b; color: #cbd5e1; border: 1px solid #475569; }
     #btnSimulateRobot { display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; border-radius: 12px; font-size: 12px; font-weight: 700; background: #059669; color: #ffffff; }
@@ -548,6 +548,7 @@
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-600 text-white" data-cat="ALL">All</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Surau">🕌 Surau</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Toilets">🚻 Toilets</button>
+<button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Stairs">🪜 Stairs</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="AI &amp; Research">AI &amp; Research</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Software &amp; Network">Software &amp; Net</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Lecture Room">Lecture Rooms</button>
@@ -1099,8 +1100,8 @@
           malays: { 1: "Jambatan Hujung Sayap Kanan", 2: "Jambatan Hujung Sayap Kanan", 3: "Jambatan Hujung Sayap Kanan", 4: "Jambatan Hujung Sayap Kanan" } }
       ];
 
-      // Only Toilets and Surau are extruded as 3D facility blocks.
-      // Lift, Stairs, and Bridges serve as moving/path-routing elements without 3D block boxes.
+      // Toilets, Surau, and Stairs are extruded as 3D facility blocks.
+      // Lift and Bridges serve as moving/path-routing elements without 3D block boxes.
       const pathOnlyFacilities = [];
 
       function pushGeneratedFacility(opts) {
@@ -1152,11 +1153,13 @@
           b: "Block A", cat: "Lobby & Admin", lvl,
           cx: 46.2, cy: 37.5, dx: 46.0, dy: 37.8, wp: "HUB_A_LIFT", ic: "↕", extrude3D: false
         });
-        // Stairs (15 stairwells across L1-L4) — path waypoints only (no 3D prism block)
+        // Stairs (15 stairwells across L1-L4) — 3D extruded amber/indigo-accented blocks + Directory
         STAIR_SPECS.forEach(spec => pushGeneratedFacility({
-          id: `L${lvl}_${spec.code}`, ft: "path_node", n: spec.n, m: spec.m,
-          b: spec.b, cat: "Stairs", lvl,
-          cx: spec.cx, cy: spec.cy, dx: spec.dx, dy: spec.dy, wp: spec.wp, ic: "🪜", extrude3D: false
+          id: `L${lvl}_${spec.code}`, ft: "facility_block", n: spec.n, m: spec.m,
+          b: spec.b, cat: "Stairs", lvl, extH: 2.6,
+          c: "#d97706", wc: "#92400e", rc: "#f59e0b",
+          cx: spec.cx, cy: spec.cy, w: spec.w, hp: spec.hp, ang: spec.ang,
+          dx: spec.dx, dy: spec.dy, wp: spec.wp, ic: "🪜", extrude3D: true, searchable: true
         }));
         // Bridges (Left Wing 2 + Right Wing 2 ONLY — NO middle bridge, no 3D box)
         BRIDGE_SPECS.forEach(spec => {
@@ -1531,12 +1534,13 @@
           }
           txt.setAttribute("fill", isSelected ? "#fef08a" : "#ffffff");
           const isSmallRoom = (p.width_pct < 3.1 || p.height_pct < 3.6);
-          const fontSize = isSelected ? (isSmallRoom ? "0.62" : "0.78") : ((isFac || isBridge) ? "0.85" : (isSmallRoom ? "0.45" : "0.62"));
+          const isStairFac = isFac && p.category === "Stairs";
+          const fontSize = isSelected ? (isSmallRoom ? "0.62" : "0.78") : (isStairFac ? "0.78" : ((isFac || isBridge) ? "0.85" : (isSmallRoom ? "0.45" : "0.62")));
           txt.setAttribute("font-size", fontSize);
           txt.setAttribute("font-weight", "800");
           txt.setAttribute("paint-order", "stroke");
-          txt.setAttribute("stroke", "rgba(15,23,42,0.85)");
-          txt.setAttribute("stroke-width", isSmallRoom ? "0.13" : "0.17");
+          txt.setAttribute("stroke", "rgba(15,23,42,0.92)");
+          txt.setAttribute("stroke-width", isStairFac ? "0.18" : (isSmallRoom ? "0.13" : "0.17"));
           txt.style.pointerEvents = "none";
 
           if (isFac || isBridge) {
