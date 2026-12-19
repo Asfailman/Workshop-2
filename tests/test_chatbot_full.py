@@ -77,3 +77,57 @@ def test_offline_short_where_never_returns_none(monkeypatch):
     reply_lower = res["reply"].lower()
     assert "sorry" in reply_lower
     assert "guidance robot" in reply_lower
+
+
+def test_general_tech_question_routes_to_llm_not_campus_rec(monkeypatch):
+    service = AssistantService()
+    called = {"general": False}
+
+    class FakeNLP:
+        def chat_general(self, msg):
+            called["general"] = True
+            return "A database index is a data structure that speeds up lookups."
+        def record_turn(self, *args, **kwargs):
+            pass
+
+    monkeypatch.setattr(service, "get_or_create_session", lambda sid: FakeNLP())
+
+    res = asyncio.run(service.handle_query("test_gen_1", "can you explain what a database index is?"))
+    assert called["general"] is True
+    assert "data structure" in res["reply"].lower()
+    assert res["intent"] == "GENERAL_HELP"
+    assert res["destination_id"] is None
+
+
+def test_new_visitor_greeting_gets_warm_concierge_welcome():
+    service = AssistantService()
+    res = asyncio.run(service.handle_query("test_visitor_1", "hi I'm new here, first time visiting FAIX"))
+    reply_lower = res["reply"].lower()
+    assert "welcome" in reply_lower
+    assert "faix" in reply_lower
+    assert "block" in reply_lower or "directions" in reply_lower
+
+
+def test_general_tech_recommendation_and_ai_concept_route_to_llm(monkeypatch):
+    service = AssistantService()
+    calls = []
+
+    class FakeNLP:
+        def chat_general(self, msg):
+            calls.append(msg)
+            return f"General answer for: {msg}"
+        def record_turn(self, *args, **kwargs):
+            pass
+
+    monkeypatch.setattr(service, "get_or_create_session", lambda sid: FakeNLP())
+
+    res1 = asyncio.run(service.handle_query("test_gen_rec_1", "recommend a good database for my project"))
+    assert res1["intent"] == "GENERAL_HELP"
+    assert res1["destination_id"] is None
+    assert "general answer" in res1["reply"].lower()
+
+    res2 = asyncio.run(service.handle_query("test_gen_ai_1", "what is artificial intelligence?"))
+    assert res2["intent"] == "GENERAL_HELP"
+    assert res2["destination_id"] is None
+    assert "general answer" in res2["reply"].lower()
+    assert len(calls) == 2

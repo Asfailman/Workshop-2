@@ -549,22 +549,22 @@ class AssistantService:
         """
         dest_id = dest_loc["id"]
         dest_name = dest_loc["name"]
-        bld = dest_loc.get("building", "FTMK")
+        bld = dest_loc.get("building", "FAIX")
         flr = dest_loc.get("floor", 1)
 
         # 1. User is ALREADY at the destination
         if current_loc == dest_id:
             if dest_id == "MAIN_ENTRANCE" or "food" in (dest_loc.get("purposes") or []):
                 reply = (
-                    f"📍 **You are already at the Main Entrance / Lobby (Block A, Level 1)!**\n\n"
-                    f"The food vendors selling **Nasi Lemak**, **Karipap & Pau**, **Local Kuih**, snacks, "
-                    f"and cold drinks are set up right here in the lobby area near the entrance. Enjoy your food! 🥪🥤"
+                    f"📍 **You're already at the Main Entrance / Lobby (Block A, Level 1)!**\n\n"
+                    f"The food stalls selling **Nasi Lemak**, **Karipap & Pau**, **Local Kuih**, snacks, "
+                    f"and cold drinks are right here in the lobby area near the entrance. Enjoy your meal! 🥪🥤"
                 )
             else:
                 reply = (
-                    f"📍 **You are already at {dest_name} ({bld}, Level {flr})!**\n\n"
-                    f"You have arrived at your destination, so no walking directions are needed. "
-                    f"Let me know if you need directions to anywhere else!"
+                    f"📍 **You're already at {dest_name} ({bld}, Level {flr})!**\n\n"
+                    f"No walking needed—you've arrived at your destination. "
+                    f"Just let me know if I can help you find anywhere else!"
                 )
 
             return {
@@ -601,7 +601,7 @@ class AssistantService:
             disp_dest = CampusNLP.get_preferred_name(dest_name, prefer_english=True) if CampusNLP else dest_name
             disp_start = CampusNLP.get_preferred_name(start_name, prefer_english=True) if CampusNLP else start_name
             reply = (
-                f"🚶‍♂️ **Walking Directions to {disp_dest} ({bld}, Level {flr}) from {disp_start} ({dist}m):**\n\n"
+                f"🚶‍♂️ **Here are your walking directions to {disp_dest} ({bld}, Level {flr}) from {disp_start} ({dist}m):**\n\n"
                 f"{steps_formatted}"
                 f"{tip_text}\n\n"
                 f"Feel free to ask if you need directions to anywhere else!"
@@ -2281,8 +2281,10 @@ class AssistantService:
             any(w in msg_lower for w in [
                 "joke", "lawak", "kelakar", "math", "matematik", "calculate", "solve", "kira",
                 "equation", "integral", "derivative", "code", "python", "programming", "software",
-                "algorithm", "function", "variable", "gravity", "physics", "science", "chemistry",
+                "algorithm", "function", "variable", "database", "artificial intelligence", "machine learning",
+                "gravity", "physics", "science", "chemistry",
                 "biology", "history", "story", "poem", "puisi", "cerita", "weather", "cuaca", "who is",
+                "what is a", "what is the", "what's a", "what's the",
                 "what is the meaning", "explain", "how does", "translate", "write ", "email", "essay",
                 "capital of", "movie", "song", "favorite", "favourite", "study effectively", "how to learn"
             ])
@@ -2290,6 +2292,31 @@ class AssistantService:
         )
         if is_general_ai_query:
             return None
+
+        # 0.9 Visitor / New-user welcome concierge ("hi i'm new here", "first time at faix", "i am a visitor")
+        is_visitor_or_new = bool(re.search(
+            r'\b(?:i\'?m\s+new\s+here|i\s+am\s+new\s+here|new\s+(?:student|visitor|here)|'
+            r'first\s+time\s+(?:here|at\s+faix|visiting|in\s+faix)|i\'?m\s+a\s+visitor|i\s+am\s+a\s+visitor|'
+            r'just\s+visiting|first\s+day\s+(?:here|at\s+faix))\b',
+            msg_lower,
+        ))
+        has_specific_nav_or_loc = bool(re.search(
+            r'\b(?:where\s+is|directions?\s+to|take\s+me\s+to|how\s+to\s+get\s+to|find\s+(?:the\s+)?(?:room|lab|toilet|surau|office))\b',
+            msg_lower,
+        ))
+        if is_visitor_or_new and not has_specific_nav_or_loc:
+            return {
+                "reply": (
+                    "Welcome to FAIX (Faculty of Artificial Intelligence and Cybersecurity) at UTeM! 👋😊\n\n"
+                    "I'm glad you're here—think of me as your friendly campus information desk. "
+                    "FAIX is organized into 5 connected blocks (Blocks A to E, Levels 1 to 4):\n"
+                    "• Block A: Main Entrance & Lobby, C-ACT, and Administrative / Dean's Offices\n"
+                    "• Blocks B–E: AI & Computing Labs, Bilik Kuliah (lecture rooms), and student spaces\n\n"
+                    "Where would you like to go first? I can give you step-by-step walking directions to any lab, classroom, office, Surau, or food spot!"
+                ),
+                "intent": "GREETING",
+                "destination_id": None,
+            }
 
         # 1. Greetings (fast-path only for standalone greetings)
         greetings = {"hi", "hai", "hello", "hey", "helo", "assalamualaikum", "salam", "selamat pagi", "selamat petang", "selamat tengahari", "good morning", "good afternoon", "good evening"}
@@ -2318,7 +2345,7 @@ class AssistantService:
         farewells = {"bye", "goodbye", "bye bye", "selamat tinggal", "jumpai lagi", "see you"}
         if msg_clean in farewells or (len(msg_clean.split()) <= 2 and any(f in msg_clean for f in farewells)):
             return {
-                "reply": "Goodbye! Take care and have a wonderful day at FTMK! 👋",
+                "reply": "Goodbye! Take care and have a wonderful day at FAIX! 👋",
                 "intent": "GENERAL_HELP",
                 "destination_id": None,
             }
@@ -2330,7 +2357,7 @@ class AssistantService:
         if any(p in msg_lower for p in ["wifi", "wi-fi", "internet", "password wifi"]):
             return {
                 "reply": (
-                    "📶 **Campus Wi-Fi at FTMK:**\n\n"
+                    "📶 **Campus Wi-Fi at FAIX:**\n\n"
                     "All blocks (A, B, C, D, E) are covered by university Wi-Fi:\n"
                     "• **eduroam:** Recommended for students and staff (log in with your UTeM email credentials).\n"
                     "• **UTeM-Guest:** For visitors (requires web portal registration).\n\n"
@@ -2360,7 +2387,7 @@ class AssistantService:
         if re.search(r'\b(parking|tempat letak kereta|parkir|car park)\b', msg_lower):
             return {
                 "reply": (
-                    "🚗 **Parking Areas for FTMK:**\n\n"
+                    "🚗 **Parking Areas at FAIX:**\n\n"
                     "• **Student Parking:** Located in the open parking lots behind Block C and adjacent to Block E.\n"
                     "• **Staff & Visitor Parking:** Designated bays right in front of the **Main Entrance (Block A)**.\n"
                     "• **Motorcycle Parking:** Covered bays situated near the entrance of Block E and Block B."
@@ -2373,7 +2400,7 @@ class AssistantService:
         if any(p in msg_lower for p in ["dean", "dekan", "pejabat dekan", "academic office", "pejabat akademik", "admin office", "pejabat pentadbiran", "lecturer", "pensyarah", "supervisor", "general office", "pejabat am", "bilik pensyarah"]):
             return {
                 "reply": (
-                    "🏢 **FTMK Administrative & Academic Offices (Block A):**\n\n"
+                    "🏢 **FAIX Administrative & Academic Offices (Block A):**\n\n"
                     "• **Dean's Office (Pejabat Dekan):** Block A, Level 3\n"
                     "• **Academic & Student Affairs Office:** Block A, Level 2\n"
                     "• **Administrative Discussion Room:** Block A, Level 3\n"
@@ -2394,7 +2421,7 @@ class AssistantService:
         ) and not self._is_navigation_command(message) and not self._find_location_in_text(message):
             return {
                 "reply": (
-                    "📚 **Best Study & Group Discussion Areas inside FTMK:**\n\n"
+                    "📚 **Best Study & Group Discussion Areas at FAIX:**\n\n"
                     "• **C-ACT (Block A, Level 1):** Student computing & study lounge with air-conditioning, tables, and power outlets.\n"
                     "• **Discussion Rooms (Block A, Levels 2 & 3):** Dedicated rooms for group projects and academic discussion.\n"
                     "• **Students' Common Room (Block D, Level 1):** Relaxed lounge with couches, tables, and vending machines.\n\n"
@@ -2411,12 +2438,12 @@ class AssistantService:
         if any(p in msg_lower for p in ["i am lost", "im lost", "i'm lost", "sesat", "dont know where i am", "don't know where i am", "help me find my way", "where am i"]):
             return {
                 "reply": (
-                    "🧭 **Don't worry, I'm here to help you find your way!**\n\n"
-                    "To locate where you are right now:\n"
-                    "1. Look at the wall or nearest door for the **Block Letter** (A, B, C, D, or E).\n"
-                    "2. Check the stairwell or doorway sign for the **Level** (Level 1, 2, 3, or 4).\n"
-                    "3. Or note down any nearby room name (e.g. *Bilik Kuliah 1*, *AI Lab 1*, or *Main Entrance*).\n\n"
-                    "Tell me any room or block you see nearby, and where you want to go — I will guide you with step-by-step walking directions!"
+                    "🧭 **Don't worry at all—I'm right here to help you get your bearings!**\n\n"
+                    "To figure out where you are right now:\n"
+                    "1. Look at the nearest wall or doorway for the **Block Letter** (A, B, C, D, or E).\n"
+                    "2. Check the stairwell or door sign for the **Level** (Level 1, 2, 3, or 4).\n"
+                    "3. Or simply tell me any nearby room name you see (like *Bilik Kuliah 1*, *AI Lab 1*, or *Main Entrance*).\n\n"
+                    "Share any room or block near you and where you'd like to go, and I'll walk you there step by step!"
                 ),
                 "intent": "GENERAL_HELP",
                 "destination_id": None,
@@ -2987,23 +3014,33 @@ class AssistantService:
             msg_lower
         ))
 
-        # Guard against general topic questions ("tell me about cybersecurity", "what is artificial intelligence")
-        # accidentally matching a room alias like "Cybersecurity"
-        is_general_topic_question = bool(re.search(
-            r'^(?:what\s+is|what\s+are|explain|tell\s+me\s+about|define|how\s+does|how\s+to\s+learn|why\s+is|can\s+you\s+explain)\b',
+        # Guard against general/conceptual topic questions ("explain what a database index is",
+        # "what is artificial intelligence", "write a python function") without explicit campus cues
+        # accidentally matching a room alias or campus recommendation/reference fast-path.
+        has_explicit_campus_cue = bool(re.search(
+            r'\b(faix|ftmk|utem|block\s*[a-e]|level\s*\d|floor\s*\d|room|rooms|lab\s*\d|labs?|makmal|bilik|'
+            r'hall|dewan|office|pejabat|center|centre|studio|theatre|theater|arena|c-act|cact|bk\s*\d|'
+            r'surau|toilet|tandas|restroom|lobby|entrance|cafeteria|cafe|parking|wifi|wi-fi|'
+            r'directions?|where\s+is|where\s+are|kat\s+man[ae]|di\s+mana|near(?:est)?|campus)\b',
+            msg_lower,
+        ))
+        is_general_topic_question = (not has_explicit_campus_cue) and bool(re.search(
+            r'\b(?:explain|what\s+is(?:\s+(?:a|an|the))?|what\'?s\s+(?:a|an|the)|what\s+are|define|'
+            r'tell\s+me\s+about|how\s+does\b.*\bwork|how\s+do\s+i\s+(?:write|code|learn|solve|calculate)|'
+            r'how\s+to\s+(?:learn|code|write|solve|program)|why\s+is|'
+            r'write\s+(?:a|an|me)\s+(?:python|java|c\+\+|js|code|function|script|essay|email|poem|story)|'
+            r'tell\s+me\s+a\s+joke|solve\s+this|calculate|difference\s+between)\b',
             msg_lower.strip()
-        )) and not bool(re.search(
-            r'\b(where|block|level|floor|room|lab|makmal|bilik|hall|dewan|office|center|centre|studio|theatre|theater|arena|c-act|cact|bk\s*\d|directions?|ftmk|utem)\b',
-            msg_lower
         ))
         if is_general_topic_question:
             direct_loc_match = None
+            has_campus_reference_intent = False
 
         resolved_fast_loc = direct_loc_match
         if not resolved_fast_loc and has_pronoun and has_campus_reference_intent and session_mem.get("last_destination"):
             resolved_fast_loc = session_mem["last_destination"]
 
-        is_explicit_location_inquiry = any(re.search(p, msg_lower) for p in [
+        is_explicit_location_inquiry = (not is_general_topic_question) and any(re.search(p, msg_lower) for p in [
             r'\bwhere\b', r'\bkat\s+man[ae]\b', r'\bdi\s+mana\b', r'\blocation\s+of\b',
             r'\binfo\s+about\b', r'\bapa\s+ada\s+kat\b'
         ]) and not self._is_navigation_command(message) and not any(kw in msg_lower for kw in [
@@ -3011,7 +3048,7 @@ class AssistantService:
             "take me to", "bring me to", "lead me to", "route to", "jalan ke"
         ])
 
-        is_guidance_fast = (
+        is_guidance_fast = (not is_general_topic_question) and (
             self._is_navigation_command(message)
             or any(kw in msg_lower for kw in [
                 "walking directions", "directions to", "how to get to", "how do i get to", "how can i get to",
@@ -3019,12 +3056,18 @@ class AssistantService:
                 "shortest path", "fastest way", "jalan ke", "nak ke", "bawa saya ke"
             ])
         )
-        has_campus_rec_context = bool(re.search(
+        # Campus recommendation context requires a physical campus/facility/activity cue
+        # (not bare tech domain words like "database", "ai", "software", "network", "robotics").
+        has_physical_campus_rec_cue = bool(re.search(
             r'\b(room|rooms|lab|labs|place|places|spot|spots|study|eat|food|print|pray|meeting|group|quiet|'
-            r'ftmk|campus|block|toilet|pc|computer|ai|robotics|gaming|multimedia|network|cybersecurity|'
-            r'bilik|makmal|tempat|assignment|project|chill|relax|hardware|vr|software|database)\b',
+            r'faix|ftmk|utem|campus|block|toilet|tandas|surau|bilik|makmal|tempat|chill|relax|seat|seats|desk|wifi|parking|coffee|drink|lunch|breakfast)\b',
             msg_lower
         ))
+        has_tech_campus_rec_cue = bool(re.search(
+            r'\b(pc|computer|ai|robotics|gaming|multimedia|network|cybersecurity|hardware|vr|software|database)\b',
+            msg_lower
+        )) and bool(re.search(r'\b(room|rooms|lab|labs|place|places|spot|spots|bilik|makmal|faix|ftmk|utem|campus|here|use|access)\b', msg_lower))
+        has_campus_rec_context = (not is_general_topic_question) and (has_physical_campus_rec_cue or has_tech_campus_rec_cue)
         is_rec_fast = has_campus_rec_context and any(kw in msg_lower for kw in ["recommend", "cadang", "where can i", "suggest"])
 
         # Fast-path deterministic campus queries without blocking on Ollama LLM
@@ -3236,7 +3279,7 @@ class AssistantService:
 
         # Step 9: Handle LOCATION_QUERY / FACILITY_INFO with identified destination
         elif loc_match:
-            bld = loc_match.get("building", "FTMK")
+            bld = loc_match.get("building", "FAIX")
             flr = loc_match.get("floor", 1)
             desc = loc_match.get("description", "")
             facs = ", ".join(loc_match.get("facilities", [])) if loc_match.get("facilities") else "standard facilities"
@@ -3304,7 +3347,7 @@ class AssistantService:
                 if related_rooms:
                     session_mem["last_options_list"] = related_rooms
                     rooms_text = "\n".join(
-                        f"• **{r['name']}** — {r.get('building', 'FTMK')}, Level {r.get('floor', '')}"
+                        f"• **{r['name']}** — {r.get('building', 'FAIX')}, Level {r.get('floor', '')}"
                         for r in related_rooms
                     )
                     reply = (
