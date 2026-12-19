@@ -3077,7 +3077,7 @@ class AssistantService:
                     raw_dest = None
                     category = None
                     building = None
-                    reply = gen_reply or "I'm here to help!"
+                    reply = gen_reply if (gen_reply and gen_reply.strip()) else None
                 else:
                     result = await asyncio.to_thread(nlp.process, message)
 
@@ -3278,11 +3278,13 @@ class AssistantService:
         # Step 9.5: Safeguard for location queries that did not match any place in FAIX
         elif not loc_match and not used_general_chat and (
             intent == "LOCATION_QUERY"
-            or is_explicit_location_inquiry
+            or (is_explicit_location_inquiry and has_campus_reference_intent)
             or any(re.search(p, msg_lower) for p in [
                 r'\bwhere\s+(?:is|are|the)\b',
+                r'\blocation\s+of\b',
                 r'\bkat\s+man[ae]\b',
                 r'\bdi\s+mana\b',
+                r'\bapa\s+ada\s+kat\b',
                 r'\bdo\s+you\s+have\b',
                 r'\bis\s+there\s+(?:a|an|any)\b',
                 r'\bare\s+there\s+any\b',
@@ -3290,7 +3292,7 @@ class AssistantService:
             ])
         ):
             query_target = raw_dest or re.sub(
-                r'\b(where\s+is|where\s+are|where\s+the|where|kat\s+mana|kat\s+mane|mana|di\s+mana|do\s+you\s+have|is\s+there\s+(?:a|an|any)|are\s+there\s+any|how\s+to\s+get\s+to|how\s+do\s+i\s+get\s+to|find|cari|show\s+me|tell\s+me|the|a|an)\b',
+                r'\b(where\s+is|where\s+are|where\s+the|where|location\s+of|kat\s+mana|kat\s+mane|mana|di\s+mana|apa\s+ada\s+kat|do\s+you\s+have|is\s+there\s+(?:a|an|any)|are\s+there\s+any|how\s+to\s+get\s+to|how\s+do\s+i\s+get\s+to|find|cari|show\s+me|tell\s+me\s+about|tell\s+me|info\s+about|the|a|an)\b',
                 '',
                 msg_lower,
             )
@@ -3317,8 +3319,8 @@ class AssistantService:
                         f"Tell me what you're looking for (like a lab, study spot, or office) and I'll point you the right way!"
                     )
 
-        # Step 10: Default / Arithmetic & Joke Fallback if LLM was offline
-        elif not reply:
+        # Step 10: Default / Arithmetic & Joke Fallback if LLM was offline or returned empty
+        if not reply or not reply.strip():
             math_match = re.search(r'^\s*(?:what\s+is\s+|calculate\s+|solve\s+)?(\d+(?:\.\d+)?)\s*([\+\-\*\/])\s*(\d+(?:\.\d+)?)\s*\??$', msg_lower)
             if math_match:
                 n1 = float(math_match.group(1))

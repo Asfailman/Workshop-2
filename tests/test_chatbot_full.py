@@ -41,3 +41,39 @@ def test_offline_llm_returns_sorry_guidance_robot(monkeypatch):
     reply_lower = res["reply"].lower()
     assert "sorry" in reply_lower
     assert "guidance robot" in reply_lower
+
+
+def test_empty_chat_general_returns_sorry_guidance_robot(monkeypatch):
+    service = AssistantService()
+
+    class EmptyNLP:
+        def chat_general(self, msg):
+            return "   "
+
+    monkeypatch.setattr(service, "get_or_create_session", lambda sid: EmptyNLP())
+    res = asyncio.run(service.handle_query("test_empty_gen_1", "hello there friend"))
+    reply_lower = res["reply"].lower()
+    assert "sorry" in reply_lower
+    assert "guidance robot" in reply_lower
+
+
+def test_offline_general_tell_me_about_returns_guidance_robot(monkeypatch):
+    service = AssistantService()
+    monkeypatch.setattr(service, "get_or_create_session", lambda sid: (_ for _ in ()).throw(RuntimeError("Ollama offline")))
+
+    res = asyncio.run(service.handle_query("test_tell_me_1", "tell me about python"))
+    reply_lower = res["reply"].lower()
+    assert "sorry" in reply_lower
+    assert "guidance robot" in reply_lower
+    assert "don't have 'python'" not in reply_lower
+
+
+def test_offline_short_where_never_returns_none(monkeypatch):
+    service = AssistantService()
+    monkeypatch.setattr(service, "get_or_create_session", lambda sid: (_ for _ in ()).throw(RuntimeError("Ollama offline")))
+
+    res = asyncio.run(service.handle_query("test_short_where_1", "where?"))
+    assert res["reply"] is not None
+    reply_lower = res["reply"].lower()
+    assert "sorry" in reply_lower
+    assert "guidance robot" in reply_lower
