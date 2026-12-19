@@ -1060,23 +1060,83 @@ class AssistantService:
         cleaned_reply = re.sub(r'\bstairs\s+or\s+stairs\b', 'stairs', cleaned_reply, flags=re.IGNORECASE)
         return cleaned_reply
 
+    def _suggest_related_rooms(self, query_text: str, limit: int = 3) -> List[Dict[str, Any]]:
+        """Find up to `limit` unique real FAIX rooms related to `query_text`."""
+        cleaned = (query_text or "").strip()
+        if not cleaned or limit <= 0:
+            return []
+
+        results: List[Dict[str, Any]] = []
+        seen_ids = set()
+
+        def _add_candidate(loc: Optional[Dict[str, Any]]) -> None:
+            if not loc or len(results) >= limit:
+                return
+            loc_id = loc.get("id") or loc.get("destination_id") or loc.get("name")
+            if not loc_id or loc_id in seen_ids:
+                return
+            seen_ids.add(loc_id)
+            results.append(loc)
+
+        for item in self.repository.search(cleaned):
+            _add_candidate(item)
+            if len(results) >= limit:
+                return results
+
+        if self.recommendation_engine is not None:
+            rec_res = self.recommendation_engine.recommend(query=cleaned)
+            for rec in rec_res.get("recommendations", []):
+                if rec.get("score", 0) < 12.0:
+                    continue
+                obj = self.repository.get(rec.get("destination_id")) or self.repository.search_by_name(rec.get("name", ""))
+                _add_candidate(obj or rec)
+                if len(results) >= limit:
+                    return results
+
+        stopwords = {
+            "where", "is", "are", "the", "a", "an", "in", "at", "on", "to", "for", "of",
+            "do", "you", "have", "there", "any", "got", "find", "cari", "kat", "mana",
+            "mane", "di", "faix", "ftmk", "utem", "me", "show", "tell", "about",
+            "room", "rooms", "lab", "labs", "makmal", "bilik", "place", "places",
+        }
+        keywords = [
+            w for w in re.findall(r"[a-z0-9\-]+", cleaned.lower())
+            if len(w) >= 2 and w not in stopwords
+        ]
+        for kw in keywords:
+            for item in self.repository.search(kw):
+                _add_candidate(item)
+                if len(results) >= limit:
+                    return results
+            if self.recommendation_engine is not None:
+                rec_res = self.recommendation_engine.recommend(query=kw)
+                for rec in rec_res.get("recommendations", []):
+                    if rec.get("score", 0) < 12.0:
+                        continue
+                    obj = self.repository.get(rec.get("destination_id")) or self.repository.search_by_name(rec.get("name", ""))
+                    _add_candidate(obj or rec)
+                    if len(results) >= limit:
+                        return results
+
+        return results
+
     def _check_non_existent_facility(self, message: str) -> Optional[Dict[str, Any]]:
         """
-        Detects requests for facilities or room numbers that do not exist in FTMK:
+        Detects requests for facilities or room numbers that do not exist in FAIX/FTMK:
         - Non-existent numbered labs (AI Lab 5+, BK 8-12, SE Lab 4+, etc.)
-        - Amenities outside FTMK (ATM, bank, gym, swimming pool, dorm, lift, etc.)
+        - Amenities outside FAIX/FTMK (ATM, bank, gym, swimming pool, dorm, lift, etc.)
         """
         msg_lower = message.lower().strip()
 
-        # 1. AI Labs (FTMK only has AI Labs 1, 2, 3, 4 in Block B, Level 2)
+        # 1. AI Labs (FAIX/FTMK only has AI Labs 1, 2, 3, 4 in Block B, Level 2)
         ai_match = re.search(r'\b(?:makmal\s+)?(?:ai|artificial\s+intelligence)\s*(?:lab(?:oratory)?)?\s*([0-9]+)\b', msg_lower)
         if ai_match:
             num = int(ai_match.group(1))
             if num < 1 or num > 4:
                 return {
                     "reply": (
-                        f"❌ **AI Lab {num} does not exist in FTMK.**\n\n"
-                        f"FTMK only has **4 AI Labs**:\n"
+                        f"We don't have AI Lab {num} at FAIX (AI Lab {num} does not exist here).\n\n"
+                        f"FAIX only has **4 AI Labs**:\n"
                         f"• **AI Lab 1 & AI Lab 2** (Block B, Level 2)\n"
                         f"• **AI Lab 3 & AI Lab 4 (FAIX)** (Block B, Level 2)\n\n"
                         f"Would you like directions to one of these AI labs?"
@@ -1085,15 +1145,15 @@ class AssistantService:
                     "destination_id": None,
                 }
 
-        # 2. Programming Labs (FTMK only has Prog Labs 1-4)
+        # 2. Programming Labs (FAIX/FTMK only has Prog Labs 1-4)
         prog_match = re.search(r'\b(?:makmal\s+)?(?:prog(?:ram(?:ming)?)?|pengaturcaraan)\s*(?:lab(?:oratory)?)?\s*([0-9]+)\b', msg_lower)
         if prog_match:
             num = int(prog_match.group(1))
             if num < 1 or num > 4:
                 return {
                     "reply": (
-                        f"❌ **Programming Lab {num} does not exist in FTMK.**\n\n"
-                        f"FTMK only has **Programming Labs 1, 2, 3, and 4**:\n"
+                        f"We don't have Programming Lab {num} at FAIX (Programming Lab {num} does not exist here).\n\n"
+                        f"FAIX only has **Programming Labs 1, 2, 3, and 4**:\n"
                         f"• **Programming Lab 1 & 2:** Block B, Level 1\n"
                         f"• **Programming Lab 3 & 4:** Block C, Level 4\n\n"
                         f"Which programming lab would you like to visit?"
@@ -1102,45 +1162,45 @@ class AssistantService:
                     "destination_id": None,
                 }
 
-        # 3. Software Engineering Labs (FTMK only has SE Labs 1-3 in Block C, Level 1)
+        # 3. Software Engineering Labs (FAIX/FTMK only has SE Labs 1-3 in Block C, Level 1)
         se_match = re.search(r'\b(?:makmal\s+)?(?:soft(?:ware)?\s*eng(?:ineering)?|se|kejuruteraan\s+perisian)\s*(?:lab(?:oratory)?)?\s*([0-9]+)\b', msg_lower)
         if se_match:
             num = int(se_match.group(1))
             if num < 1 or num > 3:
                 return {
                     "reply": (
-                        f"❌ **Software Engineering Lab {num} does not exist in FTMK.**\n\n"
-                        f"FTMK only has **Software Engineering Labs 1, 2, and 3** (all located in **Block C, Level 1**).\n\n"
+                        f"We don't have Software Engineering Lab {num} at FAIX (Software Engineering Lab {num} does not exist here).\n\n"
+                        f"FAIX only has **Software Engineering Labs 1, 2, and 3** (all located in **Block C, Level 1**).\n\n"
                         f"Would you like directions to one of them?"
                     ),
                     "intent": "LOCATION_QUERY",
                     "destination_id": None,
                 }
 
-        # 4. Database Labs (FTMK only has DB Labs 1-3 in Block C, Level 2)
+        # 4. Database Labs (FAIX/FTMK only has DB Labs 1-3 in Block C, Level 2)
         db_match = re.search(r'\b(?:makmal\s+)?(?:data(?:base)?|db|pangkalan\s+data)\s*(?:lab(?:oratory)?)?\s*([0-9]+)\b', msg_lower)
         if db_match:
             num = int(db_match.group(1))
             if num < 1 or num > 3:
                 return {
                     "reply": (
-                        f"❌ **Database Lab {num} does not exist in FTMK.**\n\n"
-                        f"FTMK only has **Database Labs 1, 2, and 3** (all located in **Block C, Level 2**).\n\n"
+                        f"We don't have Database Lab {num} at FAIX (Database Lab {num} does not exist here).\n\n"
+                        f"FAIX only has **Database Labs 1, 2, and 3** (all located in **Block C, Level 2**).\n\n"
                         f"Which database lab are you looking for?"
                     ),
                     "intent": "LOCATION_QUERY",
                     "destination_id": None,
                 }
 
-        # 5. Multimedia Labs (FTMK only has MM Labs 1-4 in Block D)
+        # 5. Multimedia Labs (FAIX/FTMK only has MM Labs 1-4 in Block D)
         mm_match = re.search(r'\b(?:makmal\s+)?(?:multi(?:media)?|mm)\s*(?:lab(?:oratory)?)?\s*([0-9]+)\b', msg_lower)
         if mm_match:
             num = int(mm_match.group(1))
             if num < 1 or num > 4:
                 return {
                     "reply": (
-                        f"❌ **Multimedia Lab {num} does not exist in FTMK.**\n\n"
-                        f"FTMK has **Multimedia Labs 1, 2, 3, and 4**:\n"
+                        f"We don't have Multimedia Lab {num} at FAIX (Multimedia Lab {num} does not exist here).\n\n"
+                        f"FAIX has **Multimedia Labs 1, 2, 3, and 4**:\n"
                         f"• **Multimedia Lab 1 & 2:** Block D, Level 2\n"
                         f"• **Multimedia Lab 3 & 4:** Block D, Level 3\n\n"
                         f"Which multimedia lab do you need?"
@@ -1149,15 +1209,15 @@ class AssistantService:
                     "destination_id": None,
                 }
 
-        # 6. Network Labs (FTMK only has Network Labs 1 & 2)
+        # 6. Network Labs (FAIX/FTMK only has Network Labs 1 & 2)
         net_match = re.search(r'\b(?:makmal\s+)?(?:net(?:work)?|rangkaian)\s*(?:lab(?:oratory)?)?\s*([0-9]+)\b', msg_lower)
         if net_match:
             num = int(net_match.group(1))
             if num < 1 or num > 2:
                 return {
                     "reply": (
-                        f"❌ **Network Lab {num} does not exist in FTMK.**\n\n"
-                        f"FTMK only has **Network Labs 1 and 2**:\n"
+                        f"We don't have Network Lab {num} at FAIX (Network Lab {num} does not exist here).\n\n"
+                        f"FAIX only has **Network Labs 1 and 2**:\n"
                         f"• **Network Lab 1:** Block C, Level 3\n"
                         f"• **Network Lab 2:** Block C, Level 2\n\n"
                         f"Would you like directions to either of them?"
@@ -1174,8 +1234,8 @@ class AssistantService:
             if num not in valid_bks:
                 return {
                     "reply": (
-                        f"❌ **Bilik Kuliah {num} (BK {num}) does not exist inside FTMK.**\n\n"
-                        f"Available Bilik Kuliah in FTMK are:\n"
+                        f"We don't have Bilik Kuliah {num} (BK {num}) at FAIX (BK {num} does not exist here).\n\n"
+                        f"Available Bilik Kuliah at FAIX are:\n"
                         f"• **Block C (Level 1):** BK 1, BK 2, BK 3, BK 4, BK 5\n"
                         f"• **Block B (Level 1):** BK 6, BK 7\n"
                         f"• **Block E (Level 1):** BK 13\n"
@@ -1189,7 +1249,7 @@ class AssistantService:
                     "destination_id": None,
                 }
 
-        # 8. Dewan Kuliah (DK) - NOT inside FTMK!
+        # 8. Dewan Kuliah (DK) - NOT inside FAIX/FTMK!
         # Located at Kompleks Dewan Kuliah (Lecture Hall Complex) next to Dewan Canselor.
         dk_match = re.search(r'\b(?:dewan\s*kuliah|dk)\s*([0-9]*)\b', msg_lower)
         if dk_match:
@@ -1197,10 +1257,10 @@ class AssistantService:
             num_str = f" {dk_num}" if dk_num else ""
             return {
                 "reply": (
-                    f"❌ **Dewan Kuliah{num_str} (DK{num_str}) is not located inside the FTMK building.**\n\n"
+                    f"We don't have Dewan Kuliah{num_str} (DK{num_str}) at FAIX.\n\n"
                     f"All **Dewan Kuliah (DK)** lecture halls are located at the **Kompleks Dewan Kuliah (Lecture Hall Complex)** "
                     f"next to **Dewan Canselor** on the central UTeM campus.\n\n"
-                    f"Inside FTMK, classes are held in **Bilik Kuliah (BK 1–7, BK 13–16)**, "
+                    f"Inside FAIX, classes are held in **Bilik Kuliah (BK 1–7, BK 13–16)**, "
                     f"**Dewan Seminar (Seminar Hall)** in Block A, and **Teater Mini** in Block D.\n\n"
                     "Which room or facility inside FAIX are you looking for?"
                 ),
@@ -1208,16 +1268,17 @@ class AssistantService:
                 "destination_id": None,
             }
 
-        # 8. Non-campus amenities (only check if user is inquiring about finding amenities on campus)
+        # 9. Non-campus amenities (only check if user is inquiring about finding amenities on campus)
         is_amenity_query = any(re.search(p, msg_lower) for p in [
             r'\bwhere\b', r'\bhow\s+to\b', r'\bany\b', r'\bgot\b', r'\bis\s+there\b',
-            r'\bare\s+there\b', r'\bada\b', r'\bkat\s+mana\b', r'\bdi\s+mana\b',
+            r'\bare\s+there\b', r'\bdo\s+you\s+have\b', r'\bhave\s+(?:a|an|any)\b',
+            r'\bada\b', r'\bkat\s+mana\b', r'\bdi\s+mana\b',
             r'\bfind\b', r'\bcari\b', r'\bnear\b', r'\blocation\b'
         ])
         if is_amenity_query and re.search(r'\b(atm|bank|cash machine|mesin atm)\b', msg_lower):
             return {
                 "reply": (
-                    "🏧 ATMs are not located inside the FAIX building.\n\n"
+                    "We don't have ATMs at FAIX.\n\n"
                     "The nearest ATMs (CIMB and Bank Islam) are located at the Student Affairs Building (HEPA) / Central Campus.\n\n"
                     "Is there a faculty facility or classroom you need help finding inside FAIX?"
                 ),
@@ -1228,7 +1289,7 @@ class AssistantService:
         if is_amenity_query and re.search(r'\b(gym|gymnasium|swimming pool|kolam renang|stadium)\b', msg_lower):
             return {
                 "reply": (
-                    "🏃 Sports and gym facilities are not located in FAIX.\n\n"
+                    "We don't have sports or gym facilities at FAIX.\n\n"
                     "The university Gymnasium, Sports Complex, and swimming pool are located at the Central UTeM Campus.\n\n"
                     "Let me know if you need any directions within FAIX!"
                 ),
@@ -1239,7 +1300,7 @@ class AssistantService:
         if is_amenity_query and re.search(r'\b(lift|elevator|escalator|eskalator)\b', msg_lower) and not self._find_location_in_text(message):
             return {
                 "reply": (
-                    "ℹ️ FAIX does not have general-access elevators or escalators for students.\n\n"
+                    "We don't have general-access elevators or escalators for students at FAIX.\n\n"
                     "Movement between levels uses the central Block A stairs and wing stairwells across Blocks B, C, D, and E (in the same positions on Levels 1–4), connected by bridges on Levels 2–4 and end-of-block walkways on all levels."
                 ),
                 "intent": "FACILITY_INFO",
@@ -3000,7 +3061,15 @@ class AssistantService:
         if not skip_llm:
             try:
                 nlp = await asyncio.to_thread(self.get_or_create_session, session_id)
-                if not direct_loc_match and not is_guidance_fast and not is_rec_fast and not has_campus_reference_intent:
+                is_location_or_facility_inquiry = is_explicit_location_inquiry or any(
+                    re.search(p, msg_lower) for p in [
+                        r'\bdo\s+you\s+have\b',
+                        r'\bis\s+there\s+(?:a|an|any)\b',
+                        r'\bare\s+there\s+any\b',
+                        r'\bfind\s+.+\b(?:room|lab|makmal|bilik|hall|office)\b',
+                    ]
+                )
+                if not direct_loc_match and not is_guidance_fast and not is_rec_fast and not has_campus_reference_intent and not is_location_or_facility_inquiry:
                     used_general_chat = True
                     gen_reply = await asyncio.to_thread(nlp.chat_general, message)
                     intent = "GENERAL_HELP"
@@ -3207,18 +3276,46 @@ class AssistantService:
             }
 
         # Step 9.5: Safeguard for location queries that did not match any place in FAIX
-        elif intent == "LOCATION_QUERY" and not reply and any(kw in msg_lower for kw in ["where is", "where are", "where the", "kat mana", "kat mane", "di mana"]):
+        elif not loc_match and not used_general_chat and (
+            intent == "LOCATION_QUERY"
+            or is_explicit_location_inquiry
+            or any(re.search(p, msg_lower) for p in [
+                r'\bwhere\s+(?:is|are|the)\b',
+                r'\bkat\s+man[ae]\b',
+                r'\bdi\s+mana\b',
+                r'\bdo\s+you\s+have\b',
+                r'\bis\s+there\s+(?:a|an|any)\b',
+                r'\bare\s+there\s+any\b',
+                r'\bfind\s+.+\b(?:room|lab|makmal|bilik|hall|office)\b',
+            ])
+        ):
             query_target = raw_dest or re.sub(
-                r'\b(where is|where are|where the|where|kat mana|kat mane|mana|di mana|how to get to|how do i get to|find|cari|the|show me|tell me|room|lab)\b',
+                r'\b(where\s+is|where\s+are|where\s+the|where|kat\s+mana|kat\s+mane|mana|di\s+mana|do\s+you\s+have|is\s+there\s+(?:a|an|any)|are\s+there\s+any|how\s+to\s+get\s+to|how\s+do\s+i\s+get\s+to|find|cari|show\s+me|tell\s+me|the|a|an)\b',
                 '',
-                msg_lower
-            ).strip()
+                msg_lower,
+            )
+            query_target = re.sub(r'[?!.,]+', '', query_target).strip()
+            query_target = re.sub(r'\s+', ' ', query_target).strip()
             if query_target and len(query_target) >= 2:
-                reply = (
-                    f"📍 '{query_target}' was not found in FAIX.\n\n"
-                    f"FAIX consists of 5 main connected blocks (Blocks A, B, C, D, and E) across Levels 1 to 4. "
-                    f"Please double-check the room name or let me know what faculty facility you are searching for!"
-                )
+                intent = "LOCATION_QUERY"
+                related_rooms = self._suggest_related_rooms(query_target, limit=3)
+                if related_rooms:
+                    session_mem["last_options_list"] = related_rooms
+                    rooms_text = "\n".join(
+                        f"• **{r['name']}** — {r.get('building', 'FTMK')}, Level {r.get('floor', '')}"
+                        for r in related_rooms
+                    )
+                    reply = (
+                        f"We don't have '{query_target}' at FAIX, but I found rooms that relate to your request:\n"
+                        f"{rooms_text}\n\n"
+                        f"Would you like walking directions to one of these?"
+                    )
+                else:
+                    reply = (
+                        f"We don't have '{query_target}' at FAIX. FAIX has 5 connected blocks (Blocks A–E, Levels 1–4) "
+                        f"with lecture rooms (BK 1–7, 13–16), AI & Computing Labs, C-ACT, and admin offices. "
+                        f"Tell me what you're looking for (like a lab, study spot, or office) and I'll point you the right way!"
+                    )
 
         # Step 10: Default / Arithmetic & Joke Fallback if LLM was offline
         elif not reply:
@@ -3237,9 +3334,9 @@ class AssistantService:
                 intent = "GENERAL_HELP"
             else:
                 reply = (
-                    "Hello! I am your FAIX AI Guidance Assistant. "
-                    "You can ask me for directions to any lab or room, ask which block a facility is in, "
-                    "ask general questions, math problems, or find food at the lobby!"
+                    "Sorry, I'm a guidance robot at FAIX (UTeM), and I can't answer that right now. "
+                    "However, I'd be happy to help you find rooms, labs, offices, food, or give step-by-step walking directions around Blocks A to E! "
+                    "Where would you like to go?"
                 )
 
         session_mem["last_intent"] = intent
