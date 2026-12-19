@@ -54,8 +54,8 @@ class AssistantService:
     """
 
     def __init__(self, default_model: Optional[str] = None):
-        # Allow model override via OLLAMA_MODEL environment variable or default to llama3.2:3b
-        self.default_model = default_model or os.environ.get("OLLAMA_MODEL", "llama3.2:3b")
+        # Allow model override via OLLAMA_MODEL environment variable; default to fast llama3.2:1b (falls back to llama3.2:3b)
+        self.default_model = default_model or os.environ.get("OLLAMA_MODEL", "llama3.2:1b")
         self._sessions: Dict[str, Any] = {}
         self._session_memory: Dict[str, Dict[str, Any]] = {}
         self.repository = KnowledgeBaseRepository()
@@ -69,7 +69,13 @@ class AssistantService:
         if session_id not in self._sessions:
             if NLPModule is None:
                 raise RuntimeError("NLPModule could not be imported from AI/nlp_module.py")
-            self._sessions[session_id] = NLPModule(model=self.default_model)
+            try:
+                self._sessions[session_id] = NLPModule(model=self.default_model)
+            except ValueError:
+                if self.default_model != "llama3.2:3b" and not os.environ.get("OLLAMA_MODEL"):
+                    self._sessions[session_id] = NLPModule(model="llama3.2:3b")
+                else:
+                    raise
             if session_id not in self._session_memory:
                 self._session_memory[session_id] = {
                     "last_destination": None,
@@ -146,7 +152,7 @@ class AssistantService:
         s = re.sub(r'\bseminar\s*(?:hall|room)?\b', r'seminar hall', s)
         s = re.sub(r'\bexam\s*hall\b', r'seminar hall', s)
         s = re.sub(r'\bviva\s*(?:room)?\b', r'viva room', s)
-        s = re.sub(r'\bmeeting\s*room\b', r'main meeting room', s)
+        s = re.sub(r'\bmeet(?:ing)?\s*room\b', r'main meeting room', s)
         s = re.sub(r'\bcact\b', r'c-act', s)
         s = re.sub(r'\b(?:bilik\s+)?clear(?:\s+room)?\b', r'clear room', s)
 
@@ -422,6 +428,9 @@ class AssistantService:
             # 3. "I am at / in / currently at / starting from <orig> ... <dest>"
             # e.g. "right now I'm in a program that one I want to go to AI lab tour", "I am at ai lab 4, how to go to program lab 3"
             r'(?:.*?\b)?(?:right\s+now\s+)?(?:i\s+am\s+(?:at|in)|i\'m\s+(?:at|in)|im\s+(?:at|in)|currently\s+(?:at|in)|saya\s+di|saya\s+kat|start\s+(?:at|from)|starting\s+(?:at|from))\s+(?:a\s+)?(.+?)(?:,|\s+then|\s+and|\s+so)?\s+(?:how\s+(?:to|do\s+i|can\s+i)\s+(?:get|go|walk)\s+to|take\s+me\s+to|bring\s+me\s+to|guide\s+me\s+to|i\s+want\s+to\s+go\s+to|i\s+need\s+to\s+go\s+to|go\s+to|walk\s+to|head\s+to|nak\s+pergi\s+ke|nak\s+ke|to|ke)\s+(.+)',
+            # 3b. "<dest> ... but/and right now I'm at <orig>"
+            # e.g. "can I know I want to go meet room but Right now I'm at ai lab 4"
+            r'(?:.*?\b)?(?:i\s+want\s+to\s+go(?:\s+to)?|i\s+need\s+to\s+go(?:\s+to)?|want\s+to\s+go(?:\s+to)?|take\s+me\s+to|bring\s+me\s+to|guide\s+me\s+to|how\s+to\s+(?:get|go)\s+to|go(?:\s+to)?|walk\s+to|head\s+to|nak\s+(?:pergi\s+)?ke)\s+(.+?)\s+(?:,|\bbut\b|\band\b|\bwhile\b|\btapi\b)\s*(?:right\s+now\s+)?(?:i\s+am\s+(?:at|in)|i\'m\s+(?:at|in)|im\s+(?:at|in)|currently\s+(?:at|in)|saya\s+di|saya\s+kat|starting\s+(?:at|from))\s+(?:a\s+)?(.+)',
             # 4. "from <origin> to <dest>" / "dari <origin> ke <dest>" (prefix-resilient)
             r'(?:.*?\b)?(?:from|dari|dr)\s+(.+?)\s+(?:to|ke|towards|sampai)\s+(.+)',
             # 5. "between <origin> and <dest>" / "antara <origin> dan <dest>"
@@ -437,14 +446,14 @@ class AssistantService:
             if match:
                 g1, g2 = match.group(1).strip(), match.group(2).strip()
 
-                # If pattern 7 (without explicit 'from' prefix), ensure g1 is not a navigation command or filler
-                if idx == 6:
+                # If pattern 7 (now idx 7, without explicit 'from' prefix), ensure g1 is not a navigation command or filler
+                if idx == 7:
                     nav_command_pattern = r'\b(take\s+me|bring\s+me|guide\s+me|lead\s+me|direct\s+me|bawa\s+saya|bawa|hantar\s+saya|pandu\s+saya|go|pergi|nak\s+pergi|walk|jalan|ouhh|ohh|i\s+see)\b'
                     if re.search(nav_command_pattern, g1, re.I):
                         continue
 
-                # Patterns with destination first: Pattern 1 and Pattern 6
-                if idx in (0, 5):
+                # Patterns with destination first: Pattern 1 (idx 0), Pattern 3b (idx 3), and Pattern 6 (idx 6)
+                if idx in (0, 3, 6):
                     dest_cand, orig_cand = g1, g2
                 else:
                     orig_cand, dest_cand = g1, g2
@@ -454,7 +463,7 @@ class AssistantService:
                     continue
 
                 # Clean polite, navigational, or Manglish filler words
-                clean_re = r'\b(please|pls|can you|can i|could you|show me|tell me|give me|take me|bring me|guide me|lead me|bawa saya|short|shortest|nearest|fastest|quickest|path|route|way|jalan|laluan|walk|how to get|how do i get|good|best|what|when i|bila saya|nak|nak pegi|nak pergi|instead|ouhh|ohh|i see)\b'
+                clean_re = r'\b(please|pls|can you|can i|could you|show me|tell me|give me|take me|bring me|guide me|lead me|bawa saya|short|shortest|nearest|fastest|quickest|path|route|way|jalan|laluan|walk|how to get|how do i get|good|best|what|when i|bila saya|nak|nak pegi|nak pergi|instead|ouhh|ohh|i see|right now|but|i want to|want to|go to|go)\b'
                 orig_clean = re.sub(clean_re, '', orig_cand, flags=re.I).strip()
                 dest_clean = re.sub(clean_re, '', dest_cand, flags=re.I).strip()
 
@@ -462,8 +471,8 @@ class AssistantService:
                 if not orig_clean:
                     continue
 
-                # For Pattern 7 (no explicit 'from'), candidate origin MUST be a recognized campus location
-                if idx == 6 and not self._find_location_in_text(orig_clean):
+                # For Pattern 7 (no explicit 'from', now idx 7), candidate origin MUST be a recognized campus location
+                if idx == 7 and not self._find_location_in_text(orig_clean):
                     continue
 
                 final_orig = orig_clean
@@ -836,9 +845,9 @@ class AssistantService:
             r'\b(cafe|cafeteria|canteen|nasi lemak|karipap|pau|makan|hungry|lapar|breakfast|sarapan|kuih)\b',
             msg_lower
         ))
-        has_generic_food_with_place_intent = bool(re.search(r'\b(food|snacks|snack|drinks)\b', msg_lower)) and (
+        has_generic_food_with_place_intent = bool(re.search(r'\b(food|snacks|snack|drinks|eat|meal|hungry|breakfast|lunch)\b', msg_lower)) and (
             len(msg_lower.split()) <= 3
-            or bool(re.search(r'\b(where|buy|find|get|eat|sell|sold|ftmk|faix|campus|lobby|nearest|kat mana|di mana|beli|ada|cari)\b', msg_lower))
+            or bool(re.search(r'\b(where|buy|find|get|sell|sold|ftmk|faix|campus|lobby|nearest|kat mana|di mana|beli|ada|cari|place|spot|best|good|recommend|near)\b', msg_lower))
         )
         is_food_query = has_specific_campus_food or has_generic_food_with_place_intent
         if is_food_query:
@@ -2274,7 +2283,9 @@ class AssistantService:
         # Out-of-system general queries (jokes, mathematics, coding, science, general knowledge, writing)
         # MUST ALWAYS flow through to Ollama so the assistant communicates with full Gen AI intelligence!
         has_campus_kw = bool(re.search(
-            r'\b(faix|ftmk|utem|block\s+[a-e]|bilik|makmal|bk\s*\d|c-act|cact|surau|toilet|tandas|wifi|parking|dean|dekan)\b',
+            r'\b(faix|ftmk|utem|block\s+[a-e]|bilik|makmal|bk\s*\d|c-act|cact|surau|toilet|tandas|wifi|parking|dean|dekan|'
+            r'place|places|spot|spots|eat|food|library|books|prayer|pray|meal|opening\s+hours|'
+            r'printing\s+service|where\s+(?:can\s+i|to)\s+print|photostat|fotostat|cetak)\b',
             msg_lower
         ))
         is_general_ai_query = (not has_campus_kw) and (
@@ -2442,7 +2453,7 @@ class AssistantService:
                     "To figure out where you are right now:\n"
                     "1. Look at the nearest wall or doorway for the **Block Letter** (A, B, C, D, or E).\n"
                     "2. Check the stairwell or door sign for the **Level** (Level 1, 2, 3, or 4).\n"
-                    "3. Or simply tell me any nearby room name you see (like *Bilik Kuliah 1*, *AI Lab 1*, or *Main Entrance*).\n\n"
+                    "3. Or simply tell me any nearby room name you see (like Bilik Kuliah 1, AI Lab 1, or Main Entrance).\n\n"
                     "Share any room or block near you and where you'd like to go, and I'll walk you there step by step!"
                 ),
                 "intent": "GENERAL_HELP",
@@ -2472,7 +2483,7 @@ class AssistantService:
             return text
         cleaned = re.sub(r'^\s{0,3}#{1,4}\s+', '', text, flags=re.MULTILINE)
         cleaned = re.sub(r'\*\*(.+?)\*\*', r'\1', cleaned)
-        cleaned = re.sub(r'(?<!\S)\*([^*\n]+?)\*(?!\S)', r'\1', cleaned)
+        cleaned = re.sub(r'(?<!\w)\*([^*\n]+?)\*(?!\w)', r'\1', cleaned)
         cleaned = cleaned.replace("**", "")
         cleaned = re.sub(
             r'\bFTMK\s*\(\s*Faculty of Information[^)]*\)',
@@ -3021,14 +3032,16 @@ class AssistantService:
             r'\b(faix|ftmk|utem|block\s*[a-e]|level\s*\d|floor\s*\d|room|rooms|lab\s*\d|labs?|makmal|bilik|'
             r'hall|dewan|office|pejabat|center|centre|studio|theatre|theater|arena|c-act|cact|bk\s*\d|'
             r'surau|toilet|tandas|restroom|lobby|entrance|cafeteria|cafe|parking|wifi|wi-fi|'
+            r'place|places|spot|spots|eat|food|library|books|prayer|pray|meal|opening\s+hours|'
+            r'printing\s+service|where\s+(?:can\s+i|to)\s+print|photostat|fotostat|cetak|'
             r'directions?|where\s+is|where\s+are|kat\s+man[ae]|di\s+mana|near(?:est)?|campus)\b',
             msg_lower,
         ))
         is_general_topic_question = (not has_explicit_campus_cue) and bool(re.search(
             r'\b(?:explain|what\s+is(?:\s+(?:a|an|the))?|what\'?s\s+(?:a|an|the)|what\s+are|define|'
-            r'tell\s+me\s+about|how\s+does\b.*\bwork|how\s+do\s+i\s+(?:write|code|learn|solve|calculate)|'
-            r'how\s+to\s+(?:learn|code|write|solve|program)|why\s+is|'
-            r'write\s+(?:a|an|me)\s+(?:python|java|c\+\+|js|code|function|script|essay|email|poem|story)|'
+            r'tell\s+me\s+about|how\s+does\b.*\bwork|how\s+do\s+i\s+(?:write|code|learn|solve|calculate|study|print)|'
+            r'how\s+to\s+(?:learn|code|write|solve|program|study|print)|where\s+can\s+i\s+learn|why\s+is|'
+            r'write\s+(?:a|an|me)\s+(?:python|java|c\+\+|js|sql|code|function|script|query|essay|email|poem|story)|'
             r'tell\s+me\s+a\s+joke|solve\s+this|calculate|difference\s+between)\b',
             msg_lower.strip()
         ))
@@ -3364,7 +3377,10 @@ class AssistantService:
 
         # Step 10: Default / Arithmetic & Joke Fallback if LLM was offline or returned empty
         if not reply or not reply.strip():
-            math_match = re.search(r'^\s*(?:what\s+is\s+|calculate\s+|solve\s+)?(\d+(?:\.\d+)?)\s*([\+\-\*\/])\s*(\d+(?:\.\d+)?)\s*\??$', msg_lower)
+            math_match = re.search(
+                r'^\s*(?:what(?:\s+is|\s+it\'?s|\'?s)?\s+|calculate\s+|solve\s+)?(\d+(?:\.\d+)?)\s*([\+\-\*\/])\s*(\d+(?:\.\d+)?)\s*\??$',
+                msg_lower,
+            )
             if math_match:
                 n1 = float(math_match.group(1))
                 op = math_match.group(2)

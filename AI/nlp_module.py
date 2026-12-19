@@ -248,7 +248,7 @@ class NLPModule:
         model: str = "llama3.2:3b",
         host: str = "http://localhost:11434",
         options: Optional[dict] = None,
-        timeout: float = 15.0,
+        timeout: float = 45.0,
         keep_alive: str = "30m",
     ):
         self.model = model

@@ -50,8 +50,52 @@ Install these tools on the setup machine before running the project:
    *(Keep Ollama running in the background while using the AI CLI or FastAPI backend. You can override the model name via the `OLLAMA_MODEL` environment variable.)*
 3. **Node.js 18+** — required to run the JavaScript map-parity and robot simulation tests (`tests/test_map_robot_simulation.py`, `tests/test_map_chat_parity.py`).
 4. **Android Studio** (Ladybug or newer recommended) with **JDK 17–21** as the Gradle JDK and **Android SDK Platform 35** (`minSdk = 23` for DAMAN Android 6.0+ tablet compatibility). See [`RUN_ON_ROBOT.md`](RUN_ON_ROBOT.md) for dual-APK (`user` / `admin`) setup steps.
-5. *(Optional for mobile testing over mobile data)* **ngrok** — download from [ngrok.com](https://ngrok.com).
-6. *(Optional for GPU-accelerated STT)* **NVIDIA GPU + CUDA 12 runtime** (auto-detected by [`stt_service.py`](module_1_back_end/backend/services/stt_service.py)).
+5. *(Optional for containerized backend)* **Docker Desktop** (or Docker Engine + Docker Compose) — easiest way to share and run the FastAPI + AI backend without manual Python setup.
+6. *(Optional for mobile testing over mobile data)* **ngrok** — download from [ngrok.com](https://ngrok.com).
+7. *(Optional for GPU-accelerated STT)* **NVIDIA GPU + CUDA 12 runtime** (auto-detected by [`stt_service.py`](module_1_back_end/backend/services/stt_service.py)).
+
+---
+
+## 🐳 Quick Start with Docker (Recommended for Sharing Backend + AI)
+
+Use [`Dockerfile`](Dockerfile) and [`docker-compose.yml`](docker-compose.yml) to run the FastAPI backend and AI module without installing Python dependencies locally.
+
+> **Note:** The Android app (`app/`) still needs to be built/installed as an `.apk` on the Android device/robot. The `models/` directory is mounted as a Docker volume so large Whisper weights aren't baked into the image.
+
+### 1. Make sure Ollama & Whisper models are ready
+1. Start **Ollama** on your host machine and pull the model (if not already pulled):
+   ```powershell
+   ollama pull llama3.2:3b
+   ```
+2. *(Optional, for CPU Whisper fallback)* Download `models/ggml-base.bin` into `./models/`:
+   ```powershell
+   python scripts/setup/download_models.py
+   ```
+   *(You can skip this if you only need text chat or if someone already shared the `models/` folder with you.)*
+
+### 2. Build & Start the Backend Container
+From the repository root (`Workshop-2/`):
+
+```powershell
+docker compose up --build -d
+```
+
+- **Swagger UI:** `http://127.0.0.1:8000/docs`
+- **Health Check:** `http://127.0.0.1:8000/api/v1/health`
+- **View logs:** `docker compose logs -f backend`
+- **Stop container:** `docker compose down`
+
+### 3. (Optional) Override Robot IP / Simulation Mode or Run Ollama in Docker
+- **Simulation mode** (no physical robot):
+  ```powershell
+  $env:ROBOT_MODE="simulation"; $env:ROBOT_IP="host.docker.internal"; $env:ROBOT_PORT="8088"; docker compose up -d
+  ```
+- **Run Ollama inside Docker too** (if Ollama is not installed on the host):
+  ```powershell
+  $env:OLLAMA_HOST="http://ollama:11434"; docker compose --profile with-ollama up -d
+  docker exec -it workshop2-ollama ollama pull llama3.2:3b
+  ```
+- **Connect Android app on the robot:** Ensure Windows Firewall allows port `8000` on Private networks so the robot tablet can reach `http://<YOUR_PC_LOCAL_IP>:8000`.
 
 ---
 
@@ -185,7 +229,7 @@ For full protocol details, ROS 270° LiDAR bridge (`ros_obstacle_bridge.py`), an
 
 ## 📡 Key API Endpoints
 
-Full request/response JSON schemas are documented in [`module_1_back_end/docs/api_contract.md`](module_1_back_end/docs/api_contract.md).
+forFull request/response JSON schemas are documented in [`module_1_back_end/docs/api_contract.md`](module_1_back_end/docs/api_contract.md).
 
 | Method | Endpoint | Description |
 |---|---|---|
