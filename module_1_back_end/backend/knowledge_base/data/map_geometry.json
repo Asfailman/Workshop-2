@@ -403,11 +403,6 @@
   ],
   "stairway_nodes": [
     {
-      "node": "HUB_A_LIFT",
-      "label": "Block A Central Stairs",
-      "tier": 2
-    },
-    {
       "node": "LW_J1",
       "label": "Block B2 / E Upper Stairs",
       "tier": 2

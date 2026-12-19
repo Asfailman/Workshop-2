@@ -60,6 +60,39 @@ for (let lvl = 1; lvl <= 4; lvl++) {
   );
 }
 
+// 2b. Assert Block A middle stair (FAC_STAIRS_A) is removed (14 stairwells x 4 floors = 56)
+assert.strictEqual(
+  stairSpecs.length,
+  14,
+  `Expected 14 stairwells in STAIR_SPECS (no Block A middle stair), got ${stairSpecs.length}`
+);
+const blockAStairs = stairBlocks.filter(f => f.properties.id.indexOf("FAC_STAIRS_A") !== -1);
+assert.strictEqual(
+  blockAStairs.length,
+  0,
+  `Expected 0 FAC_STAIRS_A blocks in Block A middle, got ${blockAStairs.length}`
+);
+
+// 2c. Assert Block E south-upper stair (FAC_STAIRS_E_S) does not overlap A4_B_2 (BLOK E)
+const a4b2 = geoFeatures.find(f => f.properties && f.properties.id === "A4_B_2");
+const stairsES = geoFeatures.find(f => f.properties && f.properties.id === "L4_FAC_STAIRS_E_S");
+assert(a4b2 && stairsES, "Expected A4_B_2 and L4_FAC_STAIRS_E_S to exist");
+const poly = a4b2.properties.pct_coordinates;
+function pointInPoly(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], yi = pts[i][1];
+    const xj = pts[j][0], yj = pts[j][1];
+    const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+assert(
+  !pointInPoly(stairsES.properties.cx, stairsES.properties.cy, poly),
+  `Expected L4_FAC_STAIRS_E_S (${stairsES.properties.cx}, ${stairsES.properties.cy}) not to overlap A4_B_2 (BLOK E)`
+);
+
 // 3. Assert no Stairs block is relegated to pathOnlyFacilities
 const pathOnly = sandbox.window.FTMK_PATH_FACILITIES || [];
 const pathOnlyStairs = pathOnly.filter(entry => entry.cat === "Stairs");
@@ -94,6 +127,12 @@ const stairL3BlockB = sandbox.resolveFacilityByName("block b stairs level 3");
 assert(stairL3BlockB && stairL3BlockB.id === "L3_FAC_STAIRS_B_MID",
   `Expected resolveFacilityByName("block b stairs level 3") -> L3_FAC_STAIRS_B_MID, got ${JSON.stringify(stairL3BlockB)}`);
 
+// 6. Assert interactive drag-and-drop Edit mode controls exist
+assert(
+  html.indexOf('id="btnToggleEdit"') !== -1 && html.indexOf('id="editModePanel"') !== -1,
+  "Expected #btnToggleEdit and #editModePanel for drag-and-drop layout editing"
+);
+
 console.log(
-  `All stair visibility checks passed (${stairBlocks.length} 3D stair blocks across Aras 1-4, 0 path-only stairs, legend toggles & stair lookup verified).`
+  `All stair visibility checks passed (${stairBlocks.length} 3D stair blocks across Aras 1-4, 0 path-only stairs, legend toggles, stair lookup & edit mode verified).`
 );

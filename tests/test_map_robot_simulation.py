@@ -98,7 +98,7 @@ class TestMapVisualAndRobotSimulation(unittest.TestCase):
             (None, "Seminar Hall", "LIFT"),
         ]
         res = _run_map_simulation_probe(cases)
-        self.assertEqual(res["stairSpecsCount"], 15)
+        self.assertEqual(res["stairSpecsCount"], 14)
         self.assertEqual(res["bridgeSpecsCount"], 4)
         self.assertEqual(res["courtyardPtsCount"], 4)
 
