@@ -51,8 +51,10 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="3dp">
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp">
 
             <TextView
                 android:id="@+id/tvIdleTimer"
@@ -71,8 +73,10 @@
                 android:layout_marginStart="6dp"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="0dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
                 android:text="Return"
                 android:textColor="#4ADE80"
                 android:textSize="11sp" />
@@ -201,7 +205,8 @@
                     android:layout_height="32dp"
                     android:text="+ Add Pt"
                     android:textSize="11sp"
-                    android:paddingHorizontal="8dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
                     android:layout_marginEnd="4dp"/>
 
                 <Button
@@ -210,7 +215,8 @@
                     android:layout_height="32dp"
                     android:text="Clear"
                     android:textSize="11sp"
-                    android:paddingHorizontal="8dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
                     android:layout_marginEnd="4dp"/>
 
                 <Button
@@ -220,7 +226,8 @@
                     android:text="Loop"
                     android:textSize="11sp"
                     android:enabled="false"
-                    android:paddingHorizontal="10dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
                     android:backgroundTint="#059669"
                     android:layout_marginEnd="4dp"/>
 
@@ -230,7 +237,8 @@
                     android:layout_height="32dp"
                     android:text="Teleop"
                     android:textSize="11sp"
-                    android:paddingHorizontal="8dp"/>
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"/>
             </LinearLayout>
 
             <!-- Collapsible Live Teleop D-Pad & Recorder -->
