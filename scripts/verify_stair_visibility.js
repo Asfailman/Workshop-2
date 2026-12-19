@@ -136,10 +136,10 @@ const stairL3BlockB = sandbox.resolveFacilityByName("block b stairs level 3");
 assert(stairL3BlockB && stairL3BlockB.id === "L3_FAC_STAIRS_B_MID",
   `Expected resolveFacilityByName("block b stairs level 3") -> L3_FAC_STAIRS_B_MID, got ${JSON.stringify(stairL3BlockB)}`);
 
-// 6. Assert 2D Arrange mode + Save File controls exist
+// 6. Assert temporary Arrange mode UI is cleaned up after baking overrides
 assert(
-  html.indexOf('id="btnToggleArrange"') !== -1 && html.indexOf('id="btnArrSave"') !== -1,
-  "Expected #btnToggleArrange and #btnArrSave for 2D Arrange + Save layout file mode"
+  html.indexOf('id="btnToggleArrange"') === -1 && html.indexOf('id="arrangePanel"') === -1,
+  "Expected temporary #btnToggleArrange and #arrangePanel to be removed"
 );
 
 console.log(
