@@ -353,6 +353,8 @@ class InteractiveMapActivity : AppCompatActivity() {
             displayZoomControls = false
             useWideViewPort = true
             loadWithOverviewMode = true
+            textZoom = 100
+            minimumFontSize = 1
         }
 
         val modeLabel = if (BuildConfig.ROBOT_SIMULATION_MODE) "Sim" else "HW"

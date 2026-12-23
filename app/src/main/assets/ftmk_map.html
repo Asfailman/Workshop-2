@@ -552,7 +552,7 @@
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-600 text-white" data-cat="ALL">All</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Surau">🕌 Surau</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Toilets">🚻 Toilets</button>
-<button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Stairs">🪜 Stairs</button>
+<button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Stairs"><svg style="display:inline-block;vertical-align:-2px;margin-right:3px;" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h3v-3h3V7h3V4h3"/></svg>Stairs</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="AI &amp; Research">AI &amp; Research</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Software &amp; Network">Software &amp; Net</button>
 <button class="cat-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700" data-cat="Lecture Room">Lecture Rooms</button>
@@ -682,7 +682,7 @@
   <div id="stairBannerTitle" class="text-[11px] font-extrabold tracking-wide text-white">Take the Stairs to Aras 2</div>
   <div class="flex items-center justify-center gap-4 my-1.5 text-xl font-black text-amber-400">
     <span id="stairArrowLeft" class="stair-arrow-up">↑</span>
-    <span id="stairCenterIcon" class="text-2xl text-white">🪜</span>
+    <span id="stairCenterIcon" class="text-2xl text-white"><svg style="display:inline-block;vertical-align:middle;" width="24" height="24" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h3v-3h3V7h3V4h3"/></svg></span>
     <span id="stairArrowRight" class="stair-arrow-up">↑</span>
   </div>
   <div id="stairFloorProgress" class="text-[10px] font-bold text-sky-300">Aras 1 ▸ Aras 2</div>
@@ -692,7 +692,7 @@
 <span class="inline-flex items-center gap-1.5"><span class="inline-block h-2.5 w-2.5 rounded-sm bg-sky-600"></span> Rooms</span>
 <span class="inline-flex items-center gap-1.5"><span aria-hidden="true">🕌</span> Surau</span>
 <button type="button" class="legend-fac-btn inline-flex items-center" data-legend-cat="Toilets" title="Tap to highlight all Toilets on this floor"><span aria-hidden="true">🚻</span> Toilets</button>
-<button type="button" class="legend-fac-btn inline-flex items-center" data-legend-cat="Stairs" title="Tap to highlight all Stairs on this floor"><span aria-hidden="true">🪜</span> Stairs</button>
+<button type="button" class="legend-fac-btn inline-flex items-center" data-legend-cat="Stairs" title="Tap to highlight all Stairs on this floor"><span aria-hidden="true" style="display:inline-flex;align-items:center;"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13h3v-3h3V7h3V4h3"/></svg></span> Stairs</button>
 <span class="inline-flex items-center gap-1.5"><span aria-hidden="true">🌉</span> Bridges</span>
 <span class="inline-flex items-center gap-1.5"><span aria-hidden="true">↕</span> Lift</span>
 </div></div>
@@ -702,7 +702,7 @@
 <div class="flex-1 text-xs text-slate-300 truncate" id="routeStepsBar"><span class="font-semibold text-sky-400">Wayfinding:</span> Select a room to highlight its location and corridor route.</div>
 <div class="flex items-center gap-2 shrink-0">
 <div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700" title="Choose multi-floor movement mode (Stairs prioritized)">
-<button class="px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 text-white transition" id="btnModeStairs" type="button">🪜 Stairs</button>
+<button class="px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 text-white transition" id="btnModeStairs" type="button"><svg style="display:inline-block;vertical-align:-2px;margin-right:3px;" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h3v-3h3V7h3V4h3"/></svg>Stairs</button>
 <button class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition" id="btnModeLift" type="button">↕ Lift</button>
 </div>
 <button class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white shadow transition" id="btnFollowCamera" title="Auto-follow robot during movement" type="button">
@@ -1166,7 +1166,7 @@
             b: spec.b, cat: "Stairs", lvl, extH: 2.6,
             c: "#d97706", wc: "#92400e", rc: "#f59e0b",
             cx: (spec.perLevel && spec.perLevel[lvl] ? spec.perLevel[lvl].cx : spec.cx), cy: (spec.perLevel && spec.perLevel[lvl] ? spec.perLevel[lvl].cy : spec.cy), w: (spec.perLevel && spec.perLevel[lvl] ? spec.perLevel[lvl].w : spec.w), hp: (spec.perLevel && spec.perLevel[lvl] ? spec.perLevel[lvl].hp : spec.hp), ang: (spec.perLevel && spec.perLevel[lvl] ? spec.perLevel[lvl].ang : spec.ang),
-            dx: spec.dx, dy: spec.dy, wp: spec.wp, ic: "🪜", extrude3D: true, searchable: true
+            dx: spec.dx, dy: spec.dy, wp: spec.wp, ic: "↗", extrude3D: true, searchable: true
           });
         });
         // Bridges (Left Wing 2 + Right Wing 2 ONLY — NO middle bridge, no 3D box)
@@ -1208,9 +1208,9 @@
         { id: "POI_TOILET_B_MID", x: 63.0, y: 64.6, icon: "🚻", category: "Toilets", title: "Block B Mid Restroom" },
         { id: "POI_TOILET_C_MID", x: 74.5, y: 63.8, icon: "🚻", category: "Toilets", title: "Block C Mid Restroom" },
         { id: "POI_TOILET_B_END", x: 76.3, y: 84.3, icon: "🚻", category: "Toilets", title: "Block B South-End Restroom" },
-        { id: "POI_STAIRS_B1", x: 35.15, y: 34.8, icon: "🪜", category: "Stairs", title: "Left Wing North Stairs" },
-        { id: "POI_STAIRS_D1", x: 54.9, y: 34.8, icon: "🪜", category: "Stairs", title: "Right Wing North Stairs" },
-        { id: "POI_STAIRS_E_S", x: 78.9, y: 83.5, icon: "🪜", category: "Stairs", title: "Block B South-End Stairs" }
+        { id: "POI_STAIRS_B1", x: 35.15, y: 34.8, icon: "↗", category: "Stairs", title: "Left Wing North Stairs" },
+        { id: "POI_STAIRS_D1", x: 54.9, y: 34.8, icon: "↗", category: "Stairs", title: "Right Wing North Stairs" },
+        { id: "POI_STAIRS_E_S", x: 78.9, y: 83.5, icon: "↗", category: "Stairs", title: "Block B South-End Stairs" }
       ];
       for (let lvl = 1; lvl <= 4; lvl++) {
         const bh = LVL_H[lvl][0];
@@ -1531,36 +1531,90 @@
         }
 
         // Crisp Vector Roof Typography in ALL modes (B1->D, B2->E, D1->C, D2->B)
+        // Rendered in true 2x virtual pixel space centered on the extruded roof polygon so that:
+        //  - preserveAspectRatio="none" (1100x778 stage on 100x100 viewBox) never stretches/shears text
+        //  - font-size is always >= 10 (never clamped by Android 6 WebView minimumFontSize=8)
+        //  - explicit numeric y offsets avoid Android 6 Chrome 44 dominant-baseline / tspan em bugs
         if (!isStackMode || level === state.activeFloor || isSelected) {
-          const rcx = +(p.center_x_pct + stackShiftX + ex).toFixed(2);
-          const rcy = +(p.center_y_pct + stackShiftY + ey).toFixed(2);
-          // Match exact label orientation on the official FTMK floorplan (-45 deg on Right Wing, +45 deg on Left Wing)
-          const svgRotAngle = p.angle_deg ? (p.angle_deg > 0 ? 45 : -45) : 0;
-          const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
-          txt.setAttribute("x", rcx);
-          txt.setAttribute("y", rcy);
-          txt.setAttribute("text-anchor", "middle");
-          txt.setAttribute("dominant-baseline", "central");
-          if (svgRotAngle !== 0 && !isFac && !isBridge) {
-            txt.setAttribute("transform", `rotate(${svgRotAngle}, ${rcx}, ${rcy})`);
-          }
-          txt.setAttribute("fill", isSelected ? "#fef08a" : "#ffffff");
+          const STAGE_W = 1100.0;
+          const STAGE_H = 778.0;
+          const PX_PER_X = STAGE_W / 100.0; // 11.0
+          const PX_PER_Y = STAGE_H / 100.0; // 7.78
+          const VSCALE = 2.0; // 2x virtual pixel space so font-size stays >= 10 on Android 6
+          const lblSx = (1.0 / (PX_PER_X * VSCALE)).toFixed(6);
+          const lblSy = (1.0 / (PX_PER_Y * VSCALE)).toFixed(6);
+
+          const rcx = +((roofPts[0][0] + roofPts[1][0] + roofPts[2][0] + roofPts[3][0]) * 0.25).toFixed(3);
+          const rcy = +((roofPts[0][1] + roofPts[1][1] + roofPts[2][1] + roofPts[3][1]) * 0.25).toFixed(3);
+
+          // Compute edge vectors in true screen pixels to orient text along the roof's long axis
+          const p0px = roofPts[0][0] * PX_PER_X, p0py = roofPts[0][1] * PX_PER_Y;
+          const p1px = roofPts[1][0] * PX_PER_X, p1py = roofPts[1][1] * PX_PER_Y;
+          const p2px = roofPts[2][0] * PX_PER_X, p2py = roofPts[2][1] * PX_PER_Y;
+          const len01 = Math.hypot(p1px - p0px, p1py - p0py);
+          const len12 = Math.hypot(p2px - p1px, p2py - p1py);
+          const useEdge01 = len01 >= len12;
+          const axDx = useEdge01 ? (p1px - p0px) : (p2px - p1px);
+          const axDy = useEdge01 ? (p1py - p0py) : (p2py - p1py);
+          const boxLongV = Math.max(len01, len12) * VSCALE;
+          const boxShortV = Math.min(len01, len12) * VSCALE;
+
+          let screenAngle = Math.atan2(axDy, axDx) * (180.0 / Math.PI);
+          if (screenAngle > 90.0) screenAngle -= 180.0;
+          if (screenAngle <= -90.0) screenAngle += 180.0;
+
           const isSmallRoom = (p.width_pct < 3.1 || p.height_pct < 3.6);
           const isStairFac = isFac && p.category === "Stairs";
-          const fontSize = isSelected ? (isSmallRoom ? "0.62" : "0.78") : (isFacHighlighted ? "0.96" : (isStairFac ? "0.78" : ((isFac || isBridge) ? "0.85" : (isSmallRoom ? "0.45" : "0.62"))));
-          txt.setAttribute("font-size", fontSize);
-          txt.setAttribute("font-weight", "800");
-          txt.setAttribute("paint-order", "stroke");
-          txt.setAttribute("stroke", "rgba(15,23,42,0.92)");
-          txt.setAttribute("stroke-width", isStairFac ? "0.18" : (isSmallRoom ? "0.13" : "0.17"));
-          txt.style.pointerEvents = "none";
+          const useRot = (!isFac && !isBridge && Math.abs(screenAngle) > 2.0);
 
-          if (isFac || isBridge) {
-            txt.textContent = p.icon || p.room_no;
+          const lblGroup = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          const rotPart = useRot ? ` rotate(${screenAngle.toFixed(1)})` : "";
+          lblGroup.setAttribute("transform", `translate(${rcx}, ${rcy}) scale(${lblSx}, ${lblSy})${rotPart}`);
+          lblGroup.style.pointerEvents = "none";
+
+          function makeRoofText(str, yPos, fsV, fillCol, strokeW) {
+            const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            t.setAttribute("x", "0");
+            t.setAttribute("y", yPos.toFixed(1));
+            t.setAttribute("text-anchor", "middle");
+            t.setAttribute("font-size", fsV.toFixed(1));
+            t.setAttribute("font-weight", "800");
+            t.setAttribute("fill", fillCol);
+            t.setAttribute("paint-order", "stroke");
+            t.setAttribute("stroke", "rgba(15,23,42,0.92)");
+            t.setAttribute("stroke-width", strokeW.toFixed(1));
+            t.setAttribute("stroke-linejoin", "round");
+            t.textContent = str;
+            return t;
+          }
+
+          if (isStairFac) {
+            // Android 6-safe crisp SVG staircase icon (replaces unsupported U+1FA9C emoji)
+            const iconSpan = isFacHighlighted ? 20.0 : 14.0;
+            const half = iconSpan * 0.5;
+            const sPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            const d = `M ${(-half).toFixed(1)} ${(half).toFixed(1)} h ${(iconSpan * 0.25).toFixed(1)} v ${(-iconSpan * 0.25).toFixed(1)} h ${(iconSpan * 0.25).toFixed(1)} v ${(-iconSpan * 0.25).toFixed(1)} h ${(iconSpan * 0.25).toFixed(1)} v ${(-iconSpan * 0.25).toFixed(1)} h ${(iconSpan * 0.25).toFixed(1)}`;
+            sPath.setAttribute("d", d);
+            sPath.setAttribute("fill", "none");
+            sPath.setAttribute("stroke", isSelected ? "#fef08a" : "#ffffff");
+            sPath.setAttribute("stroke-width", isFacHighlighted ? "4.0" : "3.2");
+            sPath.setAttribute("stroke-linecap", "round");
+            sPath.setAttribute("stroke-linejoin", "round");
+            lblGroup.appendChild(sPath);
+          } else if (isFac || isBridge) {
+            const facFs = isFacHighlighted ? 20.0 : 17.0;
+            const facLabel = p.icon || p.room_no;
+            lblGroup.appendChild(makeRoofText(facLabel, facFs * 0.34, facFs, isSelected ? "#fef08a" : "#ffffff", 3.2));
           } else if (isWing) {
-            txt.textContent = WING_DISPLAY_MAP[p.block] || p.block.replace("Block ", "BLOK ");
+            const wingText = WING_DISPLAY_MAP[p.block] || p.block.replace("Block ", "BLOK ");
+            const baseFs = isSelected ? 22.0 : 19.0;
+            const fitLong = (boxLongV * 0.86) / Math.max(1, wingText.length * 0.68);
+            const fitShort = boxShortV * 0.62;
+            const fsV = Math.max(11.0, Math.min(baseFs, fitLong, fitShort));
+            lblGroup.appendChild(makeRoofText(wingText, fsV * 0.34, fsV, isSelected ? "#fef08a" : "#ffffff", 3.2));
           } else if (p.id === "A1_A_2") {
-            txt.textContent = "Lobby";
+            const fsV = Math.max(11.0, Math.min(isSelected ? 18.0 : 15.0, (boxLongV * 0.84) / 3.4));
+            lblGroup.appendChild(makeRoofText("Lobby", fsV * 0.34, fsV, isSelected ? "#fef08a" : "#ffffff", 3.0));
           } else {
             const shortName = p.name
               .replace("Artificial Intelligence", "AI")
@@ -1580,25 +1634,26 @@
               .replace("Systems and Hardware Lab", "Sys & HW Lab");
 
             if (isSmallRoom) {
-              txt.textContent = shortName.length > 13 ? p.room_no : shortName;
+              const smallLabel = shortName.length > 13 ? p.room_no : shortName;
+              const fitLong = (boxLongV * 0.88) / Math.max(1, smallLabel.length * 0.60);
+              const fitShort = boxShortV * 0.56;
+              const fsV = Math.max(10.0, Math.min(isSelected ? 15.0 : 12.0, fitLong, fitShort));
+              lblGroup.appendChild(makeRoofText(smallLabel, fsV * 0.34, fsV, isSelected ? "#fef08a" : "#ffffff", 2.4));
             } else {
-              const tspan1 = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
-              tspan1.setAttribute("x", rcx);
-              tspan1.setAttribute("dy", "-0.38em");
-              tspan1.setAttribute("font-size", (+fontSize * 0.86).toFixed(2));
-              tspan1.setAttribute("fill", isSelected ? "#fde047" : "#e2e8f0");
-              tspan1.textContent = p.room_no;
-
-              const tspan2 = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
-              tspan2.setAttribute("x", rcx);
-              tspan2.setAttribute("dy", "1.15em");
-              tspan2.textContent = shortName.length > 16 ? shortName.slice(0, 15) + "…" : shortName;
-
-              txt.appendChild(tspan1);
-              txt.appendChild(tspan2);
+              const line2Text = shortName.length > 16 ? shortName.slice(0, 15) + "…" : shortName;
+              const maxBase = isSelected ? 17.0 : 14.0;
+              const fitW2 = (boxLongV * 0.90) / Math.max(1, line2Text.length * 0.58);
+              const fitH = boxShortV * 0.36;
+              const fs2 = Math.max(10.0, Math.min(maxBase, fitW2, fitH));
+              const fs1 = Math.max(10.0, fs2 * 0.86);
+              const lineGap = Math.min(boxShortV * 0.44, (fs1 + fs2) * 0.58);
+              const y1 = -lineGap * 0.5 + fs1 * 0.34;
+              const y2 = lineGap * 0.5 + fs2 * 0.34;
+              lblGroup.appendChild(makeRoofText(p.room_no, y1, fs1, isSelected ? "#fde047" : "#e2e8f0", 2.6));
+              lblGroup.appendChild(makeRoofText(line2Text, y2, fs2, isSelected ? "#fef08a" : "#ffffff", 2.8));
             }
           }
-          extrudeGroup.appendChild(txt);
+          extrudeGroup.appendChild(lblGroup);
         }
       });
     }
@@ -3041,7 +3096,13 @@
       }
       if (arrowL) { arrowL.textContent = arrowChar; arrowL.className = arrowCls; }
       if (arrowR) { arrowR.textContent = arrowChar; arrowR.className = arrowCls; }
-      if (iconEl) iconEl.textContent = mode === "LIFT" ? "↕" : "🪜";
+      if (iconEl) {
+        if (mode === "LIFT") {
+          iconEl.textContent = "↕";
+        } else {
+          iconEl.innerHTML = '<svg style="display:inline-block;vertical-align:middle;" width="24" height="24" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h3v-3h3V7h3V4h3"/></svg>';
+        }
+      }
 
       if (progEl) {
         const floors = [];
@@ -3316,7 +3377,7 @@
             // Visible Step-by-Step 3D Stair Climbing / Lift Floor Transition
             showStairTransitionBanner(phase.mode, phase.fromFloor, phase.toFloor, phase.targetFloor, phase.startFloor);
             const dirTxt = phase.dir > 0 ? "Up" : "Down";
-            const viaIcon = phase.mode === "LIFT" ? "↕" : "🪜";
+            const viaIcon = phase.mode === "LIFT" ? "↕" : "↗";
 
             if (state.viewMode === "STACK_4F") {
               const s0 = getStackShiftForFloor(phase.fromFloor);
