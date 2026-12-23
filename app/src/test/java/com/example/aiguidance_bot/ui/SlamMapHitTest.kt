@@ -77,4 +77,23 @@ class SlamMapHitTest {
             )
         )
     }
+
+    @Test
+    fun `normalizeAngleRad wraps angles and guards non-finite values`() {
+        assertEquals(0.0, SlamMapGestureMath.normalizeAngleRad(0.0), 1e-6)
+        assertEquals(0.0, SlamMapGestureMath.normalizeAngleRad(Math.PI * 2.0), 1e-6)
+        assertEquals(Math.PI / 2.0, SlamMapGestureMath.normalizeAngleRad(-Math.PI * 1.5), 1e-6)
+        assertEquals(Math.PI, SlamMapGestureMath.normalizeAngleRad(-Math.PI), 1e-6)
+        assertEquals(0.0, SlamMapGestureMath.normalizeAngleRad(Double.NaN), 1e-6)
+        assertEquals(0.0, SlamMapGestureMath.normalizeAngleRad(Double.POSITIVE_INFINITY), 1e-6)
+    }
+
+    @Test
+    fun `bearingRad computes world heading and guards zero distance or NaN`() {
+        assertEquals(0.0, SlamMapGestureMath.bearingRad(0f, 0f, 1f, 0f), 1e-6)
+        assertEquals(Math.PI / 2.0, SlamMapGestureMath.bearingRad(0f, 0f, 0f, 1f), 1e-6)
+        assertEquals(Math.PI, kotlin.math.abs(SlamMapGestureMath.bearingRad(0f, 0f, -1f, 0f)), 1e-6)
+        assertEquals(0.0, SlamMapGestureMath.bearingRad(1f, 1f, 1f, 1f), 1e-6)
+        assertEquals(0.0, SlamMapGestureMath.bearingRad(Float.NaN, 0f, 1f, 1f), 1e-6)
+    }
 }

@@ -17,6 +17,7 @@ import com.example.aiguidance_bot.telemetry.ReemanMapMetadata
 import com.example.aiguidance_bot.telemetry.ReemanMapProjection
 import com.example.aiguidance_bot.telemetry.ReemanSavedPosition
 import com.example.aiguidance_bot.telemetry.SpeakingInfoPoint
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -64,6 +65,31 @@ object SlamMapGestureMath {
         }
         return nearest
     }
+
+    /**
+     * Wraps [angleRad] into `(-π, π]`. Returns `0.0` for non-finite values.
+     */
+    fun normalizeAngleRad(angleRad: Double): Double {
+        if (!angleRad.isFinite()) return 0.0
+        var wrapped = (angleRad + Math.PI) % (2.0 * Math.PI)
+        if (wrapped < 0.0) wrapped += 2.0 * Math.PI
+        wrapped -= Math.PI
+        return if (wrapped <= -Math.PI) Math.PI else wrapped
+    }
+
+    /**
+     * Returns the ROS world heading in radians from `(fromX, fromY)` to `(toX, toY)`,
+     * or `0.0` when inputs are non-finite or the points coincide.
+     */
+    fun bearingRad(fromX: Float, fromY: Float, toX: Float, toY: Float): Double {
+        if (!fromX.isFinite() || !fromY.isFinite() || !toX.isFinite() || !toY.isFinite()) {
+            return 0.0
+        }
+        val dx = (toX - fromX).toDouble()
+        val dy = (toY - fromY).toDouble()
+        if (hypot(dx, dy) < 1e-4) return 0.0
+        return normalizeAngleRad(atan2(dy, dx))
+    }
 }
 
 /**
@@ -85,6 +111,8 @@ class SlamMapView @JvmOverloads constructor(
 
     var onMapWorldTapped: ((worldX: Double, worldY: Double) -> Unit)? = null
     var onSavedPositionTapped: ((ReemanSavedPosition) -> Unit)? = null
+    var isRelocateDragEnabled: Boolean = false
+    var onRelocateHeadingChanged: ((thetaRad: Double) -> Unit)? = null
 
     private var mapBitmap: Bitmap? = null
     private var mapMetadata: ReemanMapMetadata? = null
@@ -96,6 +124,7 @@ class SlamMapView @JvmOverloads constructor(
     private var wallPts: List<Pair<Float, Float>> = emptyList()
     private var savedPositions: List<ReemanSavedPosition> = emptyList()
     private var pendingTargetWorld: Pair<Float, Float>? = null
+    private var relocatePreviewWorld: Triple<Float, Float, Double>? = null
     private var loopWaypoints: List<ReemanSavedPosition> = emptyList()
     private var activeLoopIndex: Int = -1
     private var speakingPathPoints: List<ReemanSavedPosition> = emptyList()
@@ -236,6 +265,19 @@ class SlamMapView @JvmOverloads constructor(
         color = Color.parseColor("#22C55E")
         style = Paint.Style.FILL
     }
+    private val relocateFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#4D22D3EE")
+        style = Paint.Style.FILL
+    }
+    private val relocateRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#22D3EE")
+        style = Paint.Style.STROKE
+        strokeWidth = 3f * density
+    }
+    private val relocateArrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#22D3EE")
+        style = Paint.Style.FILL
+    }
     private val robotBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         style = Paint.Style.STROKE
@@ -309,6 +351,19 @@ class SlamMapView @JvmOverloads constructor(
         }
         invalidate()
     }
+
+    fun setRelocatePreview(worldX: Float?, worldY: Float?, thetaRad: Double = 0.0) {
+        this.relocatePreviewWorld = if (
+            worldX != null && worldY != null && worldX.isFinite() && worldY.isFinite()
+        ) {
+            Triple(worldX, worldY, SlamMapGestureMath.normalizeAngleRad(thetaRad))
+        } else {
+            null
+        }
+        invalidate()
+    }
+
+    fun getRelocatePreview(): Triple<Float, Float, Double>? = relocatePreviewWorld
 
     fun setLoopWaypoints(waypoints: List<ReemanSavedPosition>, activeIndex: Int = -1) {
         this.loopWaypoints = waypoints.toList()
@@ -385,6 +440,9 @@ class SlamMapView @JvmOverloads constructor(
         pendingTargetWorld?.let { (tx, ty) ->
             drawPendingTarget(canvas, meta, tx, ty)
         }
+        relocatePreviewWorld?.let { (rxPreview, ryPreview, rTheta) ->
+            drawRelocatePreview(canvas, meta, rxPreview, ryPreview, rTheta.toFloat())
+        }
         val rx = poseX
         val ry = poseY
         if (rx != null && ry != null) {
@@ -421,8 +479,30 @@ class SlamMapView @JvmOverloads constructor(
                             hasMovedBeyondSlop = true
                         }
                         if (hasMovedBeyondSlop) {
-                            displayMatrix.postTranslate(x - lastTouchX, y - lastTouchY)
-                            invalidate()
+                            val preview = relocatePreviewWorld
+                            val meta = mapMetadata
+                            if (isRelocateDragEnabled && preview != null && meta != null &&
+                                displayMatrix.invert(inverseMatrix)
+                            ) {
+                                scratchPt[0] = x
+                                scratchPt[1] = y
+                                inverseMatrix.mapPoints(scratchPt)
+                                val worldPt = ReemanMapProjection.imagePixelToWorld(scratchPt[0], scratchPt[1], meta)
+                                if (worldPt != null) {
+                                    val newTheta = SlamMapGestureMath.bearingRad(
+                                        preview.first,
+                                        preview.second,
+                                        worldPt.first,
+                                        worldPt.second
+                                    )
+                                    relocatePreviewWorld = Triple(preview.first, preview.second, newTheta)
+                                    onRelocateHeadingChanged?.invoke(newTheta)
+                                    invalidate()
+                                }
+                            } else {
+                                displayMatrix.postTranslate(x - lastTouchX, y - lastTouchY)
+                                invalidate()
+                            }
                         }
                     }
                     lastTouchX = x
@@ -745,6 +825,38 @@ class SlamMapView @JvmOverloads constructor(
         canvas.drawLine(sx - arm, sy, sx + arm, sy, targetPaint)
         canvas.drawLine(sx, sy - arm, sx, sy + arm, targetPaint)
         canvas.drawCircle(sx, sy, 3f * density, targetCenterPaint)
+    }
+
+    private fun drawRelocatePreview(
+        canvas: Canvas,
+        meta: ReemanMapMetadata,
+        worldX: Float,
+        worldY: Float,
+        thetaRad: Float
+    ) {
+        if (!thetaRad.isFinite()) return
+        if (!worldToScreenXY(worldX, worldY, meta, scratchPt)) return
+        val rx = scratchPt[0]
+        val ry = scratchPt[1]
+        val bodyRadius = 15f * density
+        val shaftLen = 30f * density
+
+        canvas.drawCircle(rx, ry, bodyRadius, relocateFillPaint)
+        canvas.drawCircle(rx, ry, bodyRadius, relocateRingPaint)
+
+        // ROS +theta is counter-clockwise with 0 rad along +X; Android canvas rotates clockwise.
+        val screenAngleDeg = -Math.toDegrees(thetaRad.toDouble()).toFloat()
+        canvas.save()
+        canvas.translate(rx, ry)
+        canvas.rotate(screenAngleDeg)
+        canvas.drawLine(0f, 0f, shaftLen, 0f, relocateRingPaint)
+        robotArrowPath.reset()
+        robotArrowPath.moveTo(shaftLen + 8f * density, 0f)
+        robotArrowPath.lineTo(shaftLen - 5f * density, -7f * density)
+        robotArrowPath.lineTo(shaftLen - 5f * density, 7f * density)
+        robotArrowPath.close()
+        canvas.drawPath(robotArrowPath, relocateArrowPaint)
+        canvas.restore()
     }
 
     private fun drawRobotPose(
