@@ -310,6 +310,43 @@ class DamanRobotControllerMapTest {
         }
     }
 
+    @Test
+    fun `routePreferenceCache skips direct after failure and recovers after cooldown`() {
+        var nowMs = 1_000L
+        val cache = RoutePreferenceCache(cooldownMs = 15_000L, clockMs = { nowMs })
+        assertEquals(false, cache.preferBackend())
+        assertEquals("Direct", cache.currentLabel())
+
+        cache.recordDirectResult(success = false)
+        assertEquals(true, cache.preferBackend())
+        assertEquals("Backend", cache.currentLabel())
+
+        nowMs += 14_999L
+        assertEquals(true, cache.preferBackend())
+
+        nowMs += 1L
+        assertEquals(false, cache.preferBackend())
+        assertEquals("Direct", cache.currentLabel())
+
+        cache.recordDirectResult(success = false)
+        assertEquals(true, cache.preferBackend())
+        cache.recordDirectResult(success = true)
+        assertEquals(false, cache.preferBackend())
+    }
+
+    @Test
+    fun `saveNamedReemanMap and renameReemanMap reject blank input`() = runBlocking {
+        val controller = DamanRobotController(
+            baseUrl = "http://127.0.0.1:1",
+            backendBaseUrl = "http://127.0.0.1:1"
+        )
+        assertTrue(controller.saveNamedReemanMap("   ").exceptionOrNull() is IllegalArgumentException)
+        assertTrue(controller.renameReemanMap(" ", "AI Lab 2").exceptionOrNull() is IllegalArgumentException)
+        assertTrue(controller.renameReemanMap("map_1", "  ").exceptionOrNull() is IllegalArgumentException)
+        assertTrue(controller.applyReemanMap("  ").exceptionOrNull() is IllegalArgumentException)
+        assertTrue(controller.deleteReemanMap("  ").exceptionOrNull() is IllegalArgumentException)
+    }
+
     private fun startMockServer(
         requests: MutableList<Triple<String, String, String>>,
         responder: (method: String, path: String, body: String) -> String

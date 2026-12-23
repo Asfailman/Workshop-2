@@ -146,4 +146,52 @@ class ReemanMapProjectionTest {
             ReemanMapProjection.stripDataUriPrefix("")
         )
     }
+
+    @Test
+    fun `parseSavedMaps parses active backup and fallback display names`() {
+        val json = JSONObject(
+            """
+            {
+              "active_map": "map_001",
+              "maps": [
+                {
+                  "id": "map_001",
+                  "name": "map_001",
+                  "alias": "AI Lab 4",
+                  "is_active": true,
+                  "width": 320,
+                  "height": 224,
+                  "resolution": 0.05,
+                  "has_backup": true,
+                  "saved_at": "2026-12-23T04:00:00Z",
+                  "source": "both"
+                },
+                {
+                  "id": "abcdef1234567890",
+                  "name": "abcdef1234567890",
+                  "alias": "",
+                  "is_active": false,
+                  "width": 200,
+                  "height": 180,
+                  "resolution": 0.05,
+                  "has_backup": false,
+                  "source": "robot"
+                },
+                {
+                  "alias": "MissingId"
+                }
+              ]
+            }
+            """.trimIndent()
+        )
+        val maps = ReemanMapProjection.parseSavedMaps(json)
+        assertEquals(2, maps.size)
+        assertEquals("AI Lab 4", maps[0].displayName())
+        assertEquals(true, maps[0].isActive)
+        assertEquals(true, maps[0].hasBackup)
+        assertEquals("both", maps[0].source)
+        assertEquals("abcdef1234567890", maps[1].id)
+        assertEquals("abcdef1234567890", maps[1].displayName())
+        assertEquals("robot", maps[1].source)
+    }
 }

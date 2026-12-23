@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -12,6 +13,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
@@ -68,6 +70,48 @@ data class SpeakingTourData(
     val pathPoints: List<ReemanSavedPosition> = emptyList(),
     val infoPoints: List<SpeakingInfoPoint> = emptyList()
 )
+
+enum class PreferredRoute {
+    DIRECT,
+    BACKEND
+}
+
+/**
+ * Tracks whether direct robot HTTP calls recently failed so button taps and polls can
+ * immediately route through the backend during the cooldown window instead of stalling.
+ */
+internal class RoutePreferenceCache(
+    private val cooldownMs: Long = 15_000L,
+    private val clockMs: () -> Long = System::currentTimeMillis
+) {
+    @Volatile
+    private var preferred: PreferredRoute = PreferredRoute.DIRECT
+
+    @Volatile
+    private var directFailedAtMs: Long = 0L
+
+    fun preferBackend(): Boolean {
+        if (preferred != PreferredRoute.BACKEND) return false
+        val elapsed = clockMs() - directFailedAtMs
+        if (elapsed >= cooldownMs) {
+            preferred = PreferredRoute.DIRECT
+            return false
+        }
+        return true
+    }
+
+    fun recordDirectResult(success: Boolean) {
+        if (success) {
+            preferred = PreferredRoute.DIRECT
+            directFailedAtMs = 0L
+        } else {
+            preferred = PreferredRoute.BACKEND
+            directFailedAtMs = clockMs()
+        }
+    }
+
+    fun currentLabel(): String = if (preferBackend()) "Backend" else "Direct"
+}
 
 /**
  * Pure Kotlin planner converting 3D-map robot_waypoints or closed-loop patrol points
@@ -275,12 +319,31 @@ class DamanRobotController(
         }
     }
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .callTimeout(30, TimeUnit.SECONDS)
+    private val commandClient = OkHttpClient.Builder()
+        .dispatcher(Dispatcher().apply {
+            maxRequests = 24
+            maxRequestsPerHost = 12
+        })
+        .connectTimeout(2, TimeUnit.SECONDS)
+        .writeTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(6, TimeUnit.SECONDS)
         .build()
+
+    private val pollingClient = OkHttpClient.Builder()
+        .dispatcher(Dispatcher().apply {
+            maxRequests = 12
+            maxRequestsPerHost = 6
+        })
+        .connectTimeout(2, TimeUnit.SECONDS)
+        .writeTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(3, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.SECONDS)
+        .build()
+
+    private val routeCache = RoutePreferenceCache(cooldownMs = 15_000L)
+
+    fun activeRouteLabel(): String = routeCache.currentLabel()
 
     private fun backendRobotUrl(path: String): String {
         val base = backendBaseUrlProvider().trim().trimEnd('/')
@@ -320,14 +383,20 @@ class DamanRobotController(
                     .url(reemanUrl)
                     .post(reemanPayload.toRequestBody(JSON_MEDIA_TYPE))
                     .build()
-                val directResult = runCatching {
-                    client.newCall(reemanReq).execute().use { response ->
-                        val body = response.body?.string().orEmpty()
-                        if (!response.isSuccessful) {
-                            throw IOException("Reeman HTTP ${response.code}: $body")
+                val directResult = if (!routeCache.preferBackend()) {
+                    val res = runCatching {
+                        commandClient.newCall(reemanReq).execute().use { response ->
+                            val body = response.body?.string().orEmpty()
+                            if (!response.isSuccessful) {
+                                throw IOException("Reeman HTTP ${response.code}: $body")
+                            }
+                            body
                         }
-                        body
                     }
+                    routeCache.recordDirectResult(res.isSuccess)
+                    res
+                } else {
+                    Result.failure(IOException("Skipping unreachable direct robot URL"))
                 }
                 if (directResult.isSuccess) {
                     return@withContext directResult
@@ -365,7 +434,7 @@ class DamanRobotController(
                 .post(payload.toRequestBody(JSON_MEDIA_TYPE))
                 .build()
 
-            client.newCall(request).execute().use { response ->
+            commandClient.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(
@@ -414,35 +483,38 @@ class DamanRobotController(
 
     suspend fun fetchReemanPose(): Result<JSONObject> {
         val baseUrl = baseUrlProvider().trim().trimEnd('/')
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = getJsonFromUrl("$baseUrl/reeman/pose")
+        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+            val direct = getJsonFromUrl("$baseUrl/reeman/pose", pollingClient)
+            routeCache.recordDirectResult(direct.isSuccess)
             if (direct.isSuccess) return direct
         }
-        return getJsonFromUrl(backendRobotUrl("pose")).map { wrapper ->
+        return getJsonFromUrl(backendRobotUrl("pose"), pollingClient).map { wrapper ->
             wrapper.optJSONObject("pose") ?: wrapper
         }
     }
 
     suspend fun fetchReemanBatteryStatus(): Result<JSONObject> {
         val baseUrl = baseUrlProvider().trim().trimEnd('/')
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = getJsonFromUrl("$baseUrl/reeman/base_encode")
+        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+            val direct = getJsonFromUrl("$baseUrl/reeman/base_encode", pollingClient)
+            routeCache.recordDirectResult(direct.isSuccess)
             if (direct.isSuccess) return direct
         }
-        return getJsonFromUrl(backendRobotUrl("pose")).map { wrapper ->
+        return getJsonFromUrl(backendRobotUrl("pose"), pollingClient).map { wrapper ->
             wrapper.optJSONObject("base_status") ?: wrapper
         }
     }
 
     suspend fun fetchReemanPositions(): Result<List<ReemanSavedPosition>> {
         val baseUrl = baseUrlProvider().trim().trimEnd('/')
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = getJsonFromUrl("$baseUrl/reeman/android_target")
+        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+            val direct = getJsonFromUrl("$baseUrl/reeman/android_target", pollingClient)
+            routeCache.recordDirectResult(direct.isSuccess)
             if (direct.isSuccess) {
                 return Result.success(parseReemanPositions(direct.getOrThrow()))
             }
         }
-        return getJsonFromUrl(backendRobotUrl("positions")).map { wrapper ->
+        return getJsonFromUrl(backendRobotUrl("positions"), pollingClient).map { wrapper ->
             val targetObj = wrapper.optJSONObject("positions") ?: wrapper
             parseReemanPositions(targetObj)
         }
@@ -453,62 +525,41 @@ class DamanRobotController(
         y: Double,
         thetaRad: Double
     ): Result<JSONObject> {
-        val baseUrl = baseUrlProvider().trim().trimEnd('/')
         val payload = JSONObject()
             .put("x", x)
             .put("y", y)
             .put("theta", thetaRad)
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = postJsonToUrl("$baseUrl/cmd/nav", payload)
-            if (direct.isSuccess) return direct
-        }
-        return postJsonToUrl(backendRobotUrl("nav"), payload)
+        return postDirectOrBackend(directPath = "cmd/nav", backendPath = "nav", payload = payload)
     }
 
-    suspend fun cancelReemanNavigation(): Result<JSONObject> {
-        val baseUrl = baseUrlProvider().trim().trimEnd('/')
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = postJsonToUrl("$baseUrl/cmd/cancel_goal", JSONObject())
-            if (direct.isSuccess) return direct
-        }
-        return postJsonToUrl(backendRobotUrl("nav/cancel"), JSONObject())
-    }
+    suspend fun cancelReemanNavigation(): Result<JSONObject> =
+        postDirectOrBackend(directPath = "cmd/cancel_goal", backendPath = "nav/cancel", payload = JSONObject())
 
-    suspend fun resumeReemanNavigation(): Result<JSONObject> {
-        val baseUrl = baseUrlProvider().trim().trimEnd('/')
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = postJsonToUrl("$baseUrl/cmd/resume_nav", JSONObject())
-            if (direct.isSuccess) return direct
-        }
-        return postJsonToUrl(backendRobotUrl("nav/resume"), JSONObject())
-    }
+    suspend fun resumeReemanNavigation(): Result<JSONObject> =
+        postDirectOrBackend(directPath = "cmd/resume_nav", backendPath = "nav/resume", payload = JSONObject())
 
     suspend fun relocateReemanPose(
         x: Double,
         y: Double,
         thetaRad: Double
     ): Result<JSONObject> {
-        val baseUrl = baseUrlProvider().trim().trimEnd('/')
         val payload = JSONObject()
             .put("x", x)
             .put("y", y)
             .put("theta", thetaRad)
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = postJsonToUrl("$baseUrl/cmd/reloc_pose", payload)
-            if (direct.isSuccess) return direct
-        }
-        return postJsonToUrl(backendRobotUrl("reloc"), payload)
+        return postDirectOrBackend(directPath = "cmd/reloc_pose", backendPath = "reloc", payload = payload)
     }
 
     suspend fun fetchReemanMap(): Result<ReemanMapMetadata> {
         val baseUrl = baseUrlProvider().trim().trimEnd('/')
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = getJsonFromUrl("$baseUrl/reeman/map")
+        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+            val direct = getJsonFromUrl("$baseUrl/reeman/map", pollingClient)
+            routeCache.recordDirectResult(direct.isSuccess)
             if (direct.isSuccess) {
                 ReemanMapProjection.parseMapJson(direct.getOrThrow())?.let {
                     return Result.success(it)
                 }
-                val history = getJsonFromUrl("$baseUrl/reeman/history_map")
+                val history = getJsonFromUrl("$baseUrl/reeman/history_map", pollingClient)
                 if (history.isSuccess) {
                     val first = history.getOrThrow().optJSONArray("maps")?.optJSONObject(0)
                     if (first != null) {
@@ -519,7 +570,7 @@ class DamanRobotController(
                 }
             }
         }
-        return getJsonFromUrl(backendRobotUrl("map")).mapCatching { wrapper ->
+        return getJsonFromUrl(backendRobotUrl("map"), pollingClient).mapCatching { wrapper ->
             ReemanMapProjection.parseMapJson(wrapper)
                 ?: throw IOException("Invalid map metadata in response")
         }
@@ -536,35 +587,38 @@ class DamanRobotController(
         backendPath: String
     ): Result<List<Pair<Float, Float>>> {
         val baseUrl = baseUrlProvider().trim().trimEnd('/')
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = getJsonFromUrl("$baseUrl/$directPath")
+        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+            val direct = getJsonFromUrl("$baseUrl/$directPath", pollingClient)
+            routeCache.recordDirectResult(direct.isSuccess)
             if (direct.isSuccess) {
                 return Result.success(parseCoordinatesList(direct.getOrThrow()))
             }
         }
-        return getJsonFromUrl(backendRobotUrl(backendPath)).map { parseCoordinatesList(it) }
+        return getJsonFromUrl(backendRobotUrl(backendPath), pollingClient).map { parseCoordinatesList(it) }
     }
 
     suspend fun fetchReemanMode(): Result<Int> {
         val baseUrl = baseUrlProvider().trim().trimEnd('/')
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = getJsonFromUrl("$baseUrl/reeman/get_mode")
+        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+            val direct = getJsonFromUrl("$baseUrl/reeman/get_mode", pollingClient)
+            routeCache.recordDirectResult(direct.isSuccess)
             if (direct.isSuccess) {
                 return Result.success(direct.getOrThrow().optInt("mode", 2))
             }
         }
-        return getJsonFromUrl(backendRobotUrl("mode")).map { it.optInt("mode", 2) }
+        return getJsonFromUrl(backendRobotUrl("mode"), pollingClient).map { it.optInt("mode", 2) }
     }
 
     suspend fun fetchReemanMovebaseStatus(): Result<Int> {
         val baseUrl = baseUrlProvider().trim().trimEnd('/')
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = getJsonFromUrl("$baseUrl/reeman/movebase_status")
+        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+            val direct = getJsonFromUrl("$baseUrl/reeman/movebase_status", pollingClient)
+            routeCache.recordDirectResult(direct.isSuccess)
             if (direct.isSuccess) {
                 return Result.success(direct.getOrThrow().optInt("status", 0))
             }
         }
-        return getJsonFromUrl(backendRobotUrl("movebase_status")).map { it.optInt("status", 0) }
+        return getJsonFromUrl(backendRobotUrl("movebase_status"), pollingClient).map { it.optInt("status", 0) }
     }
 
     suspend fun startReemanLoop(points: List<ReemanSavedPosition>): Result<JSONObject> =
@@ -671,6 +725,60 @@ class DamanRobotController(
             payload = JSONObject()
         )
 
+    suspend fun fetchReemanMaps(): Result<List<ReemanSavedMap>> =
+        getJsonFromUrl(backendRobotUrl("maps"), commandClient).map { json ->
+            ReemanMapProjection.parseSavedMaps(json)
+        }
+
+    suspend fun saveNamedReemanMap(alias: String): Result<JSONObject> {
+        val cleanAlias = alias.trim()
+        if (cleanAlias.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Map name must not be empty"))
+        }
+        return postJsonToUrl(
+            backendRobotUrl("maps/save"),
+            JSONObject().put("name", cleanAlias),
+            commandClient
+        )
+    }
+
+    suspend fun applyReemanMap(mapId: String): Result<JSONObject> {
+        val cleanId = mapId.trim()
+        if (cleanId.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Map id must not be empty"))
+        }
+        return postJsonToUrl(
+            backendRobotUrl("maps/apply"),
+            JSONObject().put("name", cleanId),
+            commandClient
+        )
+    }
+
+    suspend fun renameReemanMap(mapId: String, alias: String): Result<JSONObject> {
+        val cleanId = mapId.trim()
+        val cleanAlias = alias.trim()
+        if (cleanId.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Map id must not be empty"))
+        }
+        if (cleanAlias.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Map name must not be empty"))
+        }
+        return postJsonToUrl(
+            backendRobotUrl("maps/rename"),
+            JSONObject().put("name", cleanId).put("alias", cleanAlias),
+            commandClient
+        )
+    }
+
+    suspend fun deleteReemanMap(mapId: String, deleteBackup: Boolean = false): Result<JSONObject> {
+        val cleanId = mapId.trim()
+        if (cleanId.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Map id must not be empty"))
+        }
+        val encoded = URLEncoder.encode(cleanId, "UTF-8")
+        return deleteBackendJson("maps/$encoded?delete_backup=$deleteBackup")
+    }
+
     suspend fun saveReemanPosition(
         name: String,
         x: Double,
@@ -710,11 +818,12 @@ class DamanRobotController(
         payload: JSONObject
     ): Result<JSONObject> {
         val baseUrl = baseUrlProvider().trim().trimEnd('/')
-        if (isReemanBridgeUrl(baseUrl)) {
-            val direct = postJsonToUrl("$baseUrl/$directPath", payload)
+        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+            val direct = postJsonToUrl("$baseUrl/$directPath", payload, commandClient)
+            routeCache.recordDirectResult(direct.isSuccess)
             if (direct.isSuccess) return direct
         }
-        return postJsonToUrl(backendRobotUrl(backendPath), payload)
+        return postJsonToUrl(backendRobotUrl(backendPath), payload, commandClient)
     }
 
     fun parseCoordinatesList(json: JSONObject): List<Pair<Float, Float>> {
@@ -821,7 +930,11 @@ class DamanRobotController(
         return Result.success(Unit)
     }
 
-    private suspend fun postJsonToUrl(url: String, jsonBody: JSONObject): Result<JSONObject> =
+    private suspend fun postJsonToUrl(
+        url: String,
+        jsonBody: JSONObject,
+        httpClient: OkHttpClient = commandClient
+    ): Result<JSONObject> =
         withContext(Dispatchers.IO) {
             try {
                 val request = Request.Builder()
@@ -830,7 +943,7 @@ class DamanRobotController(
                     .post(jsonBody.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .build()
 
-                client.newCall(request).execute().use { response ->
+                httpClient.newCall(request).execute().use { response ->
                     val raw = response.body?.string().orEmpty()
                     if (!response.isSuccessful) {
                         return@withContext Result.failure(IOException("HTTP ${response.code}: $raw"))
@@ -842,7 +955,10 @@ class DamanRobotController(
             }
         }
 
-    private suspend fun getJsonFromUrl(url: String): Result<JSONObject> =
+    private suspend fun getJsonFromUrl(
+        url: String,
+        httpClient: OkHttpClient = pollingClient
+    ): Result<JSONObject> =
         withContext(Dispatchers.IO) {
             try {
                 val request = Request.Builder()
@@ -851,7 +967,7 @@ class DamanRobotController(
                     .get()
                     .build()
 
-                client.newCall(request).execute().use { response ->
+                httpClient.newCall(request).execute().use { response ->
                     val raw = response.body?.string().orEmpty()
                     if (!response.isSuccessful) {
                         return@withContext Result.failure(IOException("HTTP ${response.code}: $raw"))
@@ -864,10 +980,10 @@ class DamanRobotController(
         }
 
     private suspend fun postBackendJson(path: String, jsonBody: JSONObject): Result<JSONObject> =
-        postJsonToUrl(backendRobotUrl(path), jsonBody)
+        postJsonToUrl(backendRobotUrl(path), jsonBody, commandClient)
 
     private suspend fun getBackendJson(path: String): Result<JSONObject> =
-        getJsonFromUrl(backendRobotUrl(path))
+        getJsonFromUrl(backendRobotUrl(path), pollingClient)
 
     private suspend fun deleteBackendJson(path: String): Result<JSONObject> =
         withContext(Dispatchers.IO) {
@@ -878,7 +994,7 @@ class DamanRobotController(
                     .delete()
                     .build()
 
-                client.newCall(request).execute().use { response ->
+                commandClient.newCall(request).execute().use { response ->
                     val raw = response.body?.string().orEmpty()
                     if (!response.isSuccessful) {
                         return@withContext Result.failure(IOException("HTTP ${response.code}: $raw"))

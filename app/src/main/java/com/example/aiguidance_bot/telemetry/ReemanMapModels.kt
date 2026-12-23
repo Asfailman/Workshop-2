@@ -16,6 +16,25 @@ data class ReemanMapMetadata(
 )
 
 /**
+ * Saved SLAM map entry returned by backend `/api/v1/robot/maps` (merged from Reeman robot
+ * history and local PC backups).
+ */
+data class ReemanSavedMap(
+    val id: String,
+    val name: String,
+    val alias: String,
+    val isActive: Boolean,
+    val width: Int,
+    val height: Int,
+    val resolutionMPerPx: Float,
+    val hasBackup: Boolean,
+    val savedAt: String,
+    val source: String
+) {
+    fun displayName(): String = alias.trim().ifEmpty { id }
+}
+
+/**
  * Arrival speaking event emitted by `/api/v1/robot/reeman/loop/status` when the robot
  * reaches a tour waypoint that has configured speech text.
  */
@@ -138,6 +157,44 @@ object ReemanMapProjection {
         if (event == null || isUserChatActive) return false
         if (event.speechText.isBlank()) return false
         return event.eventId != lastSpokenEventId
+    }
+
+    /**
+     * Parses saved SLAM maps list from `/api/v1/robot/maps`. Skips entries missing both `id` and `name`.
+     */
+    fun parseSavedMaps(json: JSONObject): List<ReemanSavedMap> {
+        val arr = json.optJSONArray("maps") ?: return emptyList()
+        val out = ArrayList<ReemanSavedMap>(arr.length())
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val id = obj.optString("id", "").trim().ifEmpty { obj.optString("name", "").trim() }
+            if (id.isEmpty()) continue
+            val name = obj.optString("name", id).trim().ifEmpty { id }
+            val alias = obj.optString("alias", "").trim()
+            val isActive = obj.optBoolean("is_active", false)
+            val width = obj.optInt("width", 0).coerceAtLeast(0)
+            val height = obj.optInt("height", 0).coerceAtLeast(0)
+            val rawRes = obj.optDouble("resolution", 0.05).toFloat()
+            val resolution = if (rawRes.isFinite() && rawRes > 0f) rawRes else 0.05f
+            val hasBackup = obj.optBoolean("has_backup", false)
+            val savedAt = obj.optString("saved_at", "").trim()
+            val source = obj.optString("source", "robot").trim().ifEmpty { "robot" }
+            out.add(
+                ReemanSavedMap(
+                    id = id,
+                    name = name,
+                    alias = alias,
+                    isActive = isActive,
+                    width = width,
+                    height = height,
+                    resolutionMPerPx = resolution,
+                    hasBackup = hasBackup,
+                    savedAt = savedAt,
+                    source = source
+                )
+            )
+        }
+        return out
     }
 
     private fun hasValidGeometry(meta: ReemanMapMetadata): Boolean =
