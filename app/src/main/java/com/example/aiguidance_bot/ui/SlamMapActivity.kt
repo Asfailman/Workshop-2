@@ -19,6 +19,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.aiguidance_bot.BuildConfig
 import com.example.aiguidance_bot.R
@@ -27,6 +29,7 @@ import com.example.aiguidance_bot.telemetry.AdminRobotApiClient
 import com.example.aiguidance_bot.telemetry.DamanCommand
 import com.example.aiguidance_bot.telemetry.DamanRobotController
 import com.example.aiguidance_bot.telemetry.ReemanMapProjection
+import com.example.aiguidance_bot.telemetry.ReemanSavedMap
 import com.example.aiguidance_bot.telemetry.ReemanSavedPosition
 import com.example.aiguidance_bot.telemetry.SpeakingInfoPoint
 import kotlinx.coroutines.Dispatchers
@@ -78,10 +81,21 @@ class SlamMapActivity : AppCompatActivity() {
     private lateinit var tvBattery: TextView
     private lateinit var btnModeToggle: Button
     private lateinit var btnSaveMap: Button
+    private lateinit var btnMaps: Button
     private lateinit var btnList: Button
     private lateinit var btnEStop: Button
     private lateinit var slamMapView: SlamMapView
     private lateinit var tvStatus: TextView
+
+    private lateinit var layoutRelocateBar: LinearLayout
+    private lateinit var tvRelocateHeading: TextView
+    private lateinit var btnRelocMinus15: Button
+    private lateinit var btnRelocPlus15: Button
+    private lateinit var btnRelocPlus90: Button
+    private lateinit var btnRelocFlip180: Button
+    private lateinit var btnRelocSavedPoint: Button
+    private lateinit var btnRelocCancel: Button
+    private lateinit var btnRelocConfirm: Button
 
     private lateinit var btnZoomIn: Button
     private lateinit var btnZoomOut: Button
@@ -115,6 +129,11 @@ class SlamMapActivity : AppCompatActivity() {
     private var speakingEpoch: Long = 0L
     private var currentMapBitmap: Bitmap? = null
     private var latestPositions: List<ReemanSavedPosition> = emptyList()
+    private var latestWallPts: List<Pair<Float, Float>> = emptyList()
+    private var latestRobotThetaRad: Double = 0.0
+    private var telemetryTickCount: Int = 0
+    private var isMapPollInFlight: Boolean = false
+    private var isTelemetryPollInFlight: Boolean = false
     private val loopWaypoints = mutableListOf<ReemanSavedPosition>()
     private val speakingPathPoints = mutableListOf<ReemanSavedPosition>()
     private val speakingInfoPoints = mutableListOf<SpeakingInfoPoint>()
@@ -135,11 +154,49 @@ class SlamMapActivity : AppCompatActivity() {
         )
 
         bindViews()
+        applySystemWindowInsets()
         setupTopBarControls()
         setupMapCallbacks()
         setupFloatingControls()
+        setupRelocateControls()
         setupDpadControls()
         updateModeUi()
+    }
+
+    private fun applySystemWindowInsets() {
+        val root = findViewById<View>(R.id.slamMapRoot)
+        val topBar = findViewById<View>(R.id.slamTopBar)
+        val mapContainer = findViewById<View>(R.id.slamMapContainer)
+
+        val topBarBaseLeft = topBar.paddingLeft
+        val topBarBaseTop = topBar.paddingTop
+        val topBarBaseRight = topBar.paddingRight
+        val topBarBaseBottom = topBar.paddingBottom
+
+        val containerBaseLeft = mapContainer.paddingLeft
+        val containerBaseTop = mapContainer.paddingTop
+        val containerBaseRight = mapContainer.paddingRight
+        val containerBaseBottom = mapContainer.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            topBar.setPadding(
+                topBarBaseLeft + bars.left,
+                topBarBaseTop + bars.top,
+                topBarBaseRight + bars.right,
+                topBarBaseBottom
+            )
+            mapContainer.setPadding(
+                containerBaseLeft + bars.left,
+                containerBaseTop,
+                containerBaseRight + bars.right,
+                containerBaseBottom + bars.bottom
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 
     override fun onStart() {
@@ -198,10 +255,21 @@ class SlamMapActivity : AppCompatActivity() {
         tvBattery = findViewById(R.id.tvSlamBattery)
         btnModeToggle = findViewById(R.id.btnSlamModeToggle)
         btnSaveMap = findViewById(R.id.btnSlamSaveMap)
+        btnMaps = findViewById(R.id.btnSlamMaps)
         btnList = findViewById(R.id.btnSlamList)
         btnEStop = findViewById(R.id.btnSlamEStop)
         slamMapView = findViewById(R.id.slamMapView)
         tvStatus = findViewById(R.id.tvSlamStatus)
+
+        layoutRelocateBar = findViewById(R.id.layoutRelocateBar)
+        tvRelocateHeading = findViewById(R.id.tvRelocateHeading)
+        btnRelocMinus15 = findViewById(R.id.btnRelocMinus15)
+        btnRelocPlus15 = findViewById(R.id.btnRelocPlus15)
+        btnRelocPlus90 = findViewById(R.id.btnRelocPlus90)
+        btnRelocFlip180 = findViewById(R.id.btnRelocFlip180)
+        btnRelocSavedPoint = findViewById(R.id.btnRelocSavedPoint)
+        btnRelocCancel = findViewById(R.id.btnRelocCancel)
+        btnRelocConfirm = findViewById(R.id.btnRelocConfirm)
 
         btnZoomIn = findViewById(R.id.btnZoomIn)
         btnZoomOut = findViewById(R.id.btnZoomOut)
@@ -231,8 +299,7 @@ class SlamMapActivity : AppCompatActivity() {
         btnModeToggle.setOnClickListener {
             val targetMode = if (isBuildMode) MODE_NAVIGATION else MODE_BUILD_MAP
             val targetLabel = if (targetMode == MODE_BUILD_MAP) "Build Map" else "Navi Mode"
-            tvStatus.text = "Switching to $targetLabel..."
-            lifecycleScope.launch {
+            runActionButton(btnModeToggle, "Switching to $targetLabel...") {
                 val res = robotController.setReemanMode(targetMode)
                 if (res.isSuccess) {
                     isBuildMode = (targetMode == MODE_BUILD_MAP)
@@ -247,36 +314,224 @@ class SlamMapActivity : AppCompatActivity() {
         }
 
         btnSaveMap.setOnClickListener {
-            if (!isBuildMode) {
-                tvStatus.text = "Switch to Build Map mode first, drive around, then tap Save Map"
-                Toast.makeText(
-                    this@SlamMapActivity,
-                    "Tap 'Switch: Build' first, drive to map, then tap Save Map.",
-                    Toast.LENGTH_LONG
-                ).show()
-                return@setOnClickListener
-            }
-            tvStatus.text = "Saving generated map..."
             lifecycleScope.launch {
-                val res = robotController.saveReemanMap()
-                if (res.isSuccess) {
-                    isBuildMode = false
+                val liveMode = robotController.fetchReemanMode().getOrNull()
+                if (liveMode != null) {
+                    isBuildMode = (liveMode == MODE_BUILD_MAP)
                     updateModeUi()
-                    tvStatus.text = "Map saved! Switched back to Navi Mode"
-                    Toast.makeText(this@SlamMapActivity, "SLAM map saved", Toast.LENGTH_SHORT).show()
-                    pollMapOnce()
-                    pollTelemetryOnce()
+                }
+                if (!isBuildMode) {
+                    AlertDialog.Builder(this@SlamMapActivity)
+                        .setTitle("Not in Build Map Mode")
+                        .setMessage("You are currently in Navi Mode. Switch to Build Map mode first, or save the active map as-is with a name?")
+                        .setPositiveButton("Save Anyway") { _, _ -> showSaveNamedMapDialog() }
+                        .setNeutralButton("Switch to Build") { _, _ -> btnModeToggle.performClick() }
+                        .setNegativeButton("Cancel", null)
+                        .show()
                 } else {
-                    val err = res.exceptionOrNull()?.message ?: "unreachable"
-                    tvStatus.text = "Save map failed: $err"
-                    Toast.makeText(this@SlamMapActivity, "Save map failed: $err", Toast.LENGTH_SHORT).show()
+                    showSaveNamedMapDialog()
                 }
             }
         }
 
+        btnMaps.setOnClickListener { showSavedMapsDialog() }
+
         btnList.setOnClickListener { showCalibrationListDialog() }
 
         btnEStop.setOnClickListener { triggerEmergencyStop() }
+    }
+
+    private fun runActionButton(button: Button, busyText: String, action: suspend () -> Unit) {
+        tvStatus.text = busyText
+        button.isEnabled = false
+        button.alpha = 0.6f
+        lifecycleScope.launch {
+            try {
+                action()
+            } finally {
+                button.isEnabled = true
+                button.alpha = 1f
+            }
+        }
+    }
+
+    private fun showSaveNamedMapDialog() {
+        val input = EditText(this).apply {
+            hint = "e.g. AI Lab 4"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Save SLAM Map")
+            .setMessage("Give this map a friendly name. It will be saved on the robot and backed up to your PC.")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val mapName = input.text?.toString()?.trim().orEmpty()
+                if (mapName.isEmpty()) {
+                    Toast.makeText(this, "Please enter a map name", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                runActionButton(btnSaveMap, "Saving map \"$mapName\"...") {
+                    val res = robotController.saveNamedReemanMap(mapName)
+                    if (res.isSuccess) {
+                        isBuildMode = false
+                        updateModeUi()
+                        tvStatus.text = "Saved \"$mapName\" (robot + PC backup)"
+                        Toast.makeText(
+                            this@SlamMapActivity,
+                            "Saved \"$mapName\"",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        pollMapOnce()
+                        pollTelemetryOnce()
+                    } else {
+                        val err = res.exceptionOrNull()?.message ?: "unreachable"
+                        tvStatus.text = "Save map failed: $err"
+                        Toast.makeText(
+                            this@SlamMapActivity,
+                            "Save map failed: $err",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showSavedMapsDialog() {
+        tvStatus.text = "Loading saved maps..."
+        lifecycleScope.launch {
+            val res = robotController.fetchReemanMaps()
+            if (res.isFailure) {
+                val err = res.exceptionOrNull()?.message ?: "backend unreachable"
+                tvStatus.text = "Maps load failed: $err"
+                Toast.makeText(this@SlamMapActivity, "Failed to load maps: $err", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val maps = res.getOrDefault(emptyList())
+            if (maps.isEmpty()) {
+                tvStatus.text = "No saved maps found"
+                AlertDialog.Builder(this@SlamMapActivity)
+                    .setTitle("Saved Maps")
+                    .setMessage("No maps saved yet. Switch to Build Map, drive around, then tap Save Map.")
+                    .setPositiveButton("OK", null)
+                    .show()
+                return@launch
+            }
+            val labels = maps.map { map ->
+                buildString {
+                    append(map.displayName())
+                    if (map.isActive) append("  [ACTIVE]")
+                    append("\n")
+                    if (map.width > 0 && map.height > 0) {
+                        append("${map.width}×${map.height} • ")
+                    }
+                    append(
+                        when {
+                            map.source == "both" -> "Robot + PC Backup"
+                            map.source == "backup" -> "PC Backup only"
+                            else -> "Robot"
+                        }
+                    )
+                }
+            }.toTypedArray()
+            tvStatus.text = "Loaded ${maps.size} saved maps"
+            AlertDialog.Builder(this@SlamMapActivity)
+                .setTitle("Saved SLAM Maps (${maps.size})")
+                .setItems(labels) { _, idx ->
+                    showSavedMapActionsDialog(maps[idx])
+                }
+                .setNegativeButton("Close", null)
+                .show()
+        }
+    }
+
+    private fun showSavedMapActionsDialog(map: ReemanSavedMap) {
+        val actions = arrayOf("Apply Map on Robot", "Rename Map", "Delete Map")
+        AlertDialog.Builder(this)
+            .setTitle(map.displayName())
+            .setItems(actions) { _, idx ->
+                when (idx) {
+                    0 -> {
+                        tvStatus.text = "Applying \"${map.displayName()}\"..."
+                        lifecycleScope.launch {
+                            val res = robotController.applyReemanMap(map.id)
+                            if (res.isSuccess) {
+                                tvStatus.text = "Applied map \"${map.displayName()}\""
+                                Toast.makeText(
+                                    this@SlamMapActivity,
+                                    "Loaded \"${map.displayName()}\"",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                pollMapOnce()
+                                pollTelemetryOnce()
+                            } else {
+                                val err = res.exceptionOrNull()?.message ?: "failed"
+                                tvStatus.text = "Apply failed: $err"
+                                Toast.makeText(this@SlamMapActivity, "Apply failed: $err", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    1 -> {
+                        val input = EditText(this).apply {
+                            setText(map.alias)
+                            hint = "New map name (e.g. AI Lab 2)"
+                            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+                        }
+                        AlertDialog.Builder(this)
+                            .setTitle("Rename \"${map.displayName()}\"")
+                            .setView(input)
+                            .setPositiveButton("Rename") { _, _ ->
+                                val newName = input.text?.toString()?.trim().orEmpty()
+                                if (newName.isEmpty()) {
+                                    Toast.makeText(this, "Name cannot be empty", Toast.LENGTH_SHORT).show()
+                                    return@setPositiveButton
+                                }
+                                lifecycleScope.launch {
+                                    val res = robotController.renameReemanMap(map.id, newName)
+                                    if (res.isSuccess) {
+                                        tvStatus.text = "Renamed to \"$newName\""
+                                        Toast.makeText(this@SlamMapActivity, "Renamed to \"$newName\"", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        val err = res.exceptionOrNull()?.message ?: "failed"
+                                        tvStatus.text = "Rename failed: $err"
+                                    }
+                                }
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                    2 -> {
+                        val cbDeleteBackup = CheckBox(this).apply {
+                            text = "Also delete PC backup copy"
+                            isChecked = false
+                        }
+                        AlertDialog.Builder(this)
+                            .setTitle("Delete \"${map.displayName()}\"?")
+                            .setMessage("This removes the map from the robot.")
+                            .apply { if (map.hasBackup) setView(cbDeleteBackup) }
+                            .setPositiveButton("Delete") { _, _ ->
+                                lifecycleScope.launch {
+                                    val res = robotController.deleteReemanMap(
+                                        map.id,
+                                        deleteBackup = cbDeleteBackup.isChecked
+                                    )
+                                    if (res.isSuccess) {
+                                        tvStatus.text = "Deleted \"${map.displayName()}\""
+                                        Toast.makeText(this@SlamMapActivity, "Map deleted", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        val err = res.exceptionOrNull()?.message ?: "failed"
+                                        tvStatus.text = "Delete failed: $err"
+                                    }
+                                }
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun updateModeUi() {
@@ -308,16 +563,14 @@ class SlamMapActivity : AppCompatActivity() {
                 }
                 TapActionMode.SAVE_POINT -> showSavePointDialog(wx, wy)
                 TapActionMode.RELOCATE -> {
-                    tvStatus.text = String.format(Locale.US, "Relocating to (%.2f, %.2f)...", wx, wy)
-                    lifecycleScope.launch {
-                        val res = robotController.relocateReemanPose(wx, wy, 0.0)
-                        if (res.isSuccess) {
-                            tvStatus.text = String.format(Locale.US, "Relocated to (%.2f, %.2f)", wx, wy)
-                        } else {
-                            val err = res.exceptionOrNull()?.message ?: "unreachable"
-                            tvStatus.text = "Relocate failed: $err"
-                        }
-                    }
+                    slamMapView.setRelocatePreview(wx.toFloat(), wy.toFloat(), latestRobotThetaRad)
+                    showRelocateBar(latestRobotThetaRad)
+                    tvStatus.text = String.format(
+                        Locale.US,
+                        "Relocate preview (%.2f, %.2f) — drag arrow or Confirm",
+                        wx,
+                        wy
+                    )
                 }
                 TapActionMode.ADD_LOOP_POINT -> {
                     val wp = ReemanSavedPosition(
@@ -398,6 +651,13 @@ class SlamMapActivity : AppCompatActivity() {
                 R.id.rbSpeakingPathPoint -> TapActionMode.SPEAKING_PATH_POINT
                 R.id.rbSpeakingInfoPoint -> TapActionMode.SPEAKING_INFO_POINT
                 else -> TapActionMode.DROP_AND_GO
+            }
+            val inRelocate = (tapActionMode == TapActionMode.RELOCATE)
+            slamMapView.isRelocateDragEnabled = inRelocate
+            if (!inRelocate) {
+                clearRelocatePreview()
+            } else {
+                tvStatus.text = "Tap map to place robot, drag arrow to set direction"
             }
         }
 
@@ -626,63 +886,170 @@ class SlamMapActivity : AppCompatActivity() {
         telemetryPollingJob = null
     }
 
-    private suspend fun pollMapOnce() {
-        val mapRes = robotController.fetchReemanMap()
-        val meta = mapRes.getOrNull()
-        if (meta == null) {
-            if (currentMapBitmap == null) {
-                val err = mapRes.exceptionOrNull()?.message ?: "map unavailable"
-                tvStatus.text = "Waiting for map ($err)"
-            }
-            return
+    private fun setupRelocateControls() {
+        slamMapView.onRelocateHeadingChanged = { thetaRad ->
+            updateRelocateHeadingLabel(thetaRad)
         }
-
-        val decodedBitmap = withContext(Dispatchers.IO) {
-            val cleanBase64 = ReemanMapProjection.stripDataUriPrefix(meta.imageBase64)
-            if (cleanBase64.isBlank()) return@withContext null
-            runCatching {
-                val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            }.getOrNull()
+        val nudge: (Double) -> Unit = nudge@{ deltaDeg ->
+            val preview = slamMapView.getRelocatePreview() ?: return@nudge
+            val newTheta = SlamMapGestureMath.normalizeAngleRad(preview.third + Math.toRadians(deltaDeg))
+            slamMapView.setRelocatePreview(preview.first, preview.second, newTheta)
+            updateRelocateHeadingLabel(newTheta)
         }
-
-        if (decodedBitmap != null) {
-            val previousBitmap = currentMapBitmap
-            currentMapBitmap = decodedBitmap
-            slamMapView.updateMapBitmap(decodedBitmap, meta)
-            if (previousBitmap != null && previousBitmap !== decodedBitmap && !previousBitmap.isRecycled) {
-                previousBitmap.recycle()
+        btnRelocMinus15.setOnClickListener { nudge(-15.0) }
+        btnRelocPlus15.setOnClickListener { nudge(15.0) }
+        btnRelocPlus90.setOnClickListener { nudge(90.0) }
+        btnRelocFlip180.setOnClickListener { nudge(180.0) }
+        btnRelocCancel.setOnClickListener {
+            clearRelocatePreview()
+            tvStatus.text = "Relocate canceled"
+        }
+        btnRelocSavedPoint.setOnClickListener {
+            if (latestPositions.isEmpty()) {
+                Toast.makeText(this, "No saved positions yet", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
             }
-            if (tvStatus.text.startsWith("Loading map") || tvStatus.text.startsWith("Waiting for map")) {
-                tvStatus.text = String.format(
-                    Locale.US,
-                    "Map %dx%d • %.3fm/px",
-                    meta.width,
-                    meta.height,
-                    meta.resolutionMPerPx
-                )
+            val names = latestPositions.map {
+                String.format(Locale.US, "%s (%.2f, %.2f, %.0f°)", it.name, it.x, it.y, it.thetaDeg)
+            }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("Relocate to Saved Point")
+                .setItems(names) { _, idx ->
+                    val pos = latestPositions[idx]
+                    val thetaRad = Math.toRadians(pos.thetaDeg)
+                    slamMapView.setRelocatePreview(pos.x.toFloat(), pos.y.toFloat(), thetaRad)
+                    showRelocateBar(thetaRad)
+                    tvStatus.text = "Previewing ${pos.name} — tap Confirm to relocate"
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        btnRelocConfirm.setOnClickListener {
+            val preview = slamMapView.getRelocatePreview() ?: return@setOnClickListener
+            val (wx, wy, thetaRad) = preview
+            runActionButton(
+                btnRelocConfirm,
+                String.format(Locale.US, "Relocating to (%.2f, %.2f, %.0f°)...", wx, wy, Math.toDegrees(thetaRad))
+            ) {
+                val res = robotController.relocateReemanPose(wx.toDouble(), wy.toDouble(), thetaRad)
+                if (res.isSuccess) {
+                    clearRelocatePreview()
+                    tvStatus.text = String.format(
+                        Locale.US,
+                        "Relocated to (%.2f, %.2f, %.0f°)",
+                        wx,
+                        wy,
+                        Math.toDegrees(thetaRad)
+                    )
+                    Toast.makeText(this@SlamMapActivity, "Robot relocated", Toast.LENGTH_SHORT).show()
+                } else {
+                    val err = res.exceptionOrNull()?.message ?: "unreachable"
+                    tvStatus.text = "Relocate failed: $err"
+                    Toast.makeText(this@SlamMapActivity, "Relocate failed: $err", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
 
+    private fun showRelocateBar(thetaRad: Double) {
+        updateRelocateHeadingLabel(thetaRad)
+        layoutRelocateBar.visibility = View.VISIBLE
+    }
+
+    private fun updateRelocateHeadingLabel(thetaRad: Double) {
+        val deg = Math.toDegrees(SlamMapGestureMath.normalizeAngleRad(thetaRad))
+        tvRelocateHeading.text = String.format(Locale.US, "Drag arrow or nudge • Heading: %.0f°", deg)
+    }
+
+    private fun clearRelocatePreview() {
+        slamMapView.setRelocatePreview(null, null, 0.0)
+        layoutRelocateBar.visibility = View.GONE
+    }
+
+    private suspend fun pollMapOnce() {
+        if (isMapPollInFlight) return
+        isMapPollInFlight = true
+        try {
+            val mapRes = robotController.fetchReemanMap()
+            val meta = mapRes.getOrNull()
+            if (meta == null) {
+                if (currentMapBitmap == null) {
+                    val err = mapRes.exceptionOrNull()?.message ?: "map unavailable"
+                    tvStatus.text = "Waiting for map ($err)"
+                }
+                return
+            }
+
+            val decodedBitmap = withContext(Dispatchers.IO) {
+                val cleanBase64 = ReemanMapProjection.stripDataUriPrefix(meta.imageBase64)
+                if (cleanBase64.isBlank()) return@withContext null
+                runCatching {
+                    val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                }.getOrNull()
+            }
+
+            if (decodedBitmap != null) {
+                val previousBitmap = currentMapBitmap
+                currentMapBitmap = decodedBitmap
+                slamMapView.updateMapBitmap(decodedBitmap, meta)
+                if (previousBitmap != null && previousBitmap !== decodedBitmap && !previousBitmap.isRecycled) {
+                    previousBitmap.recycle()
+                }
+                if (tvStatus.text.startsWith("Loading map") || tvStatus.text.startsWith("Waiting for map")) {
+                    tvStatus.text = String.format(
+                        Locale.US,
+                        "Map %dx%d • %.3fm/px",
+                        meta.width,
+                        meta.height,
+                        meta.resolutionMPerPx
+                    )
+                }
+            }
+        } finally {
+            isMapPollInFlight = false
+        }
+    }
+
     private suspend fun pollTelemetryOnce() {
+        if (isTelemetryPollInFlight) return
+        isTelemetryPollInFlight = true
         val capturedLoopEpoch = loopEpoch
         val capturedSpeakingEpoch = speakingEpoch
+        val refreshStaticLayers = (telemetryTickCount % 3 == 0) || latestPositions.isEmpty()
+        telemetryTickCount++
+        try {
         coroutineScope {
             val poseDeferred = async(Dispatchers.IO) { robotController.fetchReemanPose() }
             val laserDeferred = async(Dispatchers.IO) { robotController.fetchReemanLaser() }
-            val wallsDeferred = async(Dispatchers.IO) { robotController.fetchReemanWalls() }
-            val positionsDeferred = async(Dispatchers.IO) { robotController.fetchReemanPositions() }
+            val wallsDeferred = if (refreshStaticLayers) {
+                async(Dispatchers.IO) { robotController.fetchReemanWalls() }
+            } else null
+            val positionsDeferred = if (refreshStaticLayers) {
+                async(Dispatchers.IO) { robotController.fetchReemanPositions() }
+            } else null
             val batteryDeferred = async(Dispatchers.IO) { robotController.fetchReemanBatteryStatus() }
             val loopDeferred = async(Dispatchers.IO) { robotController.fetchReemanLoopStatus() }
 
             val poseJson = poseDeferred.await().getOrNull()
             val laserPts = laserDeferred.await().getOrDefault(emptyList())
-            val wallPts = wallsDeferred.await().getOrDefault(emptyList())
-            val positionsRes = positionsDeferred.await()
-            val positions = positionsRes.getOrElse { latestPositions }
-            if (positionsRes.isSuccess) {
-                latestPositions = positions
+            val wallPts = if (wallsDeferred != null) {
+                val res = wallsDeferred.await()
+                if (res.isSuccess) {
+                    latestWallPts = res.getOrDefault(emptyList())
+                }
+                latestWallPts
+            } else {
+                latestWallPts
+            }
+            val positions = if (positionsDeferred != null) {
+                val positionsRes = positionsDeferred.await()
+                if (positionsRes.isSuccess) {
+                    latestPositions = positionsRes.getOrDefault(emptyList())
+                }
+                latestPositions
+            } else {
+                latestPositions
             }
 
             val poseX = poseJson?.takeIf { it.has("x") }?.optDouble("x", Double.NaN)
@@ -691,6 +1058,7 @@ class SlamMapActivity : AppCompatActivity() {
                 ?.toFloat()?.takeIf { it.isFinite() }
             val thetaRad = poseJson?.optDouble("theta", 0.0)
                 ?.toFloat()?.takeIf { it.isFinite() } ?: 0f
+            latestRobotThetaRad = thetaRad.toDouble()
 
             slamMapView.updateTelemetry(
                 poseX = poseX,
@@ -706,7 +1074,7 @@ class SlamMapActivity : AppCompatActivity() {
                 val chargeFlag = batJson.optInt("chargeFlag", 0)
                 if (battery in 0..100) {
                     val suffix = if (chargeFlag == 1) " ⚡" else ""
-                    tvBattery.text = "Battery: $battery%$suffix"
+                    tvBattery.text = "Battery: $battery%$suffix • ${robotController.activeRouteLabel()}"
                 }
             }
 
@@ -774,6 +1142,9 @@ class SlamMapActivity : AppCompatActivity() {
                 updateLoopButtonUi()
                 updateSpeakingButtonUi()
             }
+        }
+        } finally {
+            isTelemetryPollInFlight = false
         }
     }
 

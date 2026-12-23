@@ -27,8 +27,8 @@
 
             <ImageButton
                 android:id="@+id/btnSlamBack"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Back"
                 android:src="@android:drawable/ic_menu_revert"
@@ -67,21 +67,21 @@
             <Button
                 android:id="@+id/btnSlamEStop"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="40dp"
                 android:backgroundTint="#DC2626"
                 android:minWidth="0dp"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="14dp"
                 android:text="E-STOP"
                 android:textAllCaps="true"
                 android:textColor="@android:color/white"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -89,13 +89,13 @@
                 android:id="@+id/btnSlamModeToggle"
                 style="?android:attr/borderlessButtonStyle"
                 android:layout_width="0dp"
-                android:layout_height="32dp"
+                android:layout_height="40dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:backgroundTint="#334155"
                 android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="Navi / Build"
+                android:paddingHorizontal="6dp"
+                android:text="Switch: Build"
                 android:textAllCaps="false"
                 android:textColor="#38BDF8"
                 android:textSize="12sp"
@@ -105,12 +105,12 @@
                 android:id="@+id/btnSlamSaveMap"
                 style="?android:attr/borderlessButtonStyle"
                 android:layout_width="0dp"
-                android:layout_height="32dp"
+                android:layout_height="40dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:backgroundTint="#334155"
                 android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
+                android:paddingHorizontal="6dp"
                 android:text="Save Map"
                 android:textAllCaps="false"
                 android:textColor="#34D399"
@@ -118,15 +118,31 @@
                 android:textStyle="bold" />
 
             <Button
-                android:id="@+id/btnSlamList"
+                android:id="@+id/btnSlamMaps"
                 style="?android:attr/borderlessButtonStyle"
                 android:layout_width="0dp"
-                android:layout_height="32dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:backgroundTint="#334155"
                 android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
-                android:text="List"
+                android:paddingHorizontal="6dp"
+                android:text="Maps"
+                android:textAllCaps="false"
+                android:textColor="#A78BFA"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnSlamList"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:backgroundTint="#334155"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                android:text="Points"
                 android:textAllCaps="false"
                 android:textColor="#FBBF24"
                 android:textSize="12sp"
@@ -178,8 +194,8 @@
             <Button
                 android:id="@+id/btnZoomIn"
                 style="?android:attr/borderlessButtonStyle"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:padding="0dp"
@@ -191,8 +207,8 @@
             <Button
                 android:id="@+id/btnZoomOut"
                 style="?android:attr/borderlessButtonStyle"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:padding="0dp"
@@ -204,8 +220,8 @@
             <Button
                 android:id="@+id/btnZoomReset"
                 style="?android:attr/borderlessButtonStyle"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
                 android:padding="0dp"
@@ -480,6 +496,141 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Bottom-Center Floating Visual Relocate Bar -->
+        <LinearLayout
+            android:id="@+id/layoutRelocateBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="12dp"
+            android:background="#E60F172A"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="8dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvRelocateHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:text="Drag arrow or nudge • Heading: 0°"
+                android:textColor="#22D3EE"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnRelocMinus15"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:backgroundTint="#334155"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="-15°"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnRelocPlus15"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="4dp"
+                    android:backgroundTint="#334155"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="+15°"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnRelocPlus90"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="4dp"
+                    android:backgroundTint="#334155"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="+90°"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnRelocFlip180"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="4dp"
+                    android:backgroundTint="#334155"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="180°"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnRelocSavedPoint"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:backgroundTint="#334155"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="Saved Pt"
+                    android:textAllCaps="false"
+                    android:textColor="#FBBF24"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnRelocCancel"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="#475569"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:text="Cancel"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnRelocConfirm"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="#0891B2"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="Confirm"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
         <!-- Bottom-Right Compact D-Pad -->
         <GridLayout
             android:id="@+id/layoutSlamDpad"
@@ -493,14 +644,14 @@
             android:rowCount="3">
 
             <Space
-                android:layout_width="40dp"
-                android:layout_height="40dp" />
+                android:layout_width="42dp"
+                android:layout_height="42dp" />
 
             <Button
                 android:id="@+id/btnDpadUp"
                 style="?android:attr/borderlessButtonStyle"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:backgroundTint="#334155"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
@@ -510,14 +661,14 @@
                 android:textSize="16sp" />
 
             <Space
-                android:layout_width="40dp"
-                android:layout_height="40dp" />
+                android:layout_width="42dp"
+                android:layout_height="42dp" />
 
             <Button
                 android:id="@+id/btnDpadLeft"
                 style="?android:attr/borderlessButtonStyle"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:backgroundTint="#334155"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
@@ -527,14 +678,14 @@
                 android:textSize="16sp" />
 
             <Space
-                android:layout_width="40dp"
-                android:layout_height="40dp" />
+                android:layout_width="42dp"
+                android:layout_height="42dp" />
 
             <Button
                 android:id="@+id/btnDpadRight"
                 style="?android:attr/borderlessButtonStyle"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:backgroundTint="#334155"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
@@ -544,14 +695,14 @@
                 android:textSize="16sp" />
 
             <Space
-                android:layout_width="40dp"
-                android:layout_height="40dp" />
+                android:layout_width="42dp"
+                android:layout_height="42dp" />
 
             <Button
                 android:id="@+id/btnDpadDown"
                 style="?android:attr/borderlessButtonStyle"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:backgroundTint="#334155"
                 android:minWidth="0dp"
                 android:minHeight="0dp"
@@ -561,8 +712,8 @@
                 android:textSize="16sp" />
 
             <Space
-                android:layout_width="40dp"
-                android:layout_height="40dp" />
+                android:layout_width="42dp"
+                android:layout_height="42dp" />
         </GridLayout>
     </FrameLayout>
 
