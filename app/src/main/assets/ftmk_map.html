@@ -3525,6 +3525,9 @@
     window.onload = () => {
       applyTransform();
       setRouteMode(state.routeMode);
+      if (window.__QR_SHARE_STATE__ && window.__QR_SHARE_STATE__.expired) {
+        return;
+      }
       if (window.__PENDING_NAV_PAIR) {
         window.navigateBetweenFacilities(window.__PENDING_NAV_PAIR.start, window.__PENDING_NAV_PAIR.dest);
       } else if (window.__PENDING_NAV_QUERY) {
@@ -3533,6 +3536,201 @@
         selectRoom("A2_E2_2", true);
       }
     };
+  </script>
+
+  <!-- Public QR Share: 30-minute countdown pill & blocking expired overlay (hidden unless ?exp= is present) -->
+  <style>
+    #qrShareCountdown {
+      position: fixed;
+      right: 12px;
+      bottom: 14px;
+      z-index: 90;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    #qrShareCountdown.qr-visible { display: inline-flex; }
+    #qrShareCountdown.qr-warning {
+      border-color: rgba(245, 158, 11, 0.85);
+      color: #fde68a;
+    }
+    #qrShareExpiredOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(15, 23, 42, 0.98);
+      color: #f8fafc;
+      text-align: center;
+    }
+    #qrShareExpiredOverlay.qr-visible { display: flex; }
+    .qr-expired-card {
+      max-width: 380px;
+      width: 100%;
+      background: #1e293b;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 18px;
+      padding: 28px 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .qr-expired-icon { font-size: 40px; margin-bottom: 10px; }
+    .qr-expired-title { font-size: 20px; font-weight: 800; margin: 0 0 8px; color: #f8fafc; }
+    .qr-expired-msg { font-size: 14px; line-height: 1.5; margin: 0; color: #cbd5e1; }
+  </style>
+
+  <div id="qrShareCountdown" aria-live="polite">
+    <span>⏱</span>
+    <span id="qrShareCountdownText">Expires in 30:00</span>
+  </div>
+
+  <div id="qrShareExpiredOverlay" role="alert">
+    <div class="qr-expired-card">
+      <div class="qr-expired-icon">🔒</div>
+      <h2 class="qr-expired-title">Link Expired</h2>
+      <p class="qr-expired-msg">For your safety, this 3D map link is only valid for 30 minutes. Please ask the robot for a new QR code.</p>
+    </div>
+  </div>
+
+  <script id="qr-share-controller">
+    (function () {
+      function parseQrShareParams(search, nowMs) {
+        const params = new URLSearchParams(search || "");
+        const hasExp = params.has("exp");
+        const start = (params.get("start") || "").trim();
+        const dest = (params.get("dest") || "").trim();
+
+        if (!hasExp) {
+          return {
+            active: false,
+            expired: false,
+            start: start,
+            dest: dest,
+            exp: null,
+            remainingMs: 0
+          };
+        }
+
+        const rawExp = (params.get("exp") || "").trim();
+        const strictDigits = /^\d+$/.test(rawExp);
+        const exp = strictDigits ? Number(rawExp) : NaN;
+        const now = typeof nowMs === "number" ? nowMs : Date.now();
+
+        if (!strictDigits || !isFinite(exp) || exp <= 0 || now >= exp) {
+          return {
+            active: true,
+            expired: true,
+            start: start,
+            dest: dest,
+            exp: isFinite(exp) && exp > 0 ? exp : null,
+            remainingMs: 0
+          };
+        }
+
+        return {
+          active: true,
+          expired: false,
+          start: start,
+          dest: dest,
+          exp: exp,
+          remainingMs: exp - now
+        };
+      }
+
+      function formatQrRemaining(remainingMs) {
+        const totalSec = Math.max(0, Math.floor((remainingMs || 0) / 1000));
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        const mm = String(mins).padStart(2, "0");
+        const ss = String(secs).padStart(2, "0");
+        return mm + ":" + ss;
+      }
+
+      window.parseQrShareParams = parseQrShareParams;
+      window.formatQrRemaining = formatQrRemaining;
+
+      const shareState = parseQrShareParams(window.location ? window.location.search : "", Date.now());
+      window.__QR_SHARE_STATE__ = shareState;
+
+      if (shareState.start && shareState.dest) {
+        window.__PENDING_NAV_PAIR = { start: shareState.start, dest: shareState.dest };
+      } else if (shareState.dest) {
+        window.__PENDING_NAV_QUERY = shareState.dest;
+      }
+
+      if (!shareState.active) {
+        return;
+      }
+
+      const countdownEl = document.getElementById("qrShareCountdown");
+      const countdownTextEl = document.getElementById("qrShareCountdownText");
+      const overlayEl = document.getElementById("qrShareExpiredOverlay");
+      const mapViewportEl = document.getElementById("mapViewport");
+      let timerId = null;
+
+      function lockExpiredView() {
+        shareState.expired = true;
+        if (timerId !== null) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+        if (countdownEl) {
+          countdownEl.classList.remove("qr-visible");
+        }
+        if (mapViewportEl) {
+          mapViewportEl.style.visibility = "hidden";
+          mapViewportEl.style.pointerEvents = "none";
+        }
+        if (overlayEl) {
+          overlayEl.classList.add("qr-visible");
+        }
+        try {
+          window.close();
+        } catch (e) {}
+      }
+
+      function updateCountdown() {
+        const remaining = shareState.exp - Date.now();
+        if (remaining <= 0) {
+          lockExpiredView();
+          return;
+        }
+        if (countdownTextEl) {
+          countdownTextEl.textContent = "Expires in " + formatQrRemaining(remaining);
+        }
+        if (countdownEl) {
+          countdownEl.classList.add("qr-visible");
+          if (remaining <= 5 * 60 * 1000) {
+            countdownEl.classList.add("qr-warning");
+          }
+        }
+      }
+
+      if (shareState.expired) {
+        lockExpiredView();
+        return;
+      }
+
+      updateCountdown();
+      timerId = setInterval(updateCountdown, 1000);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) {
+          updateCountdown();
+        }
+      });
+    })();
   </script>
 </body>
 </html>

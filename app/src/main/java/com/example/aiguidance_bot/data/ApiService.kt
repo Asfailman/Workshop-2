@@ -3,8 +3,12 @@ package com.example.aiguidance_bot.data
 import com.example.aiguidance_bot.BuildConfig
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -12,9 +16,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 class ApiService {
 
@@ -94,6 +101,31 @@ class ApiService {
 
     suspend fun sendMessage(prompt: String): String = sendMessageDetailed(prompt).reply
 
+    private suspend fun OkHttpClient.executeCancellable(request: Request): Response =
+        suspendCancellableCoroutine { cont ->
+            val call = newCall(request)
+            cont.invokeOnCancellation {
+                try {
+                    call.cancel()
+                } catch (_: Exception) {}
+            }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) {
+                        cont.resumeWithException(e)
+                    }
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    if (cont.isActive) {
+                        cont.resume(response)
+                    } else {
+                        response.close()
+                    }
+                }
+            })
+        }
+
     suspend fun sendMessageDetailed(
         prompt: String,
         language: String = "auto"
@@ -118,7 +150,7 @@ class ApiService {
                     .post(body)
                     .build()
 
-                client.newCall(request).execute().use { response ->
+                client.executeCancellable(request).use { response ->
                     val responseBody = response.body?.string()
                         ?: throw IOException("Empty response body")
 
@@ -133,6 +165,8 @@ class ApiService {
                         AssistantQueryResponse::class.java
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 LocalFallbackResponder.buildFallbackResponse(prompt, e.message)
             }
@@ -192,7 +226,7 @@ class ApiService {
                     .build()
 
                 val activeClient = if (isPreview) previewClient else client
-                activeClient.newCall(request).execute().use { response ->
+                activeClient.executeCancellable(request).use { response ->
                     val responseBody = response.body?.string()
                         ?: throw IOException("Empty response body from voice STT")
                     if (!response.isSuccessful) {
@@ -200,6 +234,8 @@ class ApiService {
                     }
                     gson.fromJson(responseBody, AssistantVoiceResponse::class.java)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AssistantVoiceResponse(
                     reply = "Voice recognition error: ${e.message}",

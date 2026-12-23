@@ -20,6 +20,7 @@ import com.example.aiguidance_bot.telemetry.DamanRobotController
 import com.example.aiguidance_bot.telemetry.DamanWaypointPlanner
 import com.example.aiguidance_bot.telemetry.PatrolMapPoint
 import com.example.aiguidance_bot.telemetry.RobotNavigationBridge
+import com.example.aiguidance_bot.utils.MapShareQrHelper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -88,6 +89,13 @@ class InteractiveMapActivity : AppCompatActivity() {
         tvSimStatus.text = "$modeLabel Mode: Ready (select a route)"
 
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<Button>(R.id.btnMapQr).setOnClickListener {
+            MapShareQrHelper.showQrDialog(
+                context = this,
+                startName = intent.getStringExtra("START_NAME"),
+                destinationName = intent.getStringExtra("DESTINATION_NAME")
+            )
+        }
         btnSimulateDispatch.setOnClickListener { dispatchPlannedRoute(modeLabel) }
 
         val cardIdleTimer = findViewById<View>(R.id.cardIdleTimer)

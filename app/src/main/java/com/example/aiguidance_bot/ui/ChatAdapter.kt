@@ -17,6 +17,7 @@ import com.example.aiguidance_bot.R
 import com.example.aiguidance_bot.data.ChatMessage
 import com.example.aiguidance_bot.data.DirectionStep
 import com.example.aiguidance_bot.data.Sender
+import com.example.aiguidance_bot.utils.MapShareQrHelper
 import com.example.aiguidance_bot.utils.MarkdownTextFormatter
 import com.example.aiguidance_bot.utils.StepPreviewHelper
 import com.google.android.material.card.MaterialCardView
@@ -104,7 +105,9 @@ class ChatAdapter(
     ) : RecyclerView.ViewHolder(itemView) {
         private val tvMessage: TextView = itemView.findViewById(R.id.tvAiMessage)
         private val tvTimestamp: TextView = itemView.findViewById(R.id.tvAiTimestamp)
+        private val llMapActions: LinearLayout = itemView.findViewById(R.id.llMapActions)
         private val btnViewMap: Button = itemView.findViewById(R.id.btnViewMap)
+        private val btnQrMap: Button = itemView.findViewById(R.id.btnQrMap)
 
         private val cardDirectionStepperContainer: View = itemView.findViewById(R.id.cardDirectionStepperContainer)
         private val layoutDirectionStepper: LinearLayout = itemView.findViewById(R.id.layoutDirectionStepper)
@@ -146,11 +149,12 @@ class ChatAdapter(
                 llDirectionNodes.removeAllViews()
             }
 
-            btnViewMap.visibility = View.GONE
+            llMapActions.visibility = View.GONE
             btnViewMap.setOnClickListener(null)
+            btnQrMap.setOnClickListener(null)
 
             if (message.roomId != null) {
-                btnViewMap.visibility = View.VISIBLE
+                llMapActions.visibility = View.VISIBLE
                 btnViewMap.setOnClickListener {
                     val context = itemView.context
                     val intent = Intent(context, InteractiveMapActivity::class.java).apply {
@@ -160,6 +164,13 @@ class ChatAdapter(
                         putExtra("DESTINATION_NAME", message.roomName)
                     }
                     context.startActivity(intent)
+                }
+                btnQrMap.setOnClickListener {
+                    MapShareQrHelper.showQrDialog(
+                        context = itemView.context,
+                        startName = message.startRoomName,
+                        destinationName = message.roomName
+                    )
                 }
             }
         }

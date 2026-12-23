@@ -204,6 +204,12 @@ Quick Swagger test on `POST /api/v1/assistant/query`:
      # robotSimulationMode=true
      ```
    - *(Optional)* Set `robotCameraUrl=` (defaults to runtime **URL** dialog in the Admin app pointing to `http://<TABLET_IP>:8090/video_feed`) and `speechLocale=en-US`.
+   - **Public 3D Map URL (`publicMapUrl`) for QR Code Sharing** (30-minute expiring web link):
+     1. In GitHub, open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. (The workflow [`.github/workflows/deploy-map-pages.yml`](.github/workflows/deploy-map-pages.yml) publishes [`app/src/main/assets/ftmk_map.html`](app/src/main/assets/ftmk_map.html) and `ftmk_map.geojson` automatically on push to `main`.)
+     2. Set your GitHub Pages URL in `gradle.properties`:
+        ```properties
+        publicMapUrl=https://<username>.github.io/<repo>/
+        ```
 3. **Build & Test from Command Line** (or select `userDebug` / `adminDebug` in Android Studio Build Variants):
    ```powershell
    $env:JAVA_HOME = "C:\Users\user\.jdks\jbr-21.0.11"

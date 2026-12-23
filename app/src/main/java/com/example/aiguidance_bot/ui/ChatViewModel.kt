@@ -12,6 +12,8 @@ import com.example.aiguidance_bot.data.DirectionStep
 import com.example.aiguidance_bot.data.FtmkLocationDatabase
 import com.example.aiguidance_bot.data.Sender
 import com.example.aiguidance_bot.utils.CampusSpeechCorrector
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -31,6 +33,20 @@ class ChatViewModel(
     val isBackendOnline: LiveData<Boolean?> get() = _isBackendOnline
 
     var preferredLanguage: String = "auto"
+
+    private var activeRequestJob: Job? = null
+
+    fun stopGeneration() {
+        val hadActive = activeRequestJob != null || _isLoading.value == true
+        if (!hadActive) return
+        val jobToCancel = activeRequestJob
+        activeRequestJob = null
+        jobToCancel?.cancel()
+        _isLoading.value = false
+        val updatedList = _messages.value ?: mutableListOf()
+        updatedList.add(ChatMessage(text = "Response stopped.", sender = Sender.AI))
+        _messages.value = updatedList
+    }
 
     fun refreshBackendHealth() {
         viewModelScope.launch {
@@ -150,12 +166,14 @@ class ChatViewModel(
     fun sendMessage(text: String) {
         if (text.isBlank()) return
 
+        activeRequestJob?.cancel()
         val currentList = _messages.value ?: mutableListOf()
         currentList.add(ChatMessage(text = text, sender = Sender.USER))
         _messages.value = currentList
         _isLoading.value = true
 
-        viewModelScope.launch {
+        lateinit var currentJob: Job
+        currentJob = viewModelScope.launch {
             try {
                 val aiResponse = repository.getAiResponseDetailed(text, language = preferredLanguage)
                 _isBackendOnline.value = aiResponse.intent != "offline_fallback"
@@ -164,10 +182,16 @@ class ChatViewModel(
                 val updatedList = _messages.value ?: mutableListOf()
                 updatedList.add(aiMsg)
                 _messages.value = updatedList
+            } catch (e: CancellationException) {
+                throw e
             } finally {
-                _isLoading.value = false
+                if (activeRequestJob === currentJob) {
+                    activeRequestJob = null
+                    _isLoading.value = false
+                }
             }
         }
+        activeRequestJob = currentJob
     }
 
     suspend fun previewVoiceAudio(wavBytes: ByteArray): String {
@@ -181,9 +205,11 @@ class ChatViewModel(
      * 2) POST /api/v1/assistant/query -> AI/Navigation guidance reply
      */
     fun sendVoiceAudio(audioFile: File, onFinished: (() -> Unit)? = null) {
+        activeRequestJob?.cancel()
         _isLoading.value = true
 
-        viewModelScope.launch {
+        lateinit var currentJob: Job
+        currentJob = viewModelScope.launch {
             try {
                 // Step 1 (API 1): Transcribe voice using Whisper via /chat/voice
                 val sttResponse = repository.sendVoiceAudio(
@@ -220,13 +246,19 @@ class ChatViewModel(
                 val finalList = _messages.value ?: mutableListOf()
                 finalList.add(aiMsg)
                 _messages.value = finalList
+            } catch (e: CancellationException) {
+                throw e
             } finally {
-                _isLoading.value = false
+                if (activeRequestJob === currentJob) {
+                    activeRequestJob = null
+                    _isLoading.value = false
+                }
                 try {
                     if (audioFile.exists()) audioFile.delete()
                 } catch (_: Exception) {}
                 onFinished?.invoke()
             }
         }
+        activeRequestJob = currentJob
     }
 }

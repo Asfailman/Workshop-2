@@ -445,6 +445,68 @@ class CampusNLP:
         s = re.sub(r'\b([a-z]{1,20})\s+\1\b', r'\1', s)
         return re.sub(r'\s+', ' ', s).strip()
 
+    _COMMON_SHORT_WORDS: Set[str] = {
+        "the", "ai", "is", "are", "was", "to", "in", "at", "on", "of", "for", "from",
+        "with", "by", "as", "an", "my", "me", "we", "you", "it", "this", "that", "and",
+        "or", "but", "not", "no", "yes", "go", "get", "find", "show", "tell", "take",
+        "where", "what", "when", "which", "who", "how", "can", "could", "will", "do",
+        "lab", "labs", "room", "hall", "lobby", "floor", "level", "block", "lift",
+        "stairs", "toilet", "surau", "food", "cafe", "library", "faix", "utem", "ftmk",
+        "bk", "dk", "di", "ke", "dari", "dan", "ini", "itu", "ada", "nak", "saya",
+        "mana", "boleh", "tolong", "tandas", "bilik", "kuliah", "dewan", "makmal",
+    }
+
+    @classmethod
+    def repair_split_words(cls, text: str) -> str:
+        """
+        Repairs misplaced-space typos across adjacent alphabetic words
+        (e.g., 'th eai' -> 'the ai') without touching already valid pairs.
+        """
+        if not text:
+            return ""
+        domain_vocab, _ = cls.get_domain_vocabulary()
+        vocab = set(domain_vocab) | cls._COMMON_SHORT_WORDS
+
+        tokens = text.split()
+        if len(tokens) < 2:
+            return text
+
+        out: List[str] = []
+        i = 0
+        while i < len(tokens):
+            if i < len(tokens) - 1:
+                a = tokens[i]
+                b = tokens[i + 1]
+                a_low = a.lower()
+                b_low = b.lower()
+                if (
+                    a_low.isalpha()
+                    and b_low.isalpha()
+                    and not (a_low in vocab and b_low in vocab)
+                ):
+                    combined = a_low + b_low
+                    orig_split = len(a_low)
+                    if len(combined) >= 4:
+                        splits = sorted(
+                            (k for k in range(2, len(combined) - 1) if k != orig_split),
+                            key=lambda k: abs(k - orig_split),
+                        )
+                        repaired = None
+                        for k in splits:
+                            left = combined[:k]
+                            right = combined[k:]
+                            if left in vocab and right in vocab:
+                                repaired = (left, right)
+                                break
+                        if repaired is not None:
+                            out.append(repaired[0])
+                            out.append(repaired[1])
+                            i += 2
+                            continue
+            out.append(tokens[i])
+            i += 1
+        return " ".join(out)
+
     @classmethod
     def preprocess_text(cls, text: str) -> str:
         """
@@ -476,6 +538,9 @@ class CampusNLP:
         # 3. Apply typo corrections
         for pattern, replacement in cls.TYPO_CORRECTIONS.items():
             s = re.sub(pattern, replacement, s, flags=re.IGNORECASE)
+
+        # 3b. Repair misplaced-space typos (e.g., "th eai" -> "the ai")
+        s = cls.repair_split_words(s)
 
         # 4. Apply domain vocabulary alignment (NLP Word Similarity)
         s = cls.align_to_domain_vocabulary(s)

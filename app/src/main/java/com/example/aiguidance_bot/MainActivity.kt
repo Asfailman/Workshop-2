@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -22,6 +23,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -47,6 +49,7 @@ import com.example.aiguidance_bot.telemetry.ReemanMapProjection
 import com.example.aiguidance_bot.ui.ChatAdapter
 import com.example.aiguidance_bot.ui.ChatViewModel
 import com.example.aiguidance_bot.ui.RobotCameraActivity
+import com.example.aiguidance_bot.utils.CampusAutoCorrector
 import com.example.aiguidance_bot.utils.CampusSpeechCorrector
 import com.example.aiguidance_bot.utils.LanguageHelper
 import com.example.aiguidance_bot.utils.SpeechSanitizer
@@ -72,6 +75,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textToSpeech: TextToSpeech
     private lateinit var etMessageInput: EditText
     private lateinit var btnVoiceInput: ImageView
+    private var isApplyingAutoCorrect = false
+    private lateinit var layoutAutoCorrectBar: View
+    private lateinit var containerAutoCorrectChips: LinearLayout
     private var isTtsReady = false
     private var splashSpeechJob: Job? = null
     private val obstacleAnalyzer by lazy {
@@ -688,6 +694,49 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateAutoCorrectSuggestions(text: String) {
+        if (!::layoutAutoCorrectBar.isInitialized || !::containerAutoCorrectChips.isInitialized) return
+        val suggestions = CampusAutoCorrector.suggest(text)
+        containerAutoCorrectChips.removeAllViews()
+        if (suggestions.isEmpty()) {
+            layoutAutoCorrectBar.visibility = View.GONE
+            return
+        }
+
+        val density = resources.displayMetrics.density
+        val padH = (10 * density).toInt()
+        val padV = (4 * density).toInt()
+        val marginEnd = (6 * density).toInt()
+
+        for (suggestion in suggestions) {
+            val chip = TextView(this).apply {
+                this.text = suggestion.label
+                setTextColor(Color.parseColor("#0F172A"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setBackgroundResource(R.drawable.bg_input_container)
+                setPadding(padH, padV, padH, padV)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    this.marginEnd = marginEnd
+                }
+                setOnClickListener {
+                    isApplyingAutoCorrect = true
+                    try {
+                        etMessageInput.setText(suggestion.fullText)
+                        etMessageInput.setSelection(suggestion.fullText.length)
+                    } finally {
+                        isApplyingAutoCorrect = false
+                    }
+                    layoutAutoCorrectBar.visibility = View.GONE
+                }
+            }
+            containerAutoCorrectChips.addView(chip)
+        }
+        layoutAutoCorrectBar.visibility = View.VISIBLE
+    }
+
     private fun sanitizeForSpeech(input: String): String = SpeechSanitizer.sanitize(input)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -706,20 +755,52 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewChat)
+        layoutAutoCorrectBar = findViewById(R.id.layoutAutoCorrectBar)
+        containerAutoCorrectChips = findViewById(R.id.containerAutoCorrectChips)
+
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val bottomInset = maxOf(systemBars.bottom, ime.bottom)
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomInset)
+            if (ime.bottom > 0 && recyclerView.adapter != null) {
+                val count = recyclerView.adapter?.itemCount ?: 0
+                if (count > 0) {
+                    recyclerView.post { recyclerView.scrollToPosition(count - 1) }
+                }
+            }
             insets
         }
 
-        val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewChat)
         etMessageInput = findViewById(R.id.etMessageInput)
         etMessageInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 resetConversationIdleTimer()
             }
-            override fun afterTextChanged(s: Editable?) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (isApplyingAutoCorrect || s == null) return
+                val currentText = s.toString()
+                val cursorPos = etMessageInput.selectionEnd.coerceIn(0, currentText.length)
+
+                // Mode 1: High-confidence auto-replace when user finishes a word with space
+                if (cursorPos > 0 && currentText[cursorPos - 1] == ' ') {
+                    val replaced = CampusAutoCorrector.autoReplaceLastTokens(currentText, cursorPos)
+                    if (replaced != null) {
+                        isApplyingAutoCorrect = true
+                        try {
+                            s.replace(0, s.length, replaced.updatedText)
+                            etMessageInput.setSelection(replaced.newCursorPos.coerceIn(0, s.length))
+                        } finally {
+                            isApplyingAutoCorrect = false
+                        }
+                    }
+                }
+
+                // Mode 2: Live suggestion strip above the input box
+                updateAutoCorrectSuggestions(etMessageInput.text?.toString().orEmpty())
+            }
         })
         val btnSend = findViewById<ImageView>(R.id.btnSend)
         val btnMenu = findViewById<ImageView>(R.id.btnMenu)
@@ -889,8 +970,17 @@ class MainActivity : AppCompatActivity() {
 
         chatViewModel.isLoading.observe(this) { isLoading ->
             progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
-            btnSend.isEnabled = !isLoading
-            btnSend.alpha = if (isLoading) 0.5f else 1.0f
+            btnSend.isEnabled = true
+            btnSend.alpha = 1.0f
+            if (isLoading) {
+                btnSend.setImageResource(R.drawable.ic_stop)
+                btnSend.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#DC2626"))
+                btnSend.contentDescription = "Stop response"
+            } else {
+                btnSend.setImageResource(R.drawable.ic_send)
+                btnSend.backgroundTintList = null
+                btnSend.contentDescription = "Send message"
+            }
             if (!isLoading && ::etMessageInput.isInitialized && !wavRecorder.isCurrentlyRecording()) {
                 etMessageInput.hint = "Type or hold mic to speak..."
             }
@@ -903,14 +993,30 @@ class MainActivity : AppCompatActivity() {
         btnSend.setOnClickListener {
             closeAttachmentMenu()
             stopLiveSpeechRecognition()
+            if (chatViewModel.isLoading.value == true) {
+                stopSpeech()
+                chatViewModel.stopGeneration()
+                return@setOnClickListener
+            }
             stopSpeech()
             if (wavRecorder.isCurrentlyRecording()) {
                 finishVoiceCapture(cancel = false, enforceMinHold = false)
                 return@setOnClickListener
             }
-            val text = etMessageInput.text.toString().trim()
-            if (text.isNotEmpty()) {
+            val rawText = etMessageInput.text.toString().trim()
+            if (rawText.isNotEmpty()) {
+                // Mode 3: Final auto-fix pass on send
+                val correction = CampusAutoCorrector.correctOnSend(rawText)
+                val text = correction.correctedText
                 etMessageInput.text.clear()
+                updateAutoCorrectSuggestions("")
+                if (correction.wasChanged) {
+                    Toast.makeText(
+                        this,
+                        "Auto-corrected: \"${correction.originalText}\" → \"${correction.correctedText}\"",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
                 if (isInSummonedConversation && isThankYouMessage(text)) {
                     chatViewModel.appendUserMessage(text)
                     completeConversationAndReturn(fromThankYou = true)
