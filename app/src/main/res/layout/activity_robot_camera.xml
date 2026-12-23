@@ -55,6 +55,20 @@
         </LinearLayout>
 
         <Button
+            android:id="@+id/btnOpenSlamMap"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="🗺 SLAM"
+            android:textAllCaps="false"
+            android:textColor="#FACC15"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <Button
             android:id="@+id/btnToggleMiniMap"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
@@ -259,7 +273,7 @@
         android:paddingBottom="18dp"
         android:visibility="gone">
 
-        <!-- Admin Route Recording Bar -->
+        <!-- Admin Single Action Bar: Charge, Return, Cancel, E-STOP -->
         <LinearLayout
             android:id="@+id/layoutRouteRecordingBar"
             android:layout_width="match_parent"
@@ -269,73 +283,59 @@
             android:orientation="horizontal">
 
             <Button
-                android:id="@+id/btnRecordRoute"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="3dp"
-                android:layout_weight="1"
-                android:backgroundTint="#334155"
-                android:maxLines="1"
-                android:text="● Record"
-                android:textAllCaps="false"
-                android:textColor="@android:color/white"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnPatrolLoopToggle"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_marginHorizontal="3dp"
-                android:layout_weight="1"
-                android:backgroundTint="#0F766E"
-                android:maxLines="1"
-                android:text="▶ Patrol"
-                android:textAllCaps="false"
-                android:textColor="@android:color/white"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnSavedRoutes"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_marginHorizontal="3dp"
-                android:layout_weight="0.8"
-                android:backgroundTint="#334155"
-                android:maxLines="1"
-                android:text="Saved"
-                android:textAllCaps="false"
-                android:textColor="@android:color/white"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <Button
                 android:id="@+id/btnReturnCharge"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_marginHorizontal="3dp"
-                android:layout_weight="0.95"
+                android:layout_height="42dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
                 android:backgroundTint="#0284C7"
                 android:maxLines="1"
                 android:text="⚡ Charge"
                 android:textAllCaps="false"
                 android:textColor="@android:color/white"
-                android:textSize="11sp"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnAdminReturn"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="4dp"
+                android:layout_weight="1"
+                android:backgroundTint="#0F766E"
+                android:maxLines="1"
+                android:text="↩ Return"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnReemanCancelNav"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="4dp"
+                android:layout_weight="1"
+                android:backgroundTint="#475569"
+                android:maxLines="1"
+                android:text="⏹ Cancel"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <Button
                 android:id="@+id/btnAdminEStop"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="3dp"
-                android:layout_weight="0.95"
+                android:layout_height="42dp"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
                 android:backgroundTint="#DC2626"
                 android:maxLines="1"
                 android:text="E-STOP"
                 android:textAllCaps="true"
                 android:textColor="@android:color/white"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
 

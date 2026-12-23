@@ -1,6 +1,7 @@
 package com.example.aiguidance_bot.ui
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -33,6 +34,7 @@ import com.example.aiguidance_bot.data.PreferencesHelper
 import com.example.aiguidance_bot.telemetry.AdminRobotApiClient
 import com.example.aiguidance_bot.telemetry.DamanCommand
 import com.example.aiguidance_bot.telemetry.DamanRobotController
+import com.example.aiguidance_bot.telemetry.ReemanSavedPosition
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -75,12 +77,12 @@ class RobotCameraActivity : AppCompatActivity() {
     private lateinit var tvPlaceholderSubtitle: TextView
     private lateinit var layoutAdminControls: LinearLayout
     private lateinit var tvControlStatus: TextView
-    private lateinit var btnRecordRoute: Button
-    private lateinit var btnSavedRoutes: Button
-    private lateinit var btnPatrolLoopToggle: Button
     private lateinit var btnReturnCharge: Button
+    private lateinit var btnAdminReturn: Button
     private lateinit var btnAdminEStop: Button
+    private lateinit var btnReemanCancelNav: Button
     private var lastAutoChargeAtMs: Long = 0L
+    private lateinit var btnOpenSlamMap: Button
     private lateinit var btnToggleMiniMap: Button
     private lateinit var cardMiniMap: LinearLayout
     private lateinit var miniMapView: MiniMapView
@@ -149,11 +151,11 @@ class RobotCameraActivity : AppCompatActivity() {
         tvPlaceholderTitle = findViewById(R.id.tvPlaceholderTitle)
         tvPlaceholderSubtitle = findViewById(R.id.tvPlaceholderSubtitle)
         tvControlStatus = findViewById(R.id.tvControlStatus)
-        btnRecordRoute = findViewById(R.id.btnRecordRoute)
-        btnPatrolLoopToggle = findViewById(R.id.btnPatrolLoopToggle)
-        btnSavedRoutes = findViewById(R.id.btnSavedRoutes)
         btnReturnCharge = findViewById(R.id.btnReturnCharge)
+        btnAdminReturn = findViewById(R.id.btnAdminReturn)
         btnAdminEStop = findViewById(R.id.btnAdminEStop)
+        btnReemanCancelNav = findViewById(R.id.btnReemanCancelNav)
+        btnOpenSlamMap = findViewById(R.id.btnOpenSlamMap)
         btnToggleMiniMap = findViewById(R.id.btnToggleMiniMap)
         cardMiniMap = findViewById(R.id.cardMiniMap)
         miniMapView = findViewById(R.id.miniMapView)
@@ -229,17 +231,19 @@ class RobotCameraActivity : AppCompatActivity() {
             tvCameraStatus.text = "Admin Control Mode"
             layoutAdminControls.visibility = View.VISIBLE
             layoutUserGuidance.visibility = View.GONE
-            btnToggleMiniMap.visibility = View.VISIBLE
-            cardMiniMap.visibility = if (isMiniMapVisible) View.VISIBLE else View.GONE
-            btnToggleMiniMap.setOnClickListener {
-                isMiniMapVisible = !isMiniMapVisible
-                cardMiniMap.visibility = if (isMiniMapVisible) View.VISIBLE else View.GONE
+            btnOpenSlamMap.visibility = View.VISIBLE
+            btnOpenSlamMap.setOnClickListener {
+                startActivity(Intent(this, SlamMapActivity::class.java))
             }
+            isMiniMapVisible = false
+            btnToggleMiniMap.visibility = View.GONE
+            cardMiniMap.visibility = View.GONE
             setupAdminHoldControls()
         } else {
             tvCameraTitle.text = "Robot Guidance & Camera"
             tvCameraStatus.text = "Guidance Mode"
             layoutAdminControls.visibility = View.GONE
+            btnOpenSlamMap.visibility = View.GONE
             btnToggleMiniMap.visibility = View.GONE
             cardMiniMap.visibility = View.GONE
             layoutUserGuidance.visibility = View.VISIBLE
@@ -253,17 +257,10 @@ class RobotCameraActivity : AppCompatActivity() {
         bindHoldButton(findViewById(R.id.btnMoveLeft), "left", STEP_TURN_DEG, "Left")
         bindHoldButton(findViewById(R.id.btnMoveRight), "right", STEP_TURN_DEG, "Right")
 
-        btnRecordRoute.setOnClickListener {
-            when {
-                isRecordingClosedLoop -> stopClosedLoopRecording()
-                isRecordingRoute -> showStopRecordingDialog()
-                else -> showRecordModePickerDialog()
-            }
-        }
-        btnPatrolLoopToggle.setOnClickListener { handlePatrolLoopToggle() }
-        btnReturnCharge.setOnClickListener { triggerReturnToCharge(isAuto = false) }
+        btnReturnCharge.setOnClickListener { triggerReturnToCharge(isAuto = false, dockType = 1) }
+        btnAdminReturn.setOnClickListener { triggerReturnFromCharge() }
+        btnReemanCancelNav.setOnClickListener { triggerCancelReemanNav() }
         btnAdminEStop.setOnClickListener { triggerEmergencyStop() }
-        btnSavedRoutes.setOnClickListener { showSavedRoutesDialog() }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -656,7 +653,6 @@ class RobotCameraActivity : AppCompatActivity() {
                     res.onSuccess {
                         isRecordingRoute = true
                         recordingLabel = "${startRoom.nameEnglish} → ${endRoom.nameEnglish}"
-                        btnRecordRoute.text = "■ Save Path"
                         tvRecordingStatus.visibility = View.VISIBLE
                         tvRecordingStatus.text = "● REC: $recordingLabel (0 steps • 0.00 m)"
                     }.onFailure { err ->
@@ -713,7 +709,6 @@ class RobotCameraActivity : AppCompatActivity() {
     private fun resetRecordingUi() {
         isRecordingRoute = false
         recordingLabel = ""
-        btnRecordRoute.text = "● Record Path"
         tvRecordingStatus.visibility = View.GONE
         tvRecordingStatus.text = ""
     }
@@ -806,12 +801,12 @@ class RobotCameraActivity : AppCompatActivity() {
         val backendInput: EditText?
         if (BuildConfig.IS_ADMIN) {
             val bridgeLabel = TextView(this).apply {
-                text = "Robot Bridge Control URL (PC / Robot :8088)"
+                text = "Robot Bridge Control URL (Reeman :80 / Sim :8088)"
                 textSize = 13f
                 setPadding(0, 24, 0, 0)
             }
             val bInput = EditText(this).apply {
-                hint = "http://192.168.0.23:8088"
+                hint = "http://192.168.0.238"
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
                 setText(currentBridgeUrl())
             }
@@ -839,7 +834,7 @@ class RobotCameraActivity : AppCompatActivity() {
 
         val dialogTitle = if (BuildConfig.IS_ADMIN) "Robot URLs (Camera, Bridge & Backend)" else "Robot Camera Stream URL"
         val dialogMessage = if (BuildConfig.IS_ADMIN) {
-            "Enter the tablet camera URL (8090), bridge URL (8088), and FastAPI backend URL (8000). Leave blank to use gradle.properties."
+            "Enter the tablet camera URL (8090), Reeman robot URL (http://192.168.0.238), and FastAPI backend URL (http://<PC_IP>:8000 or ngrok https://...). Leave blank to use gradle.properties."
         } else {
             "Enter the robot's live camera URL (saved on this device). Leave blank to use gradle.properties."
         }
@@ -941,10 +936,12 @@ class RobotCameraActivity : AppCompatActivity() {
                 val chargeFlag = batJson.optInt("chargeFlag", 0)
                 val estop = batJson.optInt("emergencyButton", 0)
                 val nowMs = System.currentTimeMillis()
-                if (battery < 10 && chargeFlag == 0 && estop == 0 && (nowMs - lastAutoChargeAtMs >= 45_000L)) {
+                if (estop == 1) {
+                    tvControlStatus.text = "⚠ Robot E-STOP is pressed — release physical E-STOP to move"
+                } else if (battery < 20 && chargeFlag == 0 && (nowMs - lastAutoChargeAtMs >= 45_000L)) {
                     lastAutoChargeAtMs = nowMs
                     triggerReturnToCharge(isAuto = true, batteryPct = battery)
-                } else if (battery < 10 && chargeFlag == 0) {
+                } else if (battery < 20 && chargeFlag == 0) {
                     tvControlStatus.text = "Low battery ($battery%) — return to charger"
                 }
             }
@@ -964,6 +961,15 @@ class RobotCameraActivity : AppCompatActivity() {
                         poseObj.optDouble("y_m", 0.0).toFloat()
                     )
                     headingDeg = poseObj.optDouble("heading_deg", 0.0).toFloat()
+                } else if (posePt == null) {
+                    val reemanBridgePose = root.optJSONObject("bridge")?.optJSONObject("pose")
+                    if (reemanBridgePose != null && reemanBridgePose.has("x") && reemanBridgePose.has("y")) {
+                        posePt = MiniMapPoint(
+                            reemanBridgePose.optDouble("x", 0.0).toFloat(),
+                            reemanBridgePose.optDouble("y", 0.0).toFloat()
+                        )
+                        headingDeg = Math.toDegrees(reemanBridgePose.optDouble("theta", 0.0)).toFloat()
+                    }
                 }
                 val trailArr = simState?.optJSONArray("trail")
                 if (trailArr != null) {
@@ -997,7 +1003,6 @@ class RobotCameraActivity : AppCompatActivity() {
                 val pRoot = JSONObject(patrolJson)
                 val state = pRoot.optString("state", "IDLE")
                 isPatrolLoopRunning = state == "RUNNING"
-                btnPatrolLoopToggle.text = if (isPatrolLoopRunning) "■ Stop" else "▶ Patrol"
                 val curStep = pRoot.optInt("current_step_index", 0)
                 val totalSteps = pRoot.optInt("total_steps", 0)
                 if (isPatrolLoopRunning && totalSteps > 0) {
@@ -1067,14 +1072,16 @@ class RobotCameraActivity : AppCompatActivity() {
         }
     }
 
-    private fun triggerReturnToCharge(isAuto: Boolean, batteryPct: Int? = null) {
+    private fun triggerReturnToCharge(isAuto: Boolean, batteryPct: Int? = null, dockType: Int = 1) {
         activeDirection = null
         holdJob?.cancel()
         holdJob = null
         val reason = if (isAuto) {
-            "Low battery (${batteryPct ?: "<10"}%) — returning to charger..."
+            "Low battery (${batteryPct ?: "<20"}%) — returning to charger..."
+        } else if (dockType == 0) {
+            "Direct docking onto charger..."
         } else {
-            "Returning to charging port..."
+            "Returning to charging_pile..."
         }
         tvControlStatus.text = reason
 
@@ -1083,14 +1090,32 @@ class RobotCameraActivity : AppCompatActivity() {
                 val api = AdminRobotApiClient(baseUrlProvider = { currentBackendUrl() })
                 api.stopPatrol()
                 isPatrolLoopRunning = false
-                btnPatrolLoopToggle.text = "▶ Patrol"
             }
-            val res = robotController.returnToCharge()
+            val res = robotController.returnToCharge(dockType = dockType)
             tvControlStatus.text = if (res.isSuccess) {
-                if (isAuto) "Auto-returning to charger (battery ${batteryPct ?: "<10"}%)"
-                else "⚡ Returning to charging_pile..."
+                when {
+                    isAuto -> "Auto-returning to charger (battery ${batteryPct ?: "<20"}%)"
+                    dockType == 0 -> "🔌 Direct docking onto charger..."
+                    else -> "⚡ Returning to charging_pile..."
+                }
             } else {
                 "Charge failed: ${res.exceptionOrNull()?.message ?: "unreachable"}"
+            }
+        }
+    }
+
+    private fun triggerReturnFromCharge() {
+        activeDirection = null
+        holdJob?.cancel()
+        holdJob = null
+        tvControlStatus.text = "Returning to path..."
+
+        lifecycleScope.launch {
+            val res = robotController.returnToPatrolPath(resumePatrol = true)
+            tvControlStatus.text = if (res.isSuccess) {
+                "↩ Returning to path & resuming loop..."
+            } else {
+                "Return failed: ${res.exceptionOrNull()?.message ?: "unreachable"}"
             }
         }
     }
@@ -1106,7 +1131,6 @@ class RobotCameraActivity : AppCompatActivity() {
             val api = AdminRobotApiClient(baseUrlProvider = { currentBackendUrl() })
             val backendRes = api.emergencyStop()
             isPatrolLoopRunning = false
-            btnPatrolLoopToggle.text = "▶ Patrol"
             tvControlStatus.text = when {
                 bridgeRes.isSuccess && backendRes.isSuccess -> "E-STOP sent (Bridge + Patrol halted)"
                 backendRes.isSuccess -> "E-STOP sent (Backend patrol halted)"
@@ -1162,7 +1186,6 @@ class RobotCameraActivity : AppCompatActivity() {
                         isRecordingClosedLoop = true
                         recordingLabel = name
                         recordedLoopPoints.clear()
-                        btnRecordRoute.text = "■ Close Loop"
                         tvRecordingStatus.visibility = View.VISIBLE
                         tvRecordingStatus.text = "● REC LOOP ($name): Drive A → B → C → D"
                     }.onFailure { err ->
@@ -1183,7 +1206,6 @@ class RobotCameraActivity : AppCompatActivity() {
             val res = robotController.stopBackendRecording(autoCloseLoop = true)
             res.onSuccess { body ->
                 isRecordingClosedLoop = false
-                btnRecordRoute.text = "● Record"
                 tvRecordingStatus.visibility = View.GONE
                 val savedName = body.optString("name", recordingLabel)
                 val count = body.optInt("command_count", 0)
@@ -1213,7 +1235,6 @@ class RobotCameraActivity : AppCompatActivity() {
                 val res = robotController.stopBackendPatrol()
                 res.onSuccess {
                     isPatrolLoopRunning = false
-                    btnPatrolLoopToggle.text = "▶ Patrol"
                     tvControlStatus.text = "Patrol stopped"
                 }.onFailure { err ->
                     Toast.makeText(
@@ -1255,7 +1276,6 @@ class RobotCameraActivity : AppCompatActivity() {
                             val startRes = robotController.startBackendPatrol(chosen.name)
                             startRes.onSuccess {
                                 isPatrolLoopRunning = true
-                                btnPatrolLoopToggle.text = "■ Stop"
                                 tvControlStatus.text = "▶ Patrol '${chosen.name}' running"
                             }.onFailure { err ->
                                 Toast.makeText(
@@ -1268,6 +1288,226 @@ class RobotCameraActivity : AppCompatActivity() {
                     }
                     .setNegativeButton("Cancel", null)
                     .show()
+            }
+        }
+    }
+
+    private fun showReemanNavigationDialog() {
+        tvControlStatus.text = "Loading saved map positions..."
+        lifecycleScope.launch {
+            val positions = robotController.fetchReemanPositions().getOrDefault(emptyList())
+            val labels = positions.map { pos ->
+                String.format(Locale.US, "%s (%.2f, %.2f, %.0f°)", pos.name, pos.x, pos.y, pos.thetaDeg)
+            } + listOf("Custom (X, Y, θ°)")
+
+            val builder = AlertDialog.Builder(this@RobotCameraActivity)
+                .setTitle("Navigate to Position")
+                .setItems(labels.toTypedArray()) { _, which ->
+                    if (which < positions.size) {
+                        val target = positions[which]
+                        dispatchReemanNavGoal(target.x, target.y, Math.toRadians(target.thetaDeg), target.name)
+                    } else {
+                        showCustomNavOrRelocDialog(isRelocate = false, savedPositions = positions)
+                    }
+                }
+                .setNeutralButton("Resume Navi") { _, _ ->
+                    lifecycleScope.launch {
+                        val res = robotController.resumeReemanNavigation()
+                        tvControlStatus.text = if (res.isSuccess) {
+                            "Resumed navigation"
+                        } else {
+                            "Resume failed: ${res.exceptionOrNull()?.message ?: "unreachable"}"
+                        }
+                    }
+                }
+                .setNegativeButton("Close", null)
+            builder.show()
+        }
+    }
+
+    private fun showReemanGivePositionDialog() {
+        lifecycleScope.launch {
+            val poseJson = robotController.fetchReemanPose().getOrNull()
+            val positions = robotController.fetchReemanPositions().getOrDefault(emptyList())
+            showCustomNavOrRelocDialog(
+                isRelocate = true,
+                savedPositions = positions,
+                initialX = poseJson?.optDouble("x", 0.0) ?: 0.0,
+                initialY = poseJson?.optDouble("y", 0.0) ?: 0.0,
+                initialThetaDeg = Math.toDegrees(poseJson?.optDouble("theta", 0.0) ?: 0.0)
+            )
+        }
+    }
+
+    private fun showCustomNavOrRelocDialog(
+        isRelocate: Boolean,
+        savedPositions: List<ReemanSavedPosition> = emptyList(),
+        initialX: Double = 0.0,
+        initialY: Double = 0.0,
+        initialThetaDeg: Double = 0.0
+    ) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 8)
+        }
+
+        val etX = EditText(this).apply {
+            hint = "X (meters)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            setText(String.format(Locale.US, "%.2f", initialX))
+        }
+        val etY = EditText(this).apply {
+            hint = "Y (meters)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            setText(String.format(Locale.US, "%.2f", initialY))
+        }
+        val etThetaDeg = EditText(this).apply {
+            hint = "Theta (degrees, -180..180)"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            setText(String.format(Locale.US, "%.1f", initialThetaDeg))
+        }
+
+        if (savedPositions.isNotEmpty()) {
+            val spinner = Spinner(this)
+            val options = listOf("Preset: (manual)") + savedPositions.map { it.name }
+            spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
+            spinner.setOnItemSelectedListener(object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    if (position > 0) {
+                        val preset = savedPositions[position - 1]
+                        etX.setText(String.format(Locale.US, "%.2f", preset.x))
+                        etY.setText(String.format(Locale.US, "%.2f", preset.y))
+                        etThetaDeg.setText(String.format(Locale.US, "%.1f", preset.thetaDeg))
+                    }
+                }
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            })
+            container.addView(spinner)
+        }
+
+        container.addView(etX)
+        container.addView(etY)
+        container.addView(etThetaDeg)
+
+        val title = if (isRelocate) "Give Position (Relocate)" else "Navigate to Coordinates"
+        val primaryLabel = if (isRelocate) "Relocate Here" else "Start Navi"
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(container)
+            .setPositiveButton(primaryLabel) { _, _ ->
+                val x = etX.text.toString().toDoubleOrNull()
+                val y = etY.text.toString().toDoubleOrNull()
+                val thetaDeg = etThetaDeg.text.toString().toDoubleOrNull() ?: 0.0
+                if (x == null || y == null) {
+                    Toast.makeText(this, "Enter valid X and Y numbers.", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val thetaRad = Math.toRadians(thetaDeg)
+                if (isRelocate) {
+                    dispatchReemanReloc(x, y, thetaRad)
+                } else {
+                    dispatchReemanNavGoal(x, y, thetaRad, String.format(Locale.US, "(%.2f, %.2f)", x, y))
+                }
+            }
+            .setNegativeButton("Cancel", null)
+
+        if (isRelocate) {
+            dialog.setNeutralButton("Navigate Here") { _, _ ->
+                val x = etX.text.toString().toDoubleOrNull()
+                val y = etY.text.toString().toDoubleOrNull()
+                val thetaDeg = etThetaDeg.text.toString().toDoubleOrNull() ?: 0.0
+                if (x == null || y == null) {
+                    Toast.makeText(this, "Enter valid X and Y numbers.", Toast.LENGTH_SHORT).show()
+                    return@setNeutralButton
+                }
+                dispatchReemanNavGoal(x, y, Math.toRadians(thetaDeg), String.format(Locale.US, "(%.2f, %.2f)", x, y))
+            }
+        }
+        dialog.show()
+    }
+
+    private fun dispatchReemanNavGoal(x: Double, y: Double, thetaRad: Double, label: String) {
+        activeDirection = null
+        holdJob?.cancel()
+        holdJob = null
+        tvControlStatus.text = "Navigating to $label..."
+        lifecycleScope.launch {
+            val res = robotController.navigateToReemanPosition(x, y, thetaRad)
+            tvControlStatus.text = if (res.isSuccess) {
+                "Navigating to $label"
+            } else {
+                "Navigation failed: ${res.exceptionOrNull()?.message ?: "unreachable"}"
+            }
+        }
+    }
+
+    private fun dispatchReemanReloc(x: Double, y: Double, thetaRad: Double) {
+        tvControlStatus.text = "Setting robot pose..."
+        lifecycleScope.launch {
+            val res = robotController.relocateReemanPose(x, y, thetaRad)
+            tvControlStatus.text = if (res.isSuccess) {
+                String.format(Locale.US, "Relocated to (%.2f, %.2f)", x, y)
+            } else {
+                "Relocate failed: ${res.exceptionOrNull()?.message ?: "unreachable"}"
+            }
+            pollAndRenderMiniMap()
+        }
+    }
+
+    private fun showReemanDockDialog() {
+        val options = arrayOf(
+            "Navigate to charging_pile & Dock (type 1)",
+            "Direct Dock — already near charger (type 0)",
+            "Move charging_pile to Current Robot Pose",
+            "Cancel Navigation / Docking"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Charging Dock Control")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> triggerReturnToCharge(isAuto = false, dockType = 1)
+                    1 -> triggerReturnToCharge(isAuto = false, dockType = 0)
+                    2 -> moveChargingPileToCurrentPose()
+                    3 -> triggerCancelReemanNav()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun moveChargingPileToCurrentPose() {
+        tvControlStatus.text = "Reading robot pose for charging_pile..."
+        lifecycleScope.launch {
+            val poseJson = robotController.fetchReemanPose().getOrNull()
+            if (poseJson == null || !poseJson.has("x") || !poseJson.has("y")) {
+                tvControlStatus.text = "Failed to read current robot pose"
+                return@launch
+            }
+            val x = poseJson.optDouble("x", 0.0)
+            val y = poseJson.optDouble("y", 0.0)
+            val thetaDeg = Math.toDegrees(poseJson.optDouble("theta", 0.0))
+            val res = robotController.saveReemanPosition("charging_pile", x, y, thetaDeg)
+            tvControlStatus.text = if (res.isSuccess) {
+                String.format(Locale.US, "⚡ charging_pile moved to (%.2f, %.2f)", x, y)
+            } else {
+                "Move charging_pile failed: ${res.exceptionOrNull()?.message ?: "unreachable"}"
+            }
+            pollAndRenderMiniMap()
+        }
+    }
+
+    private fun triggerCancelReemanNav() {
+        activeDirection = null
+        holdJob?.cancel()
+        holdJob = null
+        tvControlStatus.text = "Cancelling navigation..."
+        lifecycleScope.launch {
+            val res = robotController.cancelReemanNavigation()
+            tvControlStatus.text = if (res.isSuccess) {
+                "Navigation cancelled"
+            } else {
+                "Cancel failed: ${res.exceptionOrNull()?.message ?: "unreachable"}"
             }
         }
     }

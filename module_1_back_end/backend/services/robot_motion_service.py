@@ -8,8 +8,13 @@ and dispatches them to either the local simulation bridge or real hardware.
 
 from __future__ import annotations
 
+import base64
+import json
 import math
+import re
+import shutil
 import time
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import requests
@@ -549,6 +554,563 @@ class RobotMotionService:
             }
         except Exception as exc:
             return {"status": "error", "target_url": endpoint, "error": str(exc)}
+
+    def resume_reeman_nav(
+        self,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Resume paused Reeman navigation goal (`POST /cmd/resume_nav`)."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        endpoint = f"{target_base}/cmd/resume_nav"
+        post_fn = http_post or requests.post
+        try:
+            resp = post_fn(endpoint, json={}, timeout=3)
+            return {
+                "status": "ok" if getattr(resp, "ok", True) else "error",
+                "http_status": getattr(resp, "status_code", 200),
+                "target_url": endpoint,
+            }
+        except Exception as exc:
+            return {"status": "error", "target_url": endpoint, "error": str(exc)}
+
+    def relocate_reeman_pose(
+        self,
+        x: float,
+        y: float,
+        theta: float = 0.0,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Set / relocalize Reeman robot pose on the active map (`POST /cmd/reloc_pose`)."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        endpoint = f"{target_base}/cmd/reloc_pose"
+        post_fn = http_post or requests.post
+        payload = {"x": float(x), "y": float(y), "theta": float(theta)}
+        try:
+            resp = post_fn(endpoint, json=payload, timeout=5)
+            return {
+                "status": "ok" if getattr(resp, "ok", True) else "error",
+                "http_status": getattr(resp, "status_code", 200),
+                "target_url": endpoint,
+                "payload": payload,
+            }
+        except Exception as exc:
+            return {"status": "error", "target_url": endpoint, "error": str(exc)}
+
+    def _reeman_get_json(
+        self,
+        path: str,
+        timeout: float = 3.0,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Issue a GET request against the Reeman SLAM HTTP API and return parsed JSON on success."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        get_fn = http_get or requests.get
+        try:
+            resp = get_fn(f"{target_base}{path}", timeout=timeout)
+            if getattr(resp, "ok", False):
+                data = resp.json()
+                return data if isinstance(data, dict) else None
+        except Exception:
+            pass
+        return None
+
+    def _reeman_post_json(
+        self,
+        path: str,
+        payload: Dict[str, Any],
+        timeout: float = 5.0,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Issue a POST request against the Reeman SLAM HTTP API and return a normalized status dict."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        endpoint = f"{target_base}{path}"
+        post_fn = http_post or requests.post
+        try:
+            resp = post_fn(endpoint, json=payload, timeout=timeout)
+            return {
+                "status": "ok" if getattr(resp, "ok", True) else "error",
+                "http_status": getattr(resp, "status_code", 200),
+                "target_url": endpoint,
+                "payload": payload,
+            }
+        except Exception as exc:
+            return {"status": "error", "target_url": endpoint, "error": str(exc)}
+
+    def get_reeman_positions(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch saved map positions & `charging_pile` from `GET /reeman/android_target`."""
+        return self._reeman_get_json("/reeman/android_target", timeout=3.0, base_url=base_url, http_get=http_get)
+
+    def get_reeman_map(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch active SLAM map from `GET /reeman/map`, falling back to `GET /reeman/history_map`."""
+        data = self._reeman_get_json("/reeman/map", timeout=5.0, base_url=base_url, http_get=http_get)
+        if data:
+            if isinstance(data.get("map"), dict) and "width" not in data:
+                return data["map"]
+            return data
+
+        hist = self._reeman_get_json("/reeman/history_map", timeout=5.0, base_url=base_url, http_get=http_get)
+        maps = hist.get("maps") if isinstance(hist, dict) else None
+        if isinstance(maps, list) and maps:
+            first = maps[0]
+            if isinstance(first, dict) and isinstance(first.get("map"), dict):
+                return first["map"]
+            if isinstance(first, dict) and first:
+                return first
+        return None
+
+    def get_reeman_laser(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch live 2D LiDAR scan coordinates from `GET /reeman/laser`."""
+        return self._reeman_get_json("/reeman/laser", timeout=2.0, base_url=base_url, http_get=http_get)
+
+    def find_nearest_person_from_laser(
+        self,
+        laser_coords: List[Any],
+        pose: Dict[str, Any],
+        bearing_deg: float = 0.0,
+        half_fov_deg: float = 25.0,
+        min_dist_m: float = 0.6,
+        max_dist_m: float = 8.0,
+    ) -> Optional[Dict[str, float]]:
+        """Return the closest LiDAR scan point within the forward bearing FOV and distance bounds."""
+        if not laser_coords or not isinstance(pose, dict) or "x" not in pose or "y" not in pose:
+            return None
+
+        px = float(pose["x"])
+        py = float(pose["y"])
+        ptheta = float(pose.get("theta", 0.0))
+        target_heading = ptheta + math.radians(bearing_deg)
+
+        best: Optional[Dict[str, float]] = None
+        for pt in laser_coords:
+            if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+                continue
+            try:
+                wx = float(pt[0])
+                wy = float(pt[1])
+            except (TypeError, ValueError):
+                continue
+            if not (math.isfinite(wx) and math.isfinite(wy)):
+                continue
+
+            dx = wx - px
+            dy = wy - py
+            dist = math.hypot(dx, dy)
+            if dist < min_dist_m or dist > max_dist_m:
+                continue
+
+            world_angle = math.atan2(dy, dx)
+            angle_diff = world_angle - target_heading
+            rel_angle_deg = math.degrees(math.atan2(math.sin(angle_diff), math.cos(angle_diff)))
+            if abs(rel_angle_deg) > half_fov_deg:
+                continue
+
+            if best is None or dist < best["distance_m"]:
+                best = {
+                    "x": wx,
+                    "y": wy,
+                    "distance_m": dist,
+                    "world_angle_rad": world_angle,
+                }
+
+        return best
+
+    def get_reeman_walls(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch virtual wall coordinates from `GET /reeman/restrict_layer`."""
+        return self._reeman_get_json("/reeman/restrict_layer", timeout=3.0, base_url=base_url, http_get=http_get)
+
+    def get_reeman_mode(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch current Reeman SLAM mode (`GET /reeman/get_mode`)."""
+        return self._reeman_get_json("/reeman/get_mode", timeout=3.0, base_url=base_url, http_get=http_get)
+
+    def get_reeman_movebase_status(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch ROS `move_base` status (`GET /reeman/movebase_status`)."""
+        return self._reeman_get_json("/reeman/movebase_status", timeout=3.0, base_url=base_url, http_get=http_get)
+
+    def set_reeman_mode(
+        self,
+        mode: int,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Switch Reeman SLAM mode (`POST /cmd/set_mode`): `1` = Build mode, `2` = Navi mode."""
+        if isinstance(mode, bool) or mode not in (1, 2):
+            raise ValueError("mode must be 1 (Build mode) or 2 (Navi mode)")
+        return self._reeman_post_json(
+            "/cmd/set_mode",
+            {"mode": int(mode)},
+            timeout=5.0,
+            base_url=base_url,
+            http_post=http_post,
+        )
+
+    def save_reeman_map(
+        self,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Save current SLAM map on Reeman base (`POST /cmd/save_map`)."""
+        return self._reeman_post_json(
+            "/cmd/save_map",
+            {},
+            timeout=25.0,
+            base_url=base_url,
+            http_post=http_post,
+        )
+
+    @staticmethod
+    def _default_saved_maps_dir() -> Path:
+        return Path(__file__).resolve().parents[2] / "data" / "saved_maps"
+
+    @staticmethod
+    def _safe_map_slug(value: str) -> str:
+        slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", (value or "").strip()).strip("_")
+        return slug or "map"
+
+    @staticmethod
+    def _decode_data_uri_png(image_url: str) -> Optional[bytes]:
+        raw = (image_url or "").strip()
+        if not raw:
+            return None
+        if "," in raw and raw.lower().startswith("data:"):
+            raw = raw.split(",", 1)[1]
+        try:
+            return base64.b64decode(raw)
+        except Exception:
+            return None
+
+    def _load_local_map_backups(self, backup_dir: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
+        root = backup_dir or self._default_saved_maps_dir()
+        backups: Dict[str, Dict[str, Any]] = {}
+        if not root.exists():
+            return backups
+        for meta_path in root.glob("*/metadata.json"):
+            try:
+                data = json.loads(meta_path.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    continue
+                map_id = str(data.get("id") or meta_path.parent.name).strip()
+                if not map_id:
+                    continue
+                data["backup_dir"] = str(meta_path.parent)
+                data["has_image"] = (meta_path.parent / "map.png").exists()
+                backups[map_id] = data
+            except Exception:
+                continue
+        return backups
+
+    def _write_local_map_backup(
+        self,
+        map_id: str,
+        alias: str,
+        map_payload: Optional[Dict[str, Any]],
+        backup_dir: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        root = backup_dir or self._default_saved_maps_dir()
+        folder_name = self._safe_map_slug(map_id or alias)
+        target_dir = root / folder_name
+        target_dir.mkdir(parents=True, exist_ok=True)
+
+        image_saved = False
+        width = 0
+        height = 0
+        resolution = 0.05
+        origin_x = 0.0
+        origin_y = 0.0
+        if isinstance(map_payload, dict):
+            width = int(map_payload.get("width") or 0)
+            height = int(map_payload.get("height") or 0)
+            resolution = float(map_payload.get("resolution") or 0.05)
+            origin_x = float(map_payload.get("origin_x") or 0.0)
+            origin_y = float(map_payload.get("origin_y") or 0.0)
+            image_url = str(map_payload.get("image_url") or "")
+            png_bytes = self._decode_data_uri_png(image_url)
+            if png_bytes:
+                (target_dir / "map.png").write_bytes(png_bytes)
+                image_saved = True
+
+        metadata = {
+            "id": map_id,
+            "name": map_id,
+            "alias": alias,
+            "width": width,
+            "height": height,
+            "resolution": resolution,
+            "origin_x": origin_x,
+            "origin_y": origin_y,
+            "saved_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "has_image": image_saved,
+        }
+        (target_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+        return metadata
+
+    def get_reeman_current_map(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[str]:
+        """Fetch active map ID from `GET /reeman/current_map`."""
+        data = self._reeman_get_json("/reeman/current_map", timeout=3.0, base_url=base_url, http_get=http_get)
+        if isinstance(data, dict):
+            name = str(data.get("name") or "").strip()
+            return name or None
+        return None
+
+    def get_reeman_history_maps(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Fetch saved maps from `GET /reeman/history_map`."""
+        data = self._reeman_get_json("/reeman/history_map", timeout=6.0, base_url=base_url, http_get=http_get)
+        maps = data.get("maps") if isinstance(data, dict) else None
+        if isinstance(maps, list):
+            return [m for m in maps if isinstance(m, dict)]
+        return []
+
+    def list_reeman_maps(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+        backup_dir: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        """List saved maps from the Reeman robot merged with local PC backups."""
+        active_id = self.get_reeman_current_map(base_url=base_url, http_get=http_get)
+        robot_maps = self.get_reeman_history_maps(base_url=base_url, http_get=http_get)
+        local_backups = self._load_local_map_backups(backup_dir=backup_dir)
+
+        merged: List[Dict[str, Any]] = []
+        seen_ids = set()
+
+        for entry in robot_maps:
+            map_id = str(entry.get("name") or "").strip()
+            if not map_id:
+                continue
+            seen_ids.add(map_id)
+            map_obj = entry.get("map") if isinstance(entry.get("map"), dict) else {}
+            backup = local_backups.get(map_id)
+            alias = str(entry.get("alias") or "").strip()
+            if not alias and backup:
+                alias = str(backup.get("alias") or "").strip()
+            merged.append(
+                {
+                    "id": map_id,
+                    "name": map_id,
+                    "alias": alias,
+                    "is_active": bool(active_id and map_id == active_id),
+                    "width": int(map_obj.get("width") or (backup or {}).get("width") or 0),
+                    "height": int(map_obj.get("height") or (backup or {}).get("height") or 0),
+                    "resolution": float(map_obj.get("resolution") or (backup or {}).get("resolution") or 0.05),
+                    "has_backup": backup is not None,
+                    "saved_at": (backup or {}).get("saved_at", ""),
+                    "source": "both" if backup is not None else "robot",
+                }
+            )
+
+        for map_id, backup in local_backups.items():
+            if map_id in seen_ids:
+                continue
+            merged.append(
+                {
+                    "id": map_id,
+                    "name": map_id,
+                    "alias": str(backup.get("alias") or "").strip(),
+                    "is_active": False,
+                    "width": int(backup.get("width") or 0),
+                    "height": int(backup.get("height") or 0),
+                    "resolution": float(backup.get("resolution") or 0.05),
+                    "has_backup": True,
+                    "saved_at": backup.get("saved_at", ""),
+                    "source": "backup",
+                }
+            )
+
+        return {"active_map": active_id or "", "maps": merged}
+
+    def save_named_reeman_map(
+        self,
+        alias: str,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+        backup_dir: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        """Save current SLAM map on robot, apply a friendly alias, and back it up to PC."""
+        clean_alias = (alias or "").strip()
+        if not clean_alias:
+            raise ValueError("Map name must not be empty")
+
+        save_res = self.save_reeman_map(base_url=base_url, http_post=http_post)
+        if save_res.get("status") == "error":
+            return {"status": "error", "stage": "save_map", "error": save_res.get("error", "save_map failed"), "save_result": save_res}
+
+        map_id = self.get_reeman_current_map(base_url=base_url, http_get=http_get)
+        map_payload: Optional[Dict[str, Any]] = None
+        if not map_id:
+            hist = self.get_reeman_history_maps(base_url=base_url, http_get=http_get)
+            if hist:
+                map_id = str(hist[0].get("name") or "").strip() or None
+                if isinstance(hist[0].get("map"), dict):
+                    map_payload = hist[0]["map"]
+
+        if map_payload is None:
+            map_payload = self.get_reeman_map(base_url=base_url, http_get=http_get)
+
+        if not map_id:
+            map_id = f"{self._safe_map_slug(clean_alias)}_{int(time.time())}"
+
+        rename_res = self._reeman_post_json(
+            "/cmd/rename_map",
+            {"name": map_id, "alias": clean_alias},
+            timeout=5.0,
+            base_url=base_url,
+            http_post=http_post,
+        )
+        backup_meta = self._write_local_map_backup(map_id, clean_alias, map_payload, backup_dir=backup_dir)
+
+        return {
+            "status": "ok",
+            "id": map_id,
+            "alias": clean_alias,
+            "save_result": save_res,
+            "rename_result": rename_res,
+            "backup": backup_meta,
+        }
+
+    def apply_reeman_map(
+        self,
+        map_id: str,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Switch active SLAM map on Reeman base (`POST /cmd/apply_map`)."""
+        clean_id = (map_id or "").strip()
+        if not clean_id:
+            raise ValueError("Map id must not be empty")
+        return self._reeman_post_json(
+            "/cmd/apply_map",
+            {"name": clean_id},
+            timeout=10.0,
+            base_url=base_url,
+            http_post=http_post,
+        )
+
+    def rename_reeman_map(
+        self,
+        map_id: str,
+        alias: str,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+        backup_dir: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        """Rename a saved SLAM map on Reeman base and update its PC backup metadata."""
+        clean_id = (map_id or "").strip()
+        clean_alias = (alias or "").strip()
+        if not clean_id:
+            raise ValueError("Map id must not be empty")
+        if not clean_alias:
+            raise ValueError("Map name must not be empty")
+
+        res = self._reeman_post_json(
+            "/cmd/rename_map",
+            {"name": clean_id, "alias": clean_alias},
+            timeout=5.0,
+            base_url=base_url,
+            http_post=http_post,
+        )
+        local_backups = self._load_local_map_backups(backup_dir=backup_dir)
+        if clean_id in local_backups:
+            meta_path = Path(local_backups[clean_id]["backup_dir"]) / "metadata.json"
+            try:
+                data = json.loads(meta_path.read_text(encoding="utf-8"))
+                data["alias"] = clean_alias
+                meta_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+            except Exception:
+                pass
+        return {"status": res.get("status", "ok"), "id": clean_id, "alias": clean_alias, "result": res}
+
+    def delete_reeman_map(
+        self,
+        map_id: str,
+        delete_backup: bool = False,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+        backup_dir: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        """Delete a saved SLAM map from Reeman base (`POST /cmd/delete_map`) and optionally its PC backup."""
+        clean_id = (map_id or "").strip()
+        if not clean_id:
+            raise ValueError("Map id must not be empty")
+        res = self._reeman_post_json(
+            "/cmd/delete_map",
+            {"name": clean_id},
+            timeout=8.0,
+            base_url=base_url,
+            http_post=http_post,
+        )
+        backup_deleted = False
+        if delete_backup:
+            local_backups = self._load_local_map_backups(backup_dir=backup_dir)
+            if clean_id in local_backups:
+                target_dir = Path(local_backups[clean_id]["backup_dir"])
+                try:
+                    shutil.rmtree(target_dir)
+                    backup_deleted = True
+                except Exception:
+                    pass
+        return {"status": res.get("status", "ok"), "id": clean_id, "backup_deleted": backup_deleted, "result": res}
+
+    def save_reeman_position(
+        self,
+        name: str,
+        x: float,
+        y: float,
+        theta_deg: float = 0.0,
+        base_url: Optional[str] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Merge and save a named Reeman map position (`POST /cmd/android_target` full dictionary)."""
+        clean_name = (name or "").strip()
+        if not clean_name:
+            raise ValueError("Position name must not be empty")
+        existing = self.get_reeman_positions(base_url=base_url, http_get=http_get)
+        merged: Dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
+        merged[clean_name] = [f"{float(x):.2f}", f"{float(y):.2f}", f"{float(theta_deg):.2f}"]
+        return self._reeman_post_json(
+            "/cmd/android_target",
+            merged,
+            timeout=5.0,
+            base_url=base_url,
+            http_post=http_post,
+        )
 
     def send_reeman_charge(
         self,

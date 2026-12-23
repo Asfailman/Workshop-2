@@ -49,7 +49,8 @@ class DamanRobotControllerTest {
         try {
             val controller = DamanRobotController(
                 baseUrl = "http://127.0.0.1:${server.localPort}",
-                backendBaseUrl = "http://127.0.0.1:1"
+                backendBaseUrl = "http://127.0.0.1:1",
+                simulationMode = true
             )
 
             val summonRes = controller.summonRobotToUser(

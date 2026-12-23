@@ -1,0 +1,569 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/slamMapRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0F172A">
+
+    <!-- Top Control Bar (2-row layout for portrait 360dp readability) -->
+    <LinearLayout
+        android:id="@+id/slamTopBar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="#1E293B"
+        android:orientation="vertical"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="6dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btnSlamBack"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Back"
+                android:src="@android:drawable/ic_menu_revert"
+                app:tint="@android:color/white" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvSlamModeTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Navi Mode"
+                    android:textColor="@android:color/white"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSlamBattery"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Battery: --%"
+                    android:textColor="#94A3B8"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnSlamEStop"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:backgroundTint="#DC2626"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="E-STOP"
+                android:textAllCaps="true"
+                android:textColor="@android:color/white"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSlamModeToggle"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:backgroundTint="#334155"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
+                android:text="Navi / Build"
+                android:textAllCaps="false"
+                android:textColor="#38BDF8"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnSlamSaveMap"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:backgroundTint="#334155"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
+                android:text="Save Map"
+                android:textAllCaps="false"
+                android:textColor="#34D399"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnSlamList"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:backgroundTint="#334155"
+                android:minWidth="0dp"
+                android:paddingHorizontal="8dp"
+                android:text="List"
+                android:textAllCaps="false"
+                android:textColor="#FBBF24"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Full-Bleed Map Viewport + Floating Overlays -->
+    <FrameLayout
+        android:id="@+id/slamMapContainer"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/slamTopBar">
+
+        <com.example.aiguidance_bot.ui.SlamMapView
+            android:id="@+id/slamMapView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- Top-Left Status Pill -->
+        <TextView
+            android:id="@+id/tvSlamStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="12dp"
+            android:background="#CC0F172A"
+            android:maxWidth="240dp"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp"
+            android:text="Loading map..."
+            android:textColor="#E2E8F0"
+            android:textSize="11sp" />
+
+        <!-- Left Floating Zoom Controls (+, -, E) -->
+        <LinearLayout
+            android:id="@+id/layoutZoomControls"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical|start"
+            android:layout_marginStart="12dp"
+            android:background="#CC0F172A"
+            android:orientation="vertical"
+            android:padding="4dp">
+
+            <Button
+                android:id="@+id/btnZoomIn"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:text="+"
+                android:textColor="@android:color/white"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnZoomOut"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:text="−"
+                android:textColor="@android:color/white"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnZoomReset"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:text="E"
+                android:textColor="#38BDF8"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Top-Right Floating Layer Checkboxes -->
+        <LinearLayout
+            android:id="@+id/layoutLayerControls"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="12dp"
+            android:background="#CC0F172A"
+            android:orientation="vertical"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp">
+
+            <CheckBox
+                android:id="@+id/cbLayerPosition"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:buttonTint="#EC4899"
+                android:checked="true"
+                android:text="Position"
+                android:textColor="@android:color/white"
+                android:textSize="12sp" />
+
+            <CheckBox
+                android:id="@+id/cbLayerLidar"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:buttonTint="#F97316"
+                android:checked="true"
+                android:text="LiDAR"
+                android:textColor="@android:color/white"
+                android:textSize="12sp" />
+
+            <CheckBox
+                android:id="@+id/cbLayerWalls"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:buttonTint="#EF4444"
+                android:checked="true"
+                android:text="Walls"
+                android:textColor="@android:color/white"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Bottom-Left Tap-Action Mode Selector + Multi-Point Loop Bar -->
+        <LinearLayout
+            android:id="@+id/layoutTapAndLoop"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="12dp"
+            android:background="#CC0F172A"
+            android:orientation="vertical"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="6dp">
+
+            <RadioGroup
+                android:id="@+id/rgTapMode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rbDropAndGo"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:buttonTint="#FACC15"
+                    android:checked="true"
+                    android:paddingEnd="4dp"
+                    android:text="Drop &amp; Go"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+
+                <RadioButton
+                    android:id="@+id/rbSavePoint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:buttonTint="#34D399"
+                    android:paddingEnd="4dp"
+                    android:text="Save Point"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+
+                <RadioButton
+                    android:id="@+id/rbRelocate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:buttonTint="#38BDF8"
+                    android:paddingEnd="4dp"
+                    android:text="Relocate"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+
+                <RadioButton
+                    android:id="@+id/rbAddLoopPoint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:buttonTint="#A78BFA"
+                    android:paddingEnd="4dp"
+                    android:text="+ Loop Pt"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+
+                <RadioButton
+                    android:id="@+id/rbSpeakingPathPoint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:buttonTint="#14B8A6"
+                    android:paddingEnd="4dp"
+                    android:text="+ Path Pt"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+
+                <RadioButton
+                    android:id="@+id/rbSpeakingInfoPoint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:buttonTint="#F59E0B"
+                    android:paddingEnd="4dp"
+                    android:text="+ Info Pt"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+            </RadioGroup>
+
+            <!-- [Loop | Speaking] Mode Tabs -->
+            <LinearLayout
+                android:id="@+id/layoutBottomTabs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnTabLoop"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="28dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#0F766E"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="8dp"
+                    android:paddingTop="0dp"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="0dp"
+                    android:text="Loop"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnTabSpeaking"
+                    style="?android:attr/borderlessButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="28dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#334155"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="8dp"
+                    android:paddingTop="0dp"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="0dp"
+                    android:text="Speaking"
+                    android:textAllCaps="false"
+                    android:textColor="#CBD5E1"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Loop Tab Action Bar -->
+            <LinearLayout
+                android:id="@+id/layoutLoopControls"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnLoopToggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:backgroundTint="#0F766E"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="▶ Loop (0)"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnLoopClear"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="4dp"
+                    android:backgroundTint="#475569"
+                    android:minWidth="0dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="Clear"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Speaking Tab Action Bar -->
+            <LinearLayout
+                android:id="@+id/layoutSpeakingControls"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <Button
+                    android:id="@+id/btnSpeakingToggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:backgroundTint="#D97706"
+                    android:minWidth="0dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="▶ Speak (0)"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnSpeakingSave"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="4dp"
+                    android:backgroundTint="#2563EB"
+                    android:minWidth="0dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="Save"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnSpeakingClear"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="4dp"
+                    android:backgroundTint="#475569"
+                    android:minWidth="0dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="Clear"
+                    android:textAllCaps="false"
+                    android:textColor="@android:color/white"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Bottom-Right Compact D-Pad -->
+        <GridLayout
+            android:id="@+id/layoutSlamDpad"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="12dp"
+            android:background="#CC0F172A"
+            android:columnCount="3"
+            android:padding="6dp"
+            android:rowCount="3">
+
+            <Space
+                android:layout_width="40dp"
+                android:layout_height="40dp" />
+
+            <Button
+                android:id="@+id/btnDpadUp"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:backgroundTint="#334155"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:text="▲"
+                android:textColor="@android:color/white"
+                android:textSize="16sp" />
+
+            <Space
+                android:layout_width="40dp"
+                android:layout_height="40dp" />
+
+            <Button
+                android:id="@+id/btnDpadLeft"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:backgroundTint="#334155"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:text="◀"
+                android:textColor="@android:color/white"
+                android:textSize="16sp" />
+
+            <Space
+                android:layout_width="40dp"
+                android:layout_height="40dp" />
+
+            <Button
+                android:id="@+id/btnDpadRight"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:backgroundTint="#334155"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:text="▶"
+                android:textColor="@android:color/white"
+                android:textSize="16sp" />
+
+            <Space
+                android:layout_width="40dp"
+                android:layout_height="40dp" />
+
+            <Button
+                android:id="@+id/btnDpadDown"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:backgroundTint="#334155"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:text="▼"
+                android:textColor="@android:color/white"
+                android:textSize="16sp" />
+
+            <Space
+                android:layout_width="40dp"
+                android:layout_height="40dp" />
+        </GridLayout>
+    </FrameLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>
