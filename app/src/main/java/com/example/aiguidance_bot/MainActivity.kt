@@ -42,6 +42,8 @@ import com.example.aiguidance_bot.data.PreferencesHelper
 import com.example.aiguidance_bot.data.Sender
 import com.example.aiguidance_bot.telemetry.ConversationIdleManager
 import com.example.aiguidance_bot.telemetry.DamanRobotController
+import com.example.aiguidance_bot.telemetry.ReemanBodyController
+import com.example.aiguidance_bot.telemetry.ReemanMapProjection
 import com.example.aiguidance_bot.ui.ChatAdapter
 import com.example.aiguidance_bot.ui.ChatViewModel
 import com.example.aiguidance_bot.ui.RobotCameraActivity
@@ -55,6 +57,7 @@ import com.example.aiguidance_bot.vision.HandSummonEvent
 import com.example.aiguidance_bot.vision.ObstacleFrameAnalyzer
 import com.example.aiguidance_bot.vision.TabletCameraStreamer
 import com.google.android.material.card.MaterialCardView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -113,9 +116,12 @@ class MainActivity : AppCompatActivity() {
     // Camera hand-up gesture watch mode + robot summon controller
     private val robotController by lazy {
         DamanRobotController(
-            baseUrlProvider = { PreferencesHelper.getRobotBridgeUrl(this, BuildConfig.ROBOT_BRIDGE_URL) }
+            baseUrlProvider = { PreferencesHelper.getRobotBridgeUrl(this, BuildConfig.ROBOT_BRIDGE_URL) },
+            backendBaseUrlProvider = { PreferencesHelper.getBackendUrl(this, BuildConfig.WORKSHOP_BACKEND_URL) }
         )
     }
+    private var speakingTourPollJob: Job? = null
+    private var lastSpokenEventId: String? = null
     private var handGestureDetector: HandGestureDetector? = null
     private var isRobotWatchActive = false
     private var isHandlingSummon = false
@@ -1064,6 +1070,8 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         healthCheckJob?.cancel()
         healthCheckJob = null
+        speakingTourPollJob?.cancel()
+        speakingTourPollJob = null
         stopSplashWelcomeLoop()
         stopSpeech()
         super.onPause()
@@ -1076,6 +1084,24 @@ class MainActivity : AppCompatActivity() {
             while (isActive) {
                 chatViewModel.refreshBackendHealth()
                 delay(10_000L)
+            }
+        }
+        speakingTourPollJob?.cancel()
+        speakingTourPollJob = lifecycleScope.launch {
+            while (isActive) {
+                val loopJson = robotController.fetchReemanLoopStatus().getOrNull()
+                if (loopJson != null) {
+                    val event = ReemanMapProjection.parseSpeakingEvent(loopJson)
+                    val isUserChatActive = isInSummonedConversation || isHandlingSummon
+                    if (ReemanMapProjection.shouldSpeakEvent(event, lastSpokenEventId, isUserChatActive)) {
+                        lastSpokenEventId = event!!.eventId
+                        speakText(event.speechText, "speaking_tour_${event.eventId}")
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            ReemanBodyController.performSpeakingGesture(event.side, 5_000L)
+                        }
+                    }
+                }
+                delay(800L)
             }
         }
         if (isRobotWatchActive && !isHandlingSummon) {
@@ -1094,6 +1120,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         stopSplashWelcomeLoop()
+        speakingTourPollJob?.cancel()
+        speakingTourPollJob = null
         TabletCameraStreamer.stop()
         voicePreviewJob?.cancel()
         voiceTimerJob?.cancel()
@@ -1152,6 +1180,28 @@ class MainActivity : AppCompatActivity() {
                 TabletCameraStreamer.publishBitmap(bitmap)
                 if (isRobotWatchActive || isHandlingSummon || isInSummonedConversation) {
                     obstacleAnalyzer.analyzeBitmap(bitmap)
+                }
+            },
+            onHumanDetected = { human ->
+                runOnUiThread {
+                    if (!isHandlingSummon && !isInSummonedConversation) {
+                        val distM = String.format("%.1fm", human.estimatedDistanceCm / 100.0)
+                        if (::tvGestureWatchStatus.isInitialized) {
+                            tvGestureWatchStatus.text = "👤 Human scanned ($distM) — What can I help you?"
+                            tvGestureWatchStatus.setTextColor(Color.parseColor("#38BDF8"))
+                        }
+                        chatViewModel.appendAiGreeting("👋 Hello! What can I help you?")
+                        speakText("What can I help you?", "human_scan_greeting_${System.currentTimeMillis()}")
+                    }
+                }
+            },
+            onObstaclesDetected = { summary ->
+                runOnUiThread {
+                    val closeObs = summary.obstacles.firstOrNull { it.estimatedDistanceCm <= 35.0 }
+                    if (closeObs != null && ::tvGestureWatchStatus.isInitialized) {
+                        tvGestureWatchStatus.text = "🛑 Close obstacle: ${closeObs.label} (${closeObs.sector})"
+                        tvGestureWatchStatus.setTextColor(Color.parseColor("#F87171"))
+                    }
                 }
             }
         ).also { handGestureDetector = it }

@@ -65,6 +65,17 @@ class SlamMapActivity : AppCompatActivity() {
         SPEAKING
     }
 
+    private enum class MoveTargetKind {
+        LOOP,
+        SPEAKING_PATH,
+        SPEAKING_INFO
+    }
+
+    private data class PendingMoveTarget(
+        val kind: MoveTargetKind,
+        val index: Int
+    )
+
     companion object {
         private const val MAP_POLL_INTERVAL_MS = 2_500L
         private const val TELEMETRY_POLL_INTERVAL_MS = 1_000L
@@ -114,15 +125,19 @@ class SlamMapActivity : AppCompatActivity() {
     private lateinit var layoutLoopControls: LinearLayout
     private lateinit var layoutSpeakingControls: LinearLayout
     private lateinit var btnLoopToggle: Button
+    private lateinit var btnLoopSave: Button
+    private lateinit var btnLoopPoints: Button
     private lateinit var btnLoopClear: Button
     private lateinit var btnSpeakingToggle: Button
     private lateinit var btnSpeakingSave: Button
+    private lateinit var btnSpeakingPoints: Button
     private lateinit var btnSpeakingClear: Button
 
     private lateinit var robotController: DamanRobotController
 
     private var tapActionMode: TapActionMode = TapActionMode.DROP_AND_GO
     private var activeBottomTab: BottomTab = BottomTab.LOOP
+    private var pendingMoveTarget: PendingMoveTarget? = null
     private var isBuildMode: Boolean = false
     private var isBackendLoopRunning: Boolean = false
     private var backendRunningMode: String = ""
@@ -203,6 +218,22 @@ class SlamMapActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         startPolling()
+        if (loopWaypoints.isEmpty()) {
+            val capturedLoopEpoch = loopEpoch
+            lifecycleScope.launch {
+                val res = robotController.fetchLoopPath()
+                val pts = res.getOrNull()
+                if (pts != null &&
+                    capturedLoopEpoch == loopEpoch &&
+                    pts.isNotEmpty() &&
+                    loopWaypoints.isEmpty()
+                ) {
+                    loopWaypoints.addAll(pts)
+                    slamMapView.setLoopWaypoints(loopWaypoints, -1)
+                    updateLoopButtonUi()
+                }
+            }
+        }
         if (speakingPathPoints.isEmpty() && speakingInfoPoints.isEmpty()) {
             val capturedSpeakingEpoch = speakingEpoch
             lifecycleScope.launch {
@@ -288,9 +319,12 @@ class SlamMapActivity : AppCompatActivity() {
         layoutLoopControls = findViewById(R.id.layoutLoopControls)
         layoutSpeakingControls = findViewById(R.id.layoutSpeakingControls)
         btnLoopToggle = findViewById(R.id.btnLoopToggle)
+        btnLoopSave = findViewById(R.id.btnLoopSave)
+        btnLoopPoints = findViewById(R.id.btnLoopPoints)
         btnLoopClear = findViewById(R.id.btnLoopClear)
         btnSpeakingToggle = findViewById(R.id.btnSpeakingToggle)
         btnSpeakingSave = findViewById(R.id.btnSpeakingSave)
+        btnSpeakingPoints = findViewById(R.id.btnSpeakingPoints)
         btnSpeakingClear = findViewById(R.id.btnSpeakingClear)
     }
 
@@ -568,7 +602,10 @@ class SlamMapActivity : AppCompatActivity() {
 
     private fun setupMapCallbacks() {
         slamMapView.onMapWorldTapped = { wx, wy ->
-            when (tapActionMode) {
+            val moveTarget = pendingMoveTarget
+            if (moveTarget != null) {
+                applyPendingMove(moveTarget, wx, wy)
+            } else when (tapActionMode) {
                 TapActionMode.DROP_AND_GO -> {
                     slamMapView.setPendingTarget(wx.toFloat(), wy.toFloat())
                     tvStatus.text = String.format(Locale.US, "Navigating to (%.2f, %.2f)...", wx, wy)
@@ -716,22 +753,60 @@ class SlamMapActivity : AppCompatActivity() {
             }
         }
 
+        btnLoopSave.setOnClickListener {
+            val snapshot = loopWaypoints.toList()
+            if (snapshot.isEmpty()) {
+                Toast.makeText(this, "Add at least 1 loop point before saving.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            tvStatus.text = "Saving loop path (${snapshot.size} pts)..."
+            lifecycleScope.launch {
+                val res = robotController.saveLoopPath(snapshot)
+                if (res.isSuccess) {
+                    tvStatus.text = "Saved loop path (${snapshot.size} pts)"
+                    Toast.makeText(
+                        this@SlamMapActivity,
+                        "Loop path saved (${snapshot.size} pts)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    val err = res.exceptionOrNull()?.message ?: "unreachable"
+                    tvStatus.text = "Save loop failed: $err"
+                    Toast.makeText(this@SlamMapActivity, "Save loop failed: $err", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        btnLoopPoints.setOnClickListener { showLoopPointsDialog() }
+
         btnLoopClear.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Clear Loop Waypoints?")
-                .setMessage("This will stop any active loop and clear all loop waypoints on the screen.")
+                .setMessage("This will stop any active loop, clear all loop waypoints on the screen, and delete the saved loop path on the server.")
                 .setPositiveButton("Clear") { _, _ ->
                     loopEpoch++
+                    clearPendingMove()
                     val wasRunning = isLoopRunning()
                     stopWaypointLoop(cancelRobotNav = wasRunning)
                     loopWaypoints.clear()
                     slamMapView.setLoopWaypoints(emptyList(), -1)
                     updateLoopButtonUi()
-                    tvStatus.text = "Loop waypoints cleared"
+                    tvStatus.text = "Clearing loop path..."
+                    lifecycleScope.launch {
+                        val res = robotController.clearLoopPath()
+                        if (res.isSuccess) {
+                            tvStatus.text = "Loop waypoints cleared"
+                        } else {
+                            val err = res.exceptionOrNull()?.message ?: "unreachable"
+                            tvStatus.text = "Screen cleared; backend clear failed: $err"
+                        }
+                    }
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
         }
+
+        btnSpeakingPoints.setOnClickListener { showSpeakingPointsDialog() }
 
         btnSpeakingToggle.setOnClickListener {
             if (isSpeakingRunning()) {
@@ -1410,6 +1485,7 @@ class SlamMapActivity : AppCompatActivity() {
     }
 
     private fun selectBottomTab(tab: BottomTab) {
+        clearPendingMove()
         activeBottomTab = tab
         val isLoop = (tab == BottomTab.LOOP)
 
@@ -1438,6 +1514,268 @@ class SlamMapActivity : AppCompatActivity() {
         } else if (!isLoop && tapActionMode == TapActionMode.ADD_LOOP_POINT) {
             rgTapMode.check(R.id.rbSpeakingPathPoint)
         }
+    }
+
+    private fun clearPendingMove() {
+        pendingMoveTarget = null
+        slamMapView.setEditingHighlight(null, -1)
+    }
+
+    private fun startPendingMove(kind: MoveTargetKind, index: Int, label: String) {
+        pendingMoveTarget = PendingMoveTarget(kind, index)
+        val kindTag = when (kind) {
+            MoveTargetKind.LOOP -> "loop"
+            MoveTargetKind.SPEAKING_PATH -> "speaking_path"
+            MoveTargetKind.SPEAKING_INFO -> "speaking_info"
+        }
+        slamMapView.setEditingHighlight(kindTag, index)
+        tvStatus.text = "Tap the map to move $label"
+        Toast.makeText(this, "Tap new spot on map for $label", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun applyPendingMove(target: PendingMoveTarget, wx: Double, wy: Double) {
+        val label: String
+        when (target.kind) {
+            MoveTargetKind.LOOP -> {
+                val updated = PointListEditor.reposition(loopWaypoints, target.index, wx, wy)
+                loopWaypoints.clear()
+                loopWaypoints.addAll(updated)
+                slamMapView.setLoopWaypoints(loopWaypoints, -1)
+                label = loopWaypoints.getOrNull(target.index)?.name ?: "point"
+            }
+            MoveTargetKind.SPEAKING_PATH -> {
+                val updated = PointListEditor.reposition(speakingPathPoints, target.index, wx, wy)
+                speakingPathPoints.clear()
+                speakingPathPoints.addAll(updated)
+                slamMapView.setSpeakingTourOverlays(speakingPathPoints, speakingInfoPoints, -1)
+                label = speakingPathPoints.getOrNull(target.index)?.name ?: "path point"
+            }
+            MoveTargetKind.SPEAKING_INFO -> {
+                val updated = PointListEditor.repositionInfo(speakingInfoPoints, target.index, wx, wy)
+                speakingInfoPoints.clear()
+                speakingInfoPoints.addAll(updated)
+                slamMapView.setSpeakingTourOverlays(speakingPathPoints, speakingInfoPoints, -1)
+                label = speakingInfoPoints.getOrNull(target.index)?.name ?: "info point"
+            }
+        }
+        clearPendingMove()
+        tvStatus.text = String.format(Locale.US, "Moved %s to (%.2f, %.2f) — tap Save to keep", label, wx, wy)
+    }
+
+    private fun showLoopPointsDialog() {
+        if (isLoopRunning()) {
+            Toast.makeText(this, "Stop the active loop before editing points.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (loopWaypoints.isEmpty()) {
+            Toast.makeText(this, "No loop points yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = loopWaypoints.mapIndexed { i, pt ->
+            String.format(Locale.US, "%d. %s (%.2f, %.2f)", i + 1, pt.name, pt.x, pt.y)
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Loop Points (${loopWaypoints.size})")
+            .setItems(labels) { _, idx -> showLoopPointActionsDialog(idx) }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showLoopPointActionsDialog(idx: Int) {
+        val pt = loopWaypoints.getOrNull(idx) ?: return
+        val actions = mutableListOf("Move on Map")
+        if (idx > 0) actions.add("Move Up")
+        if (idx < loopWaypoints.lastIndex) actions.add("Move Down")
+        actions.add("Delete")
+        AlertDialog.Builder(this)
+            .setTitle("${idx + 1}. ${pt.name}")
+            .setItems(actions.toTypedArray()) { _, which ->
+                when (actions[which]) {
+                    "Move on Map" -> startPendingMove(MoveTargetKind.LOOP, idx, pt.name)
+                    "Move Up" -> {
+                        val updated = PointListEditor.movePosition(loopWaypoints, idx, idx - 1, "W")
+                        loopWaypoints.clear()
+                        loopWaypoints.addAll(updated)
+                        slamMapView.setLoopWaypoints(loopWaypoints, -1)
+                        updateLoopButtonUi()
+                        showLoopPointsDialog()
+                    }
+                    "Move Down" -> {
+                        val updated = PointListEditor.movePosition(loopWaypoints, idx, idx + 1, "W")
+                        loopWaypoints.clear()
+                        loopWaypoints.addAll(updated)
+                        slamMapView.setLoopWaypoints(loopWaypoints, -1)
+                        updateLoopButtonUi()
+                        showLoopPointsDialog()
+                    }
+                    "Delete" -> {
+                        clearPendingMove()
+                        val updated = PointListEditor.deleteAndRenumberPositions(loopWaypoints, idx, "W")
+                        loopWaypoints.clear()
+                        loopWaypoints.addAll(updated)
+                        slamMapView.setLoopWaypoints(loopWaypoints, -1)
+                        updateLoopButtonUi()
+                        tvStatus.text = "Deleted loop point • ${loopWaypoints.size} remaining (tap Save to keep)"
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showSpeakingPointsDialog() {
+        if (isSpeakingRunning()) {
+            Toast.makeText(this, "Stop the speaking tour before editing points.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (speakingPathPoints.isEmpty() && speakingInfoPoints.isEmpty()) {
+            Toast.makeText(this, "No speaking tour points yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = mutableListOf<String>()
+        val entries = mutableListOf<Pair<MoveTargetKind, Int>>()
+        speakingPathPoints.forEachIndexed { i, pt ->
+            labels.add(String.format(Locale.US, "[Path %d] %s (%.2f, %.2f)", i + 1, pt.name, pt.x, pt.y))
+            entries.add(MoveTargetKind.SPEAKING_PATH to i)
+        }
+        speakingInfoPoints.forEachIndexed { i, ip ->
+            labels.add(String.format(Locale.US, "[Info %d] %s (%.2f, %.2f)", i + 1, ip.name, ip.x, ip.y))
+            entries.add(MoveTargetKind.SPEAKING_INFO to i)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Speaking Tour Points")
+            .setItems(labels.toTypedArray()) { _, which ->
+                val (kind, idx) = entries[which]
+                if (kind == MoveTargetKind.SPEAKING_PATH) {
+                    showSpeakingPathActionsDialog(idx)
+                } else {
+                    showSpeakingInfoActionsDialog(idx)
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showSpeakingPathActionsDialog(idx: Int) {
+        val pt = speakingPathPoints.getOrNull(idx) ?: return
+        val actions = mutableListOf("Move on Map")
+        if (idx > 0) actions.add("Move Up")
+        if (idx < speakingPathPoints.lastIndex) actions.add("Move Down")
+        actions.add("Delete")
+        AlertDialog.Builder(this)
+            .setTitle("Path ${idx + 1}: ${pt.name}")
+            .setItems(actions.toTypedArray()) { _, which ->
+                when (actions[which]) {
+                    "Move on Map" -> startPendingMove(MoveTargetKind.SPEAKING_PATH, idx, pt.name)
+                    "Move Up" -> {
+                        val updated = PointListEditor.movePosition(speakingPathPoints, idx, idx - 1, "P")
+                        speakingPathPoints.clear()
+                        speakingPathPoints.addAll(updated)
+                        slamMapView.setSpeakingTourOverlays(speakingPathPoints, speakingInfoPoints, -1)
+                        updateSpeakingButtonUi()
+                        showSpeakingPointsDialog()
+                    }
+                    "Move Down" -> {
+                        val updated = PointListEditor.movePosition(speakingPathPoints, idx, idx + 1, "P")
+                        speakingPathPoints.clear()
+                        speakingPathPoints.addAll(updated)
+                        slamMapView.setSpeakingTourOverlays(speakingPathPoints, speakingInfoPoints, -1)
+                        updateSpeakingButtonUi()
+                        showSpeakingPointsDialog()
+                    }
+                    "Delete" -> {
+                        clearPendingMove()
+                        val updated = PointListEditor.deleteAndRenumberPositions(speakingPathPoints, idx, "P")
+                        speakingPathPoints.clear()
+                        speakingPathPoints.addAll(updated)
+                        slamMapView.setSpeakingTourOverlays(speakingPathPoints, speakingInfoPoints, -1)
+                        updateSpeakingButtonUi()
+                        tvStatus.text = "Deleted path point • ${speakingPathPoints.size} path left (tap Save to keep)"
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showSpeakingInfoActionsDialog(idx: Int) {
+        val ip = speakingInfoPoints.getOrNull(idx) ?: return
+        val actions = mutableListOf("Move on Map", "Edit Label / Speech")
+        if (idx > 0) actions.add("Move Up")
+        if (idx < speakingInfoPoints.lastIndex) actions.add("Move Down")
+        actions.add("Delete")
+        AlertDialog.Builder(this)
+            .setTitle("Info ${idx + 1}: ${ip.name}")
+            .setItems(actions.toTypedArray()) { _, which ->
+                when (actions[which]) {
+                    "Move on Map" -> startPendingMove(MoveTargetKind.SPEAKING_INFO, idx, ip.name)
+                    "Edit Label / Speech" -> showEditSpeakingInfoPointDialog(idx)
+                    "Move Up" -> {
+                        val updated = PointListEditor.moveInfoPoint(speakingInfoPoints, idx, idx - 1, "I")
+                        speakingInfoPoints.clear()
+                        speakingInfoPoints.addAll(updated)
+                        slamMapView.setSpeakingTourOverlays(speakingPathPoints, speakingInfoPoints, -1)
+                        showSpeakingPointsDialog()
+                    }
+                    "Move Down" -> {
+                        val updated = PointListEditor.moveInfoPoint(speakingInfoPoints, idx, idx + 1, "I")
+                        speakingInfoPoints.clear()
+                        speakingInfoPoints.addAll(updated)
+                        slamMapView.setSpeakingTourOverlays(speakingPathPoints, speakingInfoPoints, -1)
+                        showSpeakingPointsDialog()
+                    }
+                    "Delete" -> {
+                        clearPendingMove()
+                        val updated = PointListEditor.deleteAndRenumberInfoPoints(speakingInfoPoints, idx, "I")
+                        speakingInfoPoints.clear()
+                        speakingInfoPoints.addAll(updated)
+                        slamMapView.setSpeakingTourOverlays(speakingPathPoints, speakingInfoPoints, -1)
+                        updateSpeakingButtonUi()
+                        tvStatus.text = "Deleted info point • ${speakingInfoPoints.size} info left (tap Save to keep)"
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showEditSpeakingInfoPointDialog(idx: Int) {
+        val ip = speakingInfoPoints.getOrNull(idx) ?: return
+        val padPx = (16 * resources.displayMetrics.density).toInt()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padPx, padPx / 2, padPx, 0)
+        }
+        val labelInput = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            hint = "Info label"
+            setText(ip.name)
+        }
+        val speechInput = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            hint = "What should the robot say?"
+            minLines = 2
+            setText(ip.speechText)
+        }
+        container.addView(labelInput)
+        container.addView(speechInput)
+
+        AlertDialog.Builder(this)
+            .setTitle("Edit Info Point")
+            .setView(container)
+            .setPositiveButton("Update") { _, _ ->
+                val label = labelInput.text?.toString()?.trim().orEmpty().ifEmpty { ip.name }
+                val speech = speechInput.text?.toString()?.trim().orEmpty()
+                if (speech.isEmpty()) {
+                    Toast.makeText(this, "Speech text cannot be empty", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                speakingInfoPoints[idx] = ip.copy(name = label, speechText = speech)
+                slamMapView.setSpeakingTourOverlays(speakingPathPoints, speakingInfoPoints, -1)
+                tvStatus.text = "Updated info point '$label' (tap Save to keep)"
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun isLoopRunning(): Boolean =

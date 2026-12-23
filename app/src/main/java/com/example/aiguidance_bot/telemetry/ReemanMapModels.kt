@@ -43,7 +43,8 @@ data class SpeakingEvent(
     val label: String,
     val speechText: String,
     val waypointIndex: Int,
-    val lap: Int
+    val lap: Int,
+    val side: String = "right"
 )
 
 /**
@@ -136,12 +137,14 @@ object ReemanMapProjection {
         val label = obj.optString("label", "").trim()
         val waypointIndex = if (obj.has("info_index")) obj.optInt("info_index", 0) else obj.optInt("waypoint_index", 0)
         val lap = obj.optInt("lap", 0)
+        val side = obj.optString("side", "right").trim().ifEmpty { "right" }
         return SpeakingEvent(
             eventId = eventId,
             label = label,
             speechText = speechText,
             waypointIndex = waypointIndex,
-            lap = lap
+            lap = lap,
+            side = side
         )
     }
 

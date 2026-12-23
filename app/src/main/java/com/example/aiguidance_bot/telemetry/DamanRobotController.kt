@@ -729,6 +729,20 @@ class DamanRobotController(
     suspend fun clearSpeakingTour(): Result<JSONObject> =
         deleteBackendJson("reeman/speaking-tour")
 
+    suspend fun saveLoopPath(points: List<ReemanSavedPosition>): Result<JSONObject> =
+        postBackendJson(
+            "reeman/loop-path",
+            JSONObject().put("points", serializeReemanPoints(points, includeEmptySpeech = false))
+        )
+
+    suspend fun fetchLoopPath(): Result<List<ReemanSavedPosition>> =
+        getBackendJson("reeman/loop-path").map { json ->
+            parseReemanLoopPoints(json.optJSONArray("points"))
+        }
+
+    suspend fun clearLoopPath(): Result<JSONObject> =
+        deleteBackendJson("reeman/loop-path")
+
     suspend fun setReemanMode(mode: Int): Result<JSONObject> {
         if (mode != 1 && mode != 2) {
             return Result.failure(IllegalArgumentException("Reeman SLAM mode must be 1 (Build) or 2 (Navi)"))

@@ -14,8 +14,12 @@ LEG_TIMEOUT_S = 120.0
 POLL_INTERVAL_S = 1.0
 SPEAKING_DWELL_S = 5.0
 DEFAULT_TRIGGER_RADIUS_M = 1.2
+DEFAULT_STANDOFF_M = 0.6
 DEFAULT_SPEAKING_TOUR_FILE = (
     Path(__file__).resolve().parent.parent / "knowledge_base" / "data" / "speaking_tour.json"
+)
+DEFAULT_LOOP_PATROL_FILE = (
+    Path(__file__).resolve().parent.parent / "knowledge_base" / "data" / "loop_patrol.json"
 )
 
 
@@ -24,7 +28,11 @@ class ReemanLoopService:
 
     CHARGE_POLL_INTERVAL_S = 5.0
 
-    def __init__(self, tour_file: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        tour_file: Optional[Path] = None,
+        loop_file: Optional[Path] = None,
+    ) -> None:
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -47,6 +55,7 @@ class ReemanLoopService:
         self._resume_battery_pct = 80
         self._charge_point = "charging_pile"
         self._tour_file = Path(tour_file) if tour_file else DEFAULT_SPEAKING_TOUR_FILE
+        self._loop_file = Path(loop_file) if loop_file else DEFAULT_LOOP_PATROL_FILE
         self._speaking_event: Optional[Dict[str, Any]] = None
         self._speaking_seq = 0
 
@@ -189,6 +198,64 @@ class ReemanLoopService:
                 except OSError:
                     pass
         return {"path_points": [], "info_points": []}
+
+    def save_loop_path(self, points: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        normalized_points = [self._normalize_point(pt, i) for i, pt in enumerate(points)]
+        payload = {"points": normalized_points}
+        with self._lock:
+            self._loop_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp_path: Optional[str] = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    dir=str(self._loop_file.parent),
+                    prefix=f".{self._loop_file.name}.",
+                    suffix=".tmp",
+                    delete=False,
+                ) as tmp_file:
+                    tmp_path = tmp_file.name
+                    json.dump(payload, tmp_file, indent=2, allow_nan=False)
+                    tmp_file.flush()
+                    os.fsync(tmp_file.fileno())
+                os.replace(tmp_path, self._loop_file)
+            except Exception:
+                if tmp_path and os.path.exists(tmp_path):
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
+                raise
+        return normalized_points
+
+    def load_loop_path(self) -> List[Dict[str, Any]]:
+        with self._lock:
+            if not self._loop_file.exists():
+                return []
+            try:
+                raw = json.loads(self._loop_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                return []
+            raw_points = raw if isinstance(raw, list) else (raw.get("points", []) if isinstance(raw, dict) else [])
+            loaded: List[Dict[str, Any]] = []
+            if isinstance(raw_points, list):
+                for i, pt in enumerate(raw_points):
+                    if not isinstance(pt, dict):
+                        continue
+                    try:
+                        loaded.append(self._normalize_point(pt, i))
+                    except (KeyError, TypeError, ValueError):
+                        continue
+            return loaded
+
+    def clear_loop_path(self) -> List[Dict[str, Any]]:
+        with self._lock:
+            if self._loop_file.exists():
+                try:
+                    self._loop_file.unlink()
+                except OSError:
+                    pass
+        return []
 
     def start_loop(
         self,
@@ -380,6 +447,188 @@ class ReemanLoopService:
             self._charging = False
         return False
 
+    @staticmethod
+    def _project_onto_segment(
+        px: float,
+        py: float,
+        ax: float,
+        ay: float,
+        bx: float,
+        by: float,
+    ) -> tuple[float, float, float, float]:
+        """Return (proj_x, proj_y, t_clamped, dist) of point (px, py) onto segment A->B."""
+        dx = bx - ax
+        dy = by - ay
+        seg_len_sq = dx * dx + dy * dy
+        if seg_len_sq <= 1e-12:
+            return ax, ay, 0.0, math.hypot(px - ax, py - ay)
+        t = ((px - ax) * dx + (py - ay) * dy) / seg_len_sq
+        t_clamped = max(0.0, min(1.0, t))
+        proj_x = ax + t_clamped * dx
+        proj_y = ay + t_clamped * dy
+        return proj_x, proj_y, t_clamped, math.hypot(px - proj_x, py - proj_y)
+
+    @staticmethod
+    def _compute_info_side(
+        leg_start: Dict[str, Any],
+        leg_end: Dict[str, Any],
+        stand_x: float,
+        stand_y: float,
+        info: Dict[str, Any],
+    ) -> str:
+        """Return 'left' or 'right' indicating which side of the path the info point sits on."""
+        leg_dx = float(leg_end["x"]) - float(leg_start["x"])
+        leg_dy = float(leg_end["y"]) - float(leg_start["y"])
+        to_ix = float(info["x"]) - stand_x
+        to_iy = float(info["y"]) - stand_y
+        cross = leg_dx * to_iy - leg_dy * to_ix
+        return "left" if cross > 1e-6 else "right"
+
+    @classmethod
+    def _compute_stand_pose(
+        cls,
+        info: Dict[str, Any],
+        leg_start: Dict[str, Any],
+        leg_end: Dict[str, Any],
+        standoff_m: float = DEFAULT_STANDOFF_M,
+    ) -> tuple[float, float, float]:
+        """Compute (stand_x, stand_y, stand_theta_rad) in front of info biased toward segment."""
+        ix = float(info["x"])
+        iy = float(info["y"])
+        ax = float(leg_start["x"])
+        ay = float(leg_start["y"])
+        bx = float(leg_end["x"])
+        by = float(leg_end["y"])
+
+        proj_x, proj_y, _, dist = cls._project_onto_segment(ix, iy, ax, ay, bx, by)
+        if dist <= 1e-6:
+            # Info sits directly on the path segment: step back along the leg direction
+            leg_dx = bx - ax
+            leg_dy = by - ay
+            leg_len = math.hypot(leg_dx, leg_dy)
+            if leg_len <= 1e-6:
+                return ix, iy, 0.0
+            ux = leg_dx / leg_len
+            uy = leg_dy / leg_len
+            stand_x = ix - ux * standoff_m
+            stand_y = iy - uy * standoff_m
+        elif dist > standoff_m:
+            ux = (proj_x - ix) / dist
+            uy = (proj_y - iy) / dist
+            stand_x = ix + ux * standoff_m
+            stand_y = iy + uy * standoff_m
+        else:
+            # Already closer than standoff_m to the path: stay on the projected path point
+            stand_x = proj_x
+            stand_y = proj_y
+
+        stand_theta = math.atan2(iy - stand_y, ix - stand_x)
+        return stand_x, stand_y, stand_theta
+
+    @classmethod
+    def _assign_info_points_to_legs(
+        cls,
+        path_points: List[Dict[str, Any]],
+        info_points: List[Dict[str, Any]],
+    ) -> Dict[int, List[tuple[float, int, Dict[str, Any]]]]:
+        """Assign each info point to the single closest leg (prev_wp -> wp) keyed by leg_end_idx."""
+        assigned: Dict[int, List[tuple[float, int, Dict[str, Any]]]] = {}
+        n = len(path_points)
+        if n < 2 or not info_points:
+            return assigned
+
+        for info_idx, info in enumerate(info_points):
+            ix = float(info["x"])
+            iy = float(info["y"])
+            best_leg_end = 0
+            best_t = 0.0
+            best_dist = float("inf")
+            # Check forward legs (1..n-1) before closing leg (0) so ties favor P1->P2
+            leg_order = list(range(1, n)) + [0]
+            for end_idx in leg_order:
+                start_pt = path_points[(end_idx - 1) % n]
+                end_pt = path_points[end_idx]
+                _, _, t_clamped, dist = cls._project_onto_segment(
+                    ix, iy,
+                    float(start_pt["x"]), float(start_pt["y"]),
+                    float(end_pt["x"]), float(end_pt["y"]),
+                )
+                if dist < best_dist:
+                    best_dist = dist
+                    best_leg_end = end_idx
+                    best_t = t_clamped
+            assigned.setdefault(best_leg_end, []).append((best_t, info_idx, info))
+
+        for items in assigned.values():
+            items.sort(key=lambda entry: entry[0])
+        return assigned
+
+    @staticmethod
+    def _dispatch_gesture_async(gesture: str, hold_seconds: float) -> None:
+        """Send upper-body gesture on a daemon thread so speech never blocks on HTTP latency."""
+        def _run() -> None:
+            try:
+                robot_motion_service.dispatch_gesture(gesture, hold_seconds=hold_seconds)
+            except Exception:
+                pass
+
+        threading.Thread(target=_run, daemon=True).start()
+
+    def _navigate_to_pose(
+        self,
+        ev: threading.Event,
+        target_x: float,
+        target_y: float,
+        target_theta: float,
+        label: str,
+    ) -> str:
+        """Navigate to (target_x, target_y, target_theta).
+
+        Returns one of: 'arrived', 'failed', 'timeout', 'charged', 'stopped'.
+        """
+        nav_res = robot_motion_service.send_reeman_nav(target_x, target_y, target_theta)
+        if nav_res.get("status") != "ok":
+            with self._lock:
+                self._status_text = f"Nav failed at {label}: {nav_res.get('error', 'error')}"
+            if ev.wait(2.0):
+                return "stopped"
+            return "failed"
+
+        leg_start = time.time()
+        saw_active = False
+        while not ev.is_set():
+            if ev.wait(POLL_INTERVAL_S):
+                return "stopped"
+
+            if self._check_and_handle_auto_charge(ev):
+                return "charged"
+
+            pose = robot_motion_service.get_reeman_pose()
+            if isinstance(pose, dict) and "x" in pose and "y" in pose:
+                try:
+                    px = float(pose["x"])
+                    py = float(pose["y"])
+                    if math.hypot(px - target_x, py - target_y) <= ARRIVAL_RADIUS_M:
+                        return "arrived"
+                except (TypeError, ValueError):
+                    pass
+
+            mb = robot_motion_service.get_reeman_movebase_status()
+            mb_status = mb.get("status") if isinstance(mb, dict) else None
+            if mb_status in (0, 1):
+                saw_active = True
+            elif mb_status == 4:
+                with self._lock:
+                    self._status_text = f"Nav to {label} failed (status 4)"
+                return "failed"
+            elif saw_active and mb_status is not None:
+                return "arrived"
+
+            if time.time() - leg_start >= LEG_TIMEOUT_S:
+                return "timeout"
+
+        return "stopped"
+
     def _run_loop(
         self,
         stop_event: Optional[threading.Event] = None,
@@ -390,6 +639,7 @@ class ReemanLoopService:
         idx = start_index
         lap = start_lap
         spoken_in_lap: set[int] = set()
+        first_step = True
         try:
             while not ev.is_set():
                 with self._lock:
@@ -402,117 +652,89 @@ class ReemanLoopService:
                 with self._lock:
                     if not self._running or not self._points:
                         break
-                    wp = self._points[idx]
-                    total = len(self._points)
+                    points_snapshot = list(self._points)
+                    info_snapshot = list(self._info_points)
+                    mode = self._mode
+                    total = len(points_snapshot)
+                    wp = points_snapshot[idx]
+                    prev_wp = points_snapshot[(idx - 1) % total]
                     self._active_index = idx
                     self._lap = lap
                     self._status_text = f"Lap {lap} • Point {idx + 1}/{total}: {wp['name']}..."
 
-                nav_res = robot_motion_service.send_reeman_nav(
-                    wp["x"],
-                    wp["y"],
-                    math.radians(wp["theta_deg"]),
-                )
-                if nav_res.get("status") != "ok":
-                    with self._lock:
-                        self._status_text = f"Nav failed at {wp['name']}: {nav_res.get('error', 'error')}"
-                    if ev.wait(2.0):
-                        break
-
-                leg_start = time.time()
-                saw_active = False
                 charged_during_leg = False
-                while not ev.is_set():
-                    if ev.wait(POLL_INTERVAL_S):
-                        break
 
-                    if self._check_and_handle_auto_charge(ev):
-                        charged_during_leg = True
-                        break
-
-                    pose = robot_motion_service.get_reeman_pose()
-                    if isinstance(pose, dict) and "x" in pose and "y" in pose:
-                        try:
-                            px = float(pose["x"])
-                            py = float(pose["y"])
-                        except (TypeError, ValueError):
-                            px = None
-                            py = None
-
-                        if px is not None and py is not None:
-                            with self._lock:
-                                info_points = list(self._info_points)
-                            triggered_info = None
-                            triggered_idx = -1
-                            for i, info in enumerate(info_points):
-                                if i in spoken_in_lap:
-                                    continue
-                                if math.hypot(px - info["x"], py - info["y"]) <= info["trigger_radius_m"]:
-                                    triggered_info = info
-                                    triggered_idx = i
-                                    break
-
-                            if triggered_info is not None:
-                                robot_motion_service.cancel_reeman_nav()
-                                robot_motion_service.send_reeman_speed(0.0, 0.0)
-                                with self._lock:
-                                    self._speaking_seq += 1
-                                    self._speaking_event = {
-                                        "event_id": f"{lap}-{triggered_idx}-{self._speaking_seq}",
-                                        "label": triggered_info["name"],
-                                        "speech_text": triggered_info["speech_text"],
-                                        "info_index": triggered_idx,
-                                        "lap": lap,
-                                    }
-                                    self._status_text = f"Speaking at {triggered_info['name']}..."
-                                dwell_s = SPEAKING_DWELL_S
-                                if SPEAKING_DWELL_S >= 1.0:
-                                    dwell_s = max(
-                                        SPEAKING_DWELL_S,
-                                        min(12.0, 2.0 + len(triggered_info["speech_text"]) * 0.08),
-                                    )
-                                if ev.wait(dwell_s):
-                                    break
-                                with self._lock:
-                                    self._speaking_event = None
-                                    self._status_text = f"Lap {lap} • Point {idx + 1}/{total}: {wp['name']}..."
-                                spoken_in_lap.add(triggered_idx)
-                                if math.hypot(px - wp["x"], py - wp["y"]) <= ARRIVAL_RADIUS_M:
-                                    break
-                                resume_res = robot_motion_service.send_reeman_nav(
-                                    wp["x"],
-                                    wp["y"],
-                                    math.radians(wp["theta_deg"]),
-                                )
-                                if resume_res.get("status") != "ok":
-                                    with self._lock:
-                                        self._status_text = (
-                                            f"Resume nav failed at {wp['name']}: {resume_res.get('error', 'error')}"
-                                        )
-                                saw_active = False
-                                leg_start = time.time()
-                                continue
-
-                            if math.hypot(px - wp["x"], py - wp["y"]) <= ARRIVAL_RADIUS_M:
-                                break
-
-                    mb = robot_motion_service.get_reeman_movebase_status()
-                    mb_status = mb.get("status") if isinstance(mb, dict) else None
-                    if mb_status in (0, 1):
-                        saw_active = True
-                    elif mb_status == 4:
+                # On speaking tour, visit info points assigned to leg (prev_wp -> wp) first,
+                # except on Lap 1 startup at P1 (skip closing leg Pn -> P1 until actually traversed).
+                if mode == "speaking" and info_snapshot and not (first_step and lap == 1 and idx == start_index):
+                    assigned = self._assign_info_points_to_legs(points_snapshot, info_snapshot)
+                    leg_infos = assigned.get(idx, [])
+                    for _, info_idx, info in leg_infos:
+                        if ev.is_set():
+                            break
+                        if info_idx in spoken_in_lap:
+                            continue
+                        stand_x, stand_y, stand_theta = self._compute_stand_pose(info, prev_wp, wp)
                         with self._lock:
-                            self._status_text = f"Leg {idx + 1} ({wp['name']}) failed (status 4)"
-                        break
-                    elif saw_active and mb_status is not None:
-                        break
+                            self._status_text = f"Lap {lap} • Going in front of {info['name']}..."
+                        outcome = self._navigate_to_pose(
+                            ev,
+                            stand_x,
+                            stand_y,
+                            stand_theta,
+                            info["name"],
+                        )
+                        if outcome == "stopped":
+                            break
+                        if outcome == "charged":
+                            charged_during_leg = True
+                            break
+                        if outcome in ("failed", "timeout"):
+                            spoken_in_lap.add(info_idx)
+                            continue
 
-                    if time.time() - leg_start >= LEG_TIMEOUT_S:
-                        break
+                        # Arrived in front of info point: stop, raise hand concurrently, speak fixed 5s
+                        robot_motion_service.cancel_reeman_nav()
+                        robot_motion_service.send_reeman_speed(0.0, 0.0)
+                        dwell_s = SPEAKING_DWELL_S
+                        side = self._compute_info_side(prev_wp, wp, stand_x, stand_y, info)
+                        self._dispatch_gesture_async("hands_up", dwell_s)
+                        with self._lock:
+                            self._speaking_seq += 1
+                            self._speaking_event = {
+                                "event_id": f"{lap}-{info_idx}-{self._speaking_seq}",
+                                "label": info["name"],
+                                "speech_text": info["speech_text"],
+                                "info_index": info_idx,
+                                "lap": lap,
+                                "side": side,
+                            }
+                            self._status_text = f"Speaking at {info['name']} ({side})..."
+                        if ev.wait(dwell_s):
+                            break
+                        with self._lock:
+                            self._speaking_event = None
+                            self._status_text = f"Lap {lap} • Point {idx + 1}/{total}: {wp['name']}..."
+                        spoken_in_lap.add(info_idx)
 
+                first_step = False
                 if ev.is_set():
                     break
                 if charged_during_leg:
+                    continue
+
+                with self._lock:
+                    self._status_text = f"Lap {lap} • Point {idx + 1}/{total}: {wp['name']}..."
+                wp_outcome = self._navigate_to_pose(
+                    ev,
+                    wp["x"],
+                    wp["y"],
+                    math.radians(wp["theta_deg"]),
+                    wp["name"],
+                )
+                if wp_outcome == "stopped":
+                    break
+                if wp_outcome == "charged":
                     continue
                 if ev.wait(0.8):
                     break

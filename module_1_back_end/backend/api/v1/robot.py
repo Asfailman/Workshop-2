@@ -378,6 +378,36 @@ async def save_reeman_speaking_tour(req: ReemanSpeakingTourPayload):
     }
 
 
+class ReemanLoopPathPayload(BaseModel):
+    points: List[ReemanLoopPoint] = Field(default_factory=list)
+
+
+@router.get("/reeman/loop-path")
+async def get_reeman_loop_path():
+    """Return persisted normal loop patrol waypoints."""
+    points = loop_module.reeman_loop_service.load_loop_path()
+    return {"points": points, "count": len(points)}
+
+
+@router.post("/reeman/loop-path")
+async def save_reeman_loop_path(req: ReemanLoopPathPayload):
+    """Persist normal loop patrol waypoints to disk."""
+    try:
+        saved = loop_module.reeman_loop_service.save_loop_path(
+            [pt.model_dump() for pt in req.points]
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"status": "saved", "count": len(saved), "points": saved}
+
+
+@router.delete("/reeman/loop-path")
+async def delete_reeman_loop_path():
+    """Clear persisted normal loop patrol waypoints."""
+    loop_module.reeman_loop_service.clear_loop_path()
+    return {"status": "cleared", "count": 0, "points": []}
+
+
 @router.delete("/reeman/speaking-tour")
 async def delete_reeman_speaking_tour():
     """Clear persisted speaking tour path points and info points."""

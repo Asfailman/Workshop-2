@@ -130,6 +130,8 @@ class SlamMapView @JvmOverloads constructor(
     private var speakingPathPoints: List<ReemanSavedPosition> = emptyList()
     private var speakingInfoPoints: List<SpeakingInfoPoint> = emptyList()
     private var activeSpeakingPathIndex: Int = -1
+    private var editingHighlightKind: String? = null
+    private var editingHighlightIndex: Int = -1
 
     private var showPositions: Boolean = true
     private var showLaser: Boolean = true
@@ -210,15 +212,11 @@ class SlamMapView @JvmOverloads constructor(
         color = Color.parseColor("#EA580C")
         style = Paint.Style.FILL
     }
-    private val speakingInfoRadiusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#B3F59E0B")
+    private val editingHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#22D3EE")
         style = Paint.Style.STROKE
-        strokeWidth = 2f * density
-        pathEffect = DashPathEffect(floatArrayOf(6f * density, 5f * density), 0f)
-    }
-    private val speakingInfoRadiusFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1AF59E0B")
-        style = Paint.Style.FILL
+        strokeWidth = 3f * density
+        pathEffect = DashPathEffect(floatArrayOf(5f * density, 4f * density), 0f)
     }
     private val laserPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#F97316")
@@ -379,6 +377,12 @@ class SlamMapView @JvmOverloads constructor(
         this.speakingPathPoints = pathPoints.toList()
         this.speakingInfoPoints = infoPoints.toList()
         this.activeSpeakingPathIndex = activePathIndex
+        invalidate()
+    }
+
+    fun setEditingHighlight(kind: String?, index: Int) {
+        this.editingHighlightKind = kind
+        this.editingHighlightIndex = index
         invalidate()
     }
 
@@ -729,6 +733,9 @@ class SlamMapView @JvmOverloads constructor(
         val textOffsetY = (loopNumberPaint.descent() + loopNumberPaint.ascent()) / 2f
         for (i in screenPts.indices) {
             val (sx, sy) = screenPts[i]
+            if (editingHighlightKind == "loop" && editingHighlightIndex == i) {
+                canvas.drawCircle(sx, sy, badgeRadius + 6f * density, editingHighlightPaint)
+            }
             val fill = if (i == activeLoopIndex) loopActiveBadgePaint else loopBadgePaint
             canvas.drawCircle(sx, sy, badgeRadius, fill)
             canvas.drawCircle(sx, sy, badgeRadius, pinBorderPaint)
@@ -756,6 +763,9 @@ class SlamMapView @JvmOverloads constructor(
         val textOffsetY = (loopNumberPaint.descent() + loopNumberPaint.ascent()) / 2f
         for (i in screenPts.indices) {
             val (sx, sy) = screenPts[i]
+            if (editingHighlightKind == "speaking_path" && editingHighlightIndex == i) {
+                canvas.drawCircle(sx, sy, badgeRadius + 6f * density, editingHighlightPaint)
+            }
             val fill = if (i == activeSpeakingPathIndex) speakingActiveBadgePaint else speakingBadgePaint
             canvas.drawCircle(sx, sy, badgeRadius, fill)
             canvas.drawCircle(sx, sy, badgeRadius, pinBorderPaint)
@@ -770,24 +780,15 @@ class SlamMapView @JvmOverloads constructor(
         val cornerRadius = 4f * density
         val fm = labelTextPaint.fontMetrics
 
-        for (ip in speakingInfoPoints) {
+        for ((i, ip) in speakingInfoPoints.withIndex()) {
             val wx = ip.x.toFloat()
             val wy = ip.y.toFloat()
             if (!worldToScreenXY(wx, wy, meta, scratchPt)) continue
             val sx = scratchPt[0]
             val sy = scratchPt[1]
 
-            if (ip.triggerRadiusM.isFinite() && ip.triggerRadiusM > 0.0 &&
-                worldToScreenXY(wx + ip.triggerRadiusM.toFloat(), wy, meta, scratchPt2)
-            ) {
-                val radiusPx = hypot(
-                    (scratchPt2[0] - sx).toDouble(),
-                    (scratchPt2[1] - sy).toDouble()
-                ).toFloat()
-                if (radiusPx.isFinite() && radiusPx > 0f) {
-                    canvas.drawCircle(sx, sy, radiusPx, speakingInfoRadiusFillPaint)
-                    canvas.drawCircle(sx, sy, radiusPx, speakingInfoRadiusPaint)
-                }
+            if (editingHighlightKind == "speaking_info" && editingHighlightIndex == i) {
+                canvas.drawCircle(sx, sy, markerRadius + 6f * density, editingHighlightPaint)
             }
 
             canvas.drawCircle(sx, sy, markerRadius, speakingInfoFillPaint)
