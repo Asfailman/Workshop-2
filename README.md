@@ -2,6 +2,8 @@
 
 An intelligent conversational guidance and campus navigation system for **FTMK / FAIX, Universiti Teknikal Malaysia Melaka (UTeM)** combining a **Kotlin Android mobile client**, an **Ollama + Whisper Speech-to-Text AI pipeline**, and a **FastAPI backend microservice** designed for **humanoid robot integration**.
 
+> **New here or reviewing the project?** Start with the step-by-step **[`SETUP_GUIDE.md`](SETUP_GUIDE.md)** for complete installation, build, GitHub Pages QR map, and testing instructions.
+
 ---
 
 ## 📌 Architecture Overview
