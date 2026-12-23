@@ -26,7 +26,7 @@ android {
         buildConfigField(
             "String",
             "PUBLIC_MAP_URL",
-            quotedProperty("publicMapUrl", "https://username.github.io/Workshop-2/")
+            quotedProperty("publicMapUrl", "https://asfailman.github.io/Workshop-2/")
         )
         buildConfigField(
             "String",
