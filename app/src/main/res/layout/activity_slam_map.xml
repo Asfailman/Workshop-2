@@ -324,6 +324,16 @@
                     android:textSize="12sp" />
 
                 <RadioButton
+                    android:id="@+id/rbMoveChargingPort"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:buttonTint="#EC4899"
+                    android:paddingEnd="4dp"
+                    android:text="⚡ Charge Pt"
+                    android:textColor="@android:color/white"
+                    android:textSize="12sp" />
+
+                <RadioButton
                     android:id="@+id/rbAddLoopPoint"
                     android:layout_width="wrap_content"
                     android:layout_height="30dp"

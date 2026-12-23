@@ -766,7 +766,7 @@ class RobotMotionService:
         return self._reeman_post_json(
             "/cmd/set_mode",
             {"mode": int(mode)},
-            timeout=5.0,
+            timeout=20.0,
             base_url=base_url,
             http_post=http_post,
         )
@@ -1115,7 +1115,7 @@ class RobotMotionService:
     def send_reeman_charge(
         self,
         point: str = "charging_pile",
-        dock_type: int = 0,
+        dock_type: int = 1,
         base_url: Optional[str] = None,
         http_post: Optional[Callable[..., Any]] = None,
     ) -> Dict[str, Any]:

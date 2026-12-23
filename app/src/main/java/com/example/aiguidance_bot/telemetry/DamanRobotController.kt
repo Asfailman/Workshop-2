@@ -341,6 +341,19 @@ class DamanRobotController(
         .callTimeout(5, TimeUnit.SECONDS)
         .build()
 
+    // Dedicated client for ROS-restarting operations (mode switch, map save/apply)
+    // that legitimately take 5–25s on physical Reeman hardware.
+    private val slowCommandClient = OkHttpClient.Builder()
+        .dispatcher(Dispatcher().apply {
+            maxRequests = 8
+            maxRequestsPerHost = 4
+        })
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .writeTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .callTimeout(30, TimeUnit.SECONDS)
+        .build()
+
     private val routeCache = RoutePreferenceCache(cooldownMs = 15_000L)
 
     fun activeRouteLabel(): String = routeCache.currentLabel()
@@ -472,11 +485,20 @@ class DamanRobotController(
         val payload = JSONObject()
             .put("type", dockType)
             .put("point", point)
-        // Prefer backend so any active Reeman loop is paused cleanly for Return; fall back to direct robot URL.
-        val backendRes = postJsonToUrl(backendRobotUrl("charge"), payload)
+        // Try backend first only if direct robot URL is already known unreachable;
+        // otherwise send directly to the Reeman robot so Charge works even without PC backend.
+        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+            val directRes = postJsonToUrl("$baseUrl/cmd/charge", payload, commandClient)
+            val err = directRes.exceptionOrNull()
+            if (directRes.isSuccess || err !is java.net.SocketTimeoutException) {
+                routeCache.recordDirectResult(directRes.isSuccess)
+            }
+            if (directRes.isSuccess) return directRes
+        }
+        val backendRes = postJsonToUrl(backendRobotUrl("charge"), payload, commandClient)
         if (backendRes.isSuccess) return backendRes
         if (isReemanBridgeUrl(baseUrl)) {
-            return postJsonToUrl("$baseUrl/cmd/charge", payload)
+            return postJsonToUrl("$baseUrl/cmd/charge", payload, commandClient)
         }
         return backendRes
     }
@@ -714,7 +736,9 @@ class DamanRobotController(
         return postDirectOrBackend(
             directPath = "cmd/set_mode",
             backendPath = "mode",
-            payload = JSONObject().put("mode", mode)
+            payload = JSONObject().put("mode", mode),
+            httpClient = slowCommandClient,
+            recordTimeoutAsUnreachable = false
         )
     }
 
@@ -722,11 +746,13 @@ class DamanRobotController(
         postDirectOrBackend(
             directPath = "cmd/save_map",
             backendPath = "map/save",
-            payload = JSONObject()
+            payload = JSONObject(),
+            httpClient = slowCommandClient,
+            recordTimeoutAsUnreachable = false
         )
 
     suspend fun fetchReemanMaps(): Result<List<ReemanSavedMap>> =
-        getJsonFromUrl(backendRobotUrl("maps"), commandClient).map { json ->
+        getJsonFromUrl(backendRobotUrl("maps"), slowCommandClient).map { json ->
             ReemanMapProjection.parseSavedMaps(json)
         }
 
@@ -738,7 +764,7 @@ class DamanRobotController(
         return postJsonToUrl(
             backendRobotUrl("maps/save"),
             JSONObject().put("name", cleanAlias),
-            commandClient
+            slowCommandClient
         )
     }
 
@@ -750,7 +776,7 @@ class DamanRobotController(
         return postJsonToUrl(
             backendRobotUrl("maps/apply"),
             JSONObject().put("name", cleanId),
-            commandClient
+            slowCommandClient
         )
     }
 
@@ -766,7 +792,7 @@ class DamanRobotController(
         return postJsonToUrl(
             backendRobotUrl("maps/rename"),
             JSONObject().put("name", cleanId).put("alias", cleanAlias),
-            commandClient
+            slowCommandClient
         )
     }
 
@@ -815,15 +841,21 @@ class DamanRobotController(
     private suspend fun postDirectOrBackend(
         directPath: String,
         backendPath: String,
-        payload: JSONObject
+        payload: JSONObject,
+        httpClient: OkHttpClient = commandClient,
+        recordTimeoutAsUnreachable: Boolean = true
     ): Result<JSONObject> {
         val baseUrl = baseUrlProvider().trim().trimEnd('/')
         if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
-            val direct = postJsonToUrl("$baseUrl/$directPath", payload, commandClient)
-            routeCache.recordDirectResult(direct.isSuccess)
+            val direct = postJsonToUrl("$baseUrl/$directPath", payload, httpClient)
+            val err = direct.exceptionOrNull()
+            val isReadTimeout = err is java.net.SocketTimeoutException
+            if (direct.isSuccess || recordTimeoutAsUnreachable || !isReadTimeout) {
+                routeCache.recordDirectResult(direct.isSuccess)
+            }
             if (direct.isSuccess) return direct
         }
-        return postJsonToUrl(backendRobotUrl(backendPath), payload, commandClient)
+        return postJsonToUrl(backendRobotUrl(backendPath), payload, httpClient)
     }
 
     fun parseCoordinatesList(json: JSONObject): List<Pair<Float, Float>> {
@@ -1193,8 +1225,15 @@ class DamanRobotController(
             .put("resume_patrol", resumePatrol)
             .put("dry_run", dryRun)
         val backendRes = postBackendJson("return", body)
-        if (backendRes.isSuccess || !simulationMode) return backendRes
-        return postBridgeJson("sim/return", body)
+        if (backendRes.isSuccess) return backendRes
+        if (simulationMode) {
+            return postBridgeJson("sim/return", body)
+        }
+        if (isReemanBridgeUrl()) {
+            val resumeRes = resumeReemanNavigation()
+            if (resumeRes.isSuccess) return resumeRes
+        }
+        return backendRes
     }
 
     suspend fun pingSimulatorActivity(idleTimeoutSeconds: Double): Result<JSONObject> {

@@ -54,6 +54,7 @@ class SlamMapActivity : AppCompatActivity() {
         DROP_AND_GO,
         SAVE_POINT,
         RELOCATE,
+        MOVE_CHARGING_PORT,
         ADD_LOOP_POINT,
         SPEAKING_PATH_POINT,
         SPEAKING_INFO_POINT
@@ -305,10 +306,31 @@ class SlamMapActivity : AppCompatActivity() {
                     isBuildMode = (targetMode == MODE_BUILD_MAP)
                     updateModeUi()
                     tvStatus.text = "Switched to $targetLabel"
+                    if (targetMode == MODE_NAVIGATION) {
+                        pollMapOnce()
+                        pollTelemetryOnce()
+                    }
                 } else {
-                    val err = res.exceptionOrNull()?.message ?: "unreachable"
-                    tvStatus.text = "Mode switch failed: $err"
-                    Toast.makeText(this@SlamMapActivity, "Mode switch failed: $err", Toast.LENGTH_SHORT).show()
+                    // Reeman often restarts ROS nodes during Build <-> Navi transitions; verify
+                    // live mode before reporting failure in case the transition actually succeeded.
+                    val actualMode = robotController.fetchReemanMode().getOrNull()
+                    if (actualMode == targetMode) {
+                        isBuildMode = (targetMode == MODE_BUILD_MAP)
+                        updateModeUi()
+                        tvStatus.text = "Switched to $targetLabel"
+                        if (targetMode == MODE_NAVIGATION) {
+                            pollMapOnce()
+                            pollTelemetryOnce()
+                        }
+                    } else {
+                        val err = res.exceptionOrNull()?.message ?: "unreachable"
+                        tvStatus.text = "Mode switch failed: $err"
+                        Toast.makeText(
+                            this@SlamMapActivity,
+                            "Mode switch failed: $err",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -572,6 +594,20 @@ class SlamMapActivity : AppCompatActivity() {
                         wy
                     )
                 }
+                TapActionMode.MOVE_CHARGING_PORT -> {
+                    val existingDockTheta = latestPositions
+                        .firstOrNull { it.name.equals("charging_pile", ignoreCase = true) }
+                        ?.let { Math.toRadians(it.thetaDeg) }
+                        ?: latestRobotThetaRad
+                    slamMapView.setRelocatePreview(wx.toFloat(), wy.toFloat(), existingDockTheta)
+                    showRelocateBar(existingDockTheta)
+                    tvStatus.text = String.format(
+                        Locale.US,
+                        "Charging port preview (%.2f, %.2f) — drag arrow or Save Dock",
+                        wx,
+                        wy
+                    )
+                }
                 TapActionMode.ADD_LOOP_POINT -> {
                     val wp = ReemanSavedPosition(
                         name = "W${loopWaypoints.size + 1}",
@@ -647,16 +683,24 @@ class SlamMapActivity : AppCompatActivity() {
             tapActionMode = when (checkedId) {
                 R.id.rbSavePoint -> TapActionMode.SAVE_POINT
                 R.id.rbRelocate -> TapActionMode.RELOCATE
+                R.id.rbMoveChargingPort -> TapActionMode.MOVE_CHARGING_PORT
                 R.id.rbAddLoopPoint -> TapActionMode.ADD_LOOP_POINT
                 R.id.rbSpeakingPathPoint -> TapActionMode.SPEAKING_PATH_POINT
                 R.id.rbSpeakingInfoPoint -> TapActionMode.SPEAKING_INFO_POINT
                 else -> TapActionMode.DROP_AND_GO
             }
-            val inRelocate = (tapActionMode == TapActionMode.RELOCATE)
-            slamMapView.isRelocateDragEnabled = inRelocate
-            if (!inRelocate) {
+            val inVisualPlacement = (tapActionMode == TapActionMode.RELOCATE ||
+                tapActionMode == TapActionMode.MOVE_CHARGING_PORT)
+            slamMapView.isRelocateDragEnabled = inVisualPlacement
+            if (!inVisualPlacement) {
                 clearRelocatePreview()
+            } else if (tapActionMode == TapActionMode.MOVE_CHARGING_PORT) {
+                btnRelocSavedPoint.text = "Robot Pose"
+                btnRelocConfirm.text = "Save Dock"
+                tvStatus.text = "Tap map to place charging_pile, drag arrow to set dock angle"
             } else {
+                btnRelocSavedPoint.text = "Saved Pt"
+                btnRelocConfirm.text = "Confirm"
                 tvStatus.text = "Tap map to place robot, drag arrow to set direction"
             }
         }
@@ -905,6 +949,27 @@ class SlamMapActivity : AppCompatActivity() {
             tvStatus.text = "Relocate canceled"
         }
         btnRelocSavedPoint.setOnClickListener {
+            if (tapActionMode == TapActionMode.MOVE_CHARGING_PORT) {
+                tvStatus.text = "Reading current robot pose for charging_pile..."
+                lifecycleScope.launch {
+                    val poseJson = robotController.fetchReemanPose().getOrNull()
+                    if (poseJson == null || !poseJson.has("x") || !poseJson.has("y")) {
+                        Toast.makeText(
+                            this@SlamMapActivity,
+                            "Failed to read current robot pose",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@launch
+                    }
+                    val x = poseJson.optDouble("x", 0.0)
+                    val y = poseJson.optDouble("y", 0.0)
+                    val thetaRad = poseJson.optDouble("theta", 0.0)
+                    slamMapView.setRelocatePreview(x.toFloat(), y.toFloat(), thetaRad)
+                    showRelocateBar(thetaRad)
+                    tvStatus.text = "Previewing charging_pile at robot pose — tap Save Dock"
+                }
+                return@setOnClickListener
+            }
             if (latestPositions.isEmpty()) {
                 Toast.makeText(this, "No saved positions yet", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
@@ -927,9 +992,45 @@ class SlamMapActivity : AppCompatActivity() {
         btnRelocConfirm.setOnClickListener {
             val preview = slamMapView.getRelocatePreview() ?: return@setOnClickListener
             val (wx, wy, thetaRad) = preview
+            val thetaDeg = Math.toDegrees(SlamMapGestureMath.normalizeAngleRad(thetaRad))
+            if (tapActionMode == TapActionMode.MOVE_CHARGING_PORT) {
+                runActionButton(
+                    btnRelocConfirm,
+                    String.format(Locale.US, "Saving charging_pile at (%.2f, %.2f, %.0f°)...", wx, wy, thetaDeg)
+                ) {
+                    val res = robotController.saveReemanPosition(
+                        "charging_pile",
+                        wx.toDouble(),
+                        wy.toDouble(),
+                        thetaDeg
+                    )
+                    if (res.isSuccess) {
+                        clearRelocatePreview()
+                        tvStatus.text = String.format(
+                            Locale.US,
+                            "⚡ charging_pile moved to (%.2f, %.2f, %.0f°)",
+                            wx,
+                            wy,
+                            thetaDeg
+                        )
+                        Toast.makeText(this@SlamMapActivity, "Charging port updated", Toast.LENGTH_SHORT).show()
+                        telemetryTickCount = 0
+                        pollTelemetryOnce()
+                    } else {
+                        val err = res.exceptionOrNull()?.message ?: "unreachable"
+                        tvStatus.text = "Save charging port failed: $err"
+                        Toast.makeText(
+                            this@SlamMapActivity,
+                            "Save charging port failed: $err",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+                return@setOnClickListener
+            }
             runActionButton(
                 btnRelocConfirm,
-                String.format(Locale.US, "Relocating to (%.2f, %.2f, %.0f°)...", wx, wy, Math.toDegrees(thetaRad))
+                String.format(Locale.US, "Relocating to (%.2f, %.2f, %.0f°)...", wx, wy, thetaDeg)
             ) {
                 val res = robotController.relocateReemanPose(wx.toDouble(), wy.toDouble(), thetaRad)
                 if (res.isSuccess) {
@@ -939,7 +1040,7 @@ class SlamMapActivity : AppCompatActivity() {
                         "Relocated to (%.2f, %.2f, %.0f°)",
                         wx,
                         wy,
-                        Math.toDegrees(thetaRad)
+                        thetaDeg
                     )
                     Toast.makeText(this@SlamMapActivity, "Robot relocated", Toast.LENGTH_SHORT).show()
                 } else {

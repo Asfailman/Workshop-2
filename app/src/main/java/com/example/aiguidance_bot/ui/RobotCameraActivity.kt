@@ -884,7 +884,32 @@ class RobotCameraActivity : AppCompatActivity() {
         miniMapPollJob = null
     }
 
+    private var batteryPollTick: Int = 0
+
     private suspend fun pollAndRenderMiniMap() {
+        // When the mini-map is hidden (default in Admin mode), skip polling the 2 backend
+        // mini-map endpoints and /reeman/pose so teleop and button commands stay fast.
+        if (!isMiniMapVisible && !isRecordingClosedLoop) {
+            batteryPollTick++
+            if (robotController.isReemanBridgeUrl() && (batteryPollTick == 1 || batteryPollTick % 4 == 0)) {
+                robotController.fetchReemanBatteryStatus().getOrNull()?.let { batJson ->
+                    val battery = batJson.optInt("battery", 100)
+                    val chargeFlag = batJson.optInt("chargeFlag", 0)
+                    val estop = batJson.optInt("emergencyButton", 0)
+                    val nowMs = System.currentTimeMillis()
+                    if (estop == 1) {
+                        tvControlStatus.text = "⚠ Robot E-STOP is pressed — release physical E-STOP to move"
+                    } else if (battery < 20 && chargeFlag == 0 && (nowMs - lastAutoChargeAtMs >= 45_000L)) {
+                        lastAutoChargeAtMs = nowMs
+                        triggerReturnToCharge(isAuto = true, batteryPct = battery, dockType = 1)
+                    } else if (battery < 20 && chargeFlag == 0) {
+                        tvControlStatus.text = "Low battery ($battery%) — return to charger"
+                    }
+                }
+            }
+            return
+        }
+
         val backend = currentBackendUrl()
         if (backend.isBlank()) return
 
@@ -1084,22 +1109,38 @@ class RobotCameraActivity : AppCompatActivity() {
             "Returning to charging_pile..."
         }
         tvControlStatus.text = reason
+        if (!isAuto) {
+            btnReturnCharge.isEnabled = false
+            btnReturnCharge.alpha = 0.6f
+        }
 
         lifecycleScope.launch {
-            if (isPatrolLoopRunning) {
-                val api = AdminRobotApiClient(baseUrlProvider = { currentBackendUrl() })
-                api.stopPatrol()
-                isPatrolLoopRunning = false
-            }
-            val res = robotController.returnToCharge(dockType = dockType)
-            tvControlStatus.text = if (res.isSuccess) {
-                when {
-                    isAuto -> "Auto-returning to charger (battery ${batteryPct ?: "<20"}%)"
-                    dockType == 0 -> "🔌 Direct docking onto charger..."
-                    else -> "⚡ Returning to charging_pile..."
+            try {
+                if (isPatrolLoopRunning) {
+                    val api = AdminRobotApiClient(baseUrlProvider = { currentBackendUrl() })
+                    api.stopPatrol()
+                    isPatrolLoopRunning = false
                 }
-            } else {
-                "Charge failed: ${res.exceptionOrNull()?.message ?: "unreachable"}"
+                val res = robotController.returnToCharge(dockType = dockType)
+                if (res.isSuccess) {
+                    val msg = when {
+                        isAuto -> "Auto-returning to charger (battery ${batteryPct ?: "<20"}%)"
+                        dockType == 0 -> "🔌 Direct docking onto charger..."
+                        else -> "⚡ Returning to charging_pile..."
+                    }
+                    tvControlStatus.text = msg
+                    if (!isAuto) Toast.makeText(this@RobotCameraActivity, msg, Toast.LENGTH_SHORT).show()
+                } else {
+                    val err = res.exceptionOrNull()?.message ?: "unreachable"
+                    val msg = "Charge failed: $err"
+                    tvControlStatus.text = msg
+                    if (!isAuto) Toast.makeText(this@RobotCameraActivity, msg, Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                if (!isAuto) {
+                    btnReturnCharge.isEnabled = true
+                    btnReturnCharge.alpha = 1f
+                }
             }
         }
     }
@@ -1109,13 +1150,25 @@ class RobotCameraActivity : AppCompatActivity() {
         holdJob?.cancel()
         holdJob = null
         tvControlStatus.text = "Returning to path..."
+        btnAdminReturn.isEnabled = false
+        btnAdminReturn.alpha = 0.6f
 
         lifecycleScope.launch {
-            val res = robotController.returnToPatrolPath(resumePatrol = true)
-            tvControlStatus.text = if (res.isSuccess) {
-                "↩ Returning to path & resuming loop..."
-            } else {
-                "Return failed: ${res.exceptionOrNull()?.message ?: "unreachable"}"
+            try {
+                val res = robotController.returnToPatrolPath(resumePatrol = true)
+                if (res.isSuccess) {
+                    val msg = "↩ Returning to path & resuming navigation..."
+                    tvControlStatus.text = msg
+                    Toast.makeText(this@RobotCameraActivity, msg, Toast.LENGTH_SHORT).show()
+                } else {
+                    val err = res.exceptionOrNull()?.message ?: "unreachable"
+                    val msg = "Return failed: $err"
+                    tvControlStatus.text = msg
+                    Toast.makeText(this@RobotCameraActivity, msg, Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                btnAdminReturn.isEnabled = true
+                btnAdminReturn.alpha = 1f
             }
         }
     }
