@@ -20,7 +20,7 @@ LOW_BATTERY_THRESHOLD_PCT = int(os.getenv("LOW_BATTERY_THRESHOLD_PCT", "10"))
 
 # Backend YOLO11-Pose + ByteTrack gesture summon configuration (1 m–10 m range)
 GESTURE_POSE_MODEL = os.getenv("GESTURE_POSE_MODEL", "yolo11s-pose.pt").strip() or "yolo11s-pose.pt"
-GESTURE_IMGSZ = int(os.getenv("GESTURE_IMGSZ", "640"))
+GESTURE_IMGSZ = int(os.getenv("GESTURE_IMGSZ", "960"))
 GESTURE_MIN_BOX_HEIGHT_PX = float(os.getenv("GESTURE_MIN_BOX_HEIGHT_PX", "40.0"))
 GESTURE_HFOV_DEG = float(os.getenv("GESTURE_HFOV_DEG", "62.0"))
 GESTURE_DEVICE = os.getenv("GESTURE_DEVICE", "auto").strip().lower() or "auto"

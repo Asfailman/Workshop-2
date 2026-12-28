@@ -23,7 +23,9 @@ KP_RIGHT_WRIST = 10
 
 MIN_SHOULDER_CONF = 0.25
 MIN_ELBOW_CONF = 0.25
+MIN_ELBOW_RAISED_CONF = 0.35
 MIN_WRIST_CONF = 0.28
+MIN_WRIST_CONF_ELEVATED_ELBOW = 0.18
 MIN_NOSE_CONF = 0.25
 
 
@@ -173,11 +175,24 @@ class PoseGestureTracker:
             shoulder_mid_x = (ref_s[0] + nose[0]) * 0.5
             shoulder_scale = max(box_h * 0.22, 1.0)
 
-        left_raised = has_ls and self._is_wrist_raised(lw, ls, le, shoulder_scale)
-        right_raised = has_rs and self._is_wrist_raised(rw, rs, re, shoulder_scale)
+        left_raised, left_raise_conf = (
+            self._eval_arm_raised(lw, ls, le, shoulder_scale) if has_ls else (False, 0.0)
+        )
+        right_raised, right_raise_conf = (
+            self._eval_arm_raised(rw, rs, re, shoulder_scale) if has_rs else (False, 0.0)
+        )
 
-        left_wave_ok = has_ls and lw[2] >= MIN_WRIST_CONF and lw[1] <= ls[1] + 0.20 * shoulder_scale
-        right_wave_ok = has_rs and rw[2] >= MIN_WRIST_CONF and rw[1] <= rs[1] + 0.20 * shoulder_scale
+        left_elbow_elevated = (
+            has_ls and le[2] >= MIN_ELBOW_CONF and le[1] <= ls[1] + 0.15 * shoulder_scale
+        )
+        right_elbow_elevated = (
+            has_rs and re[2] >= MIN_ELBOW_CONF and re[1] <= rs[1] + 0.15 * shoulder_scale
+        )
+        left_min_wave_conf = MIN_WRIST_CONF_ELEVATED_ELBOW if left_elbow_elevated else MIN_WRIST_CONF
+        right_min_wave_conf = MIN_WRIST_CONF_ELEVATED_ELBOW if right_elbow_elevated else MIN_WRIST_CONF
+
+        left_wave_ok = has_ls and lw[2] >= left_min_wave_conf and lw[1] <= ls[1] + 0.20 * shoulder_scale
+        right_wave_ok = has_rs and rw[2] >= right_min_wave_conf and rw[1] <= rs[1] + 0.20 * shoulder_scale
 
         self._update_wave_queue(
             state.left_wave,
@@ -198,25 +213,36 @@ class PoseGestureTracker:
             return "wave_summon", float(conf), shoulder_mid_x
 
         if left_raised or right_raised:
-            conf = max(lw[2] if left_raised else 0.0, rw[2] if right_raised else 0.0)
+            conf = max(left_raise_conf if left_raised else 0.0, right_raise_conf if right_raised else 0.0)
             return "raise_hand", float(conf), shoulder_mid_x
 
         return None, 0.0, shoulder_mid_x
 
     @staticmethod
-    def _is_wrist_raised(
+    def _eval_arm_raised(
         wrist: Keypoint,
         shoulder: Keypoint,
         elbow: Keypoint,
         scale: float,
-    ) -> bool:
-        if wrist[2] < MIN_WRIST_CONF:
-            return False
-        if wrist[1] >= shoulder[1] - 0.18 * scale:
-            return False
-        if elbow[2] >= MIN_ELBOW_CONF and wrist[1] >= elbow[1] + 0.10 * scale:
-            return False
-        return True
+    ) -> Tuple[bool, float]:
+        # Standard wrist-above-shoulder check
+        if wrist[2] >= MIN_WRIST_CONF and wrist[1] < shoulder[1] - 0.18 * scale:
+            if elbow[2] < MIN_ELBOW_CONF or wrist[1] < elbow[1] + 0.10 * scale:
+                return True, float(wrist[2])
+
+        # Long-sleeve relaxed wrist check when elbow is already elevated
+        elbow_elevated = elbow[2] >= MIN_ELBOW_CONF and elbow[1] < shoulder[1] + 0.05 * scale
+        if elbow_elevated and wrist[2] >= MIN_WRIST_CONF_ELEVATED_ELBOW:
+            if wrist[1] < shoulder[1] - 0.15 * scale and wrist[1] < elbow[1] + 0.10 * scale:
+                return True, float(max(wrist[2], elbow[2]))
+
+        # Sleeve-agnostic raised-elbow fallback when wrist is completely occluded/low-conf
+        if elbow[2] >= MIN_ELBOW_RAISED_CONF and elbow[1] < shoulder[1] - 0.12 * scale:
+            wrist_clearly_down = wrist[2] >= MIN_WRIST_CONF and wrist[1] > shoulder[1] + 0.10 * scale
+            if not wrist_clearly_down:
+                return True, float(elbow[2])
+
+        return False, 0.0
 
     def _update_wave_queue(
         self,

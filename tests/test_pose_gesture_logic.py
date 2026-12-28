@@ -245,6 +245,79 @@ class TestPoseGestureLogic(unittest.TestCase):
         tracker.update([], frame_width=1280, timestamp_s=3.0)
         self.assertNotIn(77, tracker._tracks)
 
+    def test_long_sleeve_obscured_wrist_triggers_via_raised_elbow(self) -> None:
+        tracker = PoseGestureTracker()
+        decision = None
+        for i in range(6):
+            t = i * 0.1
+            person = _make_person(
+                track_id=88,
+                cx=640.0,
+                top_y=180.0,
+                height=180.0,
+                timestamp_s=t,
+                right_elbow_rel=(0.60, -0.35),
+                right_wrist_rel=(0.60, -0.80),
+            )
+            # Simulate long sleeve dropping wrist confidence to 0.10 while elbow stays visible
+            kp = list(person.keypoints)
+            kp[10] = (kp[10][0], kp[10][1], 0.10)
+            person = TrackedPersonPose(
+                track_id=person.track_id,
+                bbox_xyxy=person.bbox_xyxy,
+                keypoints=kp,
+                timestamp_s=t,
+            )
+            decision = tracker.update([person], frame_width=1280, timestamp_s=t)
+            if decision is not None:
+                break
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.action, "raise_hand")
+
+    def test_long_sleeve_elbow_raised_but_wrist_clearly_down_does_not_trigger(self) -> None:
+        tracker = PoseGestureTracker()
+        for i in range(6):
+            t = i * 0.1
+            person = _make_person(
+                track_id=89,
+                cx=640.0,
+                top_y=180.0,
+                height=180.0,
+                timestamp_s=t,
+                right_elbow_rel=(0.60, -0.25),
+                right_wrist_rel=(0.50, 0.35),  # clearly below shoulder
+            )
+            self.assertIsNone(tracker.update([person], frame_width=1280, timestamp_s=t))
+
+    def test_long_sleeve_low_conf_wrist_waves_with_elevated_elbow(self) -> None:
+        tracker = PoseGestureTracker()
+        wave_offsets = [0.25, 0.85, 0.25, 0.85, 0.25, 0.85, 0.25, 0.85]
+        actions = []
+        for i, rx in enumerate(wave_offsets):
+            t = i * 0.12
+            person = _make_person(
+                track_id=90,
+                cx=500.0,
+                top_y=180.0,
+                height=180.0,
+                timestamp_s=t,
+                right_elbow_rel=(0.55, -0.10),
+                right_wrist_rel=(rx, -0.55),
+            )
+            kp = list(person.keypoints)
+            kp[10] = (kp[10][0], kp[10][1], 0.21)  # below 0.28, above 0.18
+            person = TrackedPersonPose(
+                track_id=person.track_id,
+                bbox_xyxy=person.bbox_xyxy,
+                keypoints=kp,
+                timestamp_s=t,
+            )
+            dec = tracker.update([person], frame_width=1280, timestamp_s=t)
+            if dec is not None:
+                actions.append(dec.action)
+        self.assertIn("wave_summon", actions)
+
 
 if __name__ == "__main__":
     unittest.main()
