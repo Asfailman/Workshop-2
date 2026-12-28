@@ -35,7 +35,8 @@ class HandGestureDetector(
     private val onError: (Throwable) -> Unit = {},
     private val onFrameBitmap: ((Bitmap) -> Unit)? = null,
     private val onHumanDetected: (DetectedObstacle) -> Unit = {},
-    private val onObstaclesDetected: (SceneObstacleSummary) -> Unit = {}
+    private val onObstaclesDetected: (SceneObstacleSummary) -> Unit = {},
+    private val runOnDevicePose: Boolean = true
 ) {
     private val cameraExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val actionDetector: MoveNetActionDetector by lazy { MoveNetActionDetector(context) }
@@ -68,7 +69,7 @@ class HandGestureDetector(
 
                 @Suppress("DEPRECATION")
                 val analysis = ImageAnalysis.Builder()
-                    .setTargetResolution(Size(640, 480))
+                    .setTargetResolution(Size(1280, 720))
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
@@ -98,8 +99,17 @@ class HandGestureDetector(
                 if (!boundWithPreview) {
                     provider.bindToLifecycle(lifecycleOwner, selector, analysis)
                 }
-                val modeTag = if (actionDetector.hasCustomClassifier) "Custom ML" else "MoveNet Pose"
-                onStatusUpdate("Watching ($modeTag) — Wave or Raise Hand 👋", false)
+                val modeTag = when {
+                    !runOnDevicePose -> "Backend AI Stream"
+                    actionDetector.hasCustomClassifier -> "Custom ML"
+                    else -> "MoveNet Pose"
+                }
+                val statusMsg = if (!runOnDevicePose) {
+                    "Streaming to backend AI camera ($modeTag)"
+                } else {
+                    "Watching ($modeTag) — Wave or Raise Hand 👋"
+                }
+                onStatusUpdate(statusMsg, false)
             } catch (t: Throwable) {
                 isRunning = false
                 val msg = t.message ?: t.javaClass.simpleName
@@ -162,6 +172,15 @@ class HandGestureDetector(
             analyzedFrameCount += 1
 
             val bitmap = imageProxyToUprightBitmap(imageProxy)
+            if (!runOnDevicePose) {
+                try {
+                    onFrameBitmap?.invoke(bitmap)
+                } finally {
+                    bitmap.recycle()
+                }
+                return
+            }
+
             val result: PoseActionFrameResult
             var sceneSummary: SceneObstacleSummary? = null
             try {
