@@ -100,6 +100,7 @@ MANIFEST
 # Virtual Environments
 env/
 venv/
+venv-pose/
 .venv/
 ENV/
 env.bak/
