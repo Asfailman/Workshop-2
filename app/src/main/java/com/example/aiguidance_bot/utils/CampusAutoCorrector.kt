@@ -530,10 +530,10 @@ object CampusAutoCorrector {
                                 lastMatch.range.last + 1,
                                 "$pre$fixed$post"
                             )
-                            suggestions.putIfAbsent(
-                                full.lowercase(),
-                                CorrectionSuggestion(label = fixed, fullText = full)
-                            )
+                            val key = full.lowercase()
+                            if (!suggestions.containsKey(key)) {
+                                suggestions[key] = CorrectionSuggestion(label = fixed, fullText = full)
+                            }
                         }
                 }
             }
