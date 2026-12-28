@@ -1,0 +1,35 @@
+.git
+.gitignore
+.gradle
+.idea
+.kotlin
+.pytest_cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+venv
+.venv
+
+# Android app & Gradle wrapper (built separately in Android Studio / Gradle)
+app/
+build/
+gradle/
+gradlew
+gradlew.bat
+build.gradle.kts
+settings.gradle.kts
+gradle.properties
+local.properties
+*.iml
+*.apk
+*.aab
+
+# Large Whisper model binaries (mounted as a volume in docker-compose.yml)
+models/
+
+# Documentation & local scripts
+docs/
+scripts/
+tests/
+*.md
