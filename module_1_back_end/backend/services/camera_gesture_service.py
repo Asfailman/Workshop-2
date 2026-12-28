@@ -1,11 +1,18 @@
 import threading
 import time
-from typing import Any, Callable, Dict, Iterator, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 from urllib.parse import urlparse
 
 import cv2
 import numpy as np
 import requests
+
+from backend.core import config
+from backend.services.pose_gesture_logic import (
+    GestureDecision,
+    PoseGestureTracker,
+    TrackedPersonPose,
+)
 
 
 def _iter_mjpeg_jpegs(stream_resp: Any, chunk_size: int = 4096) -> Iterator[bytes]:
@@ -31,8 +38,37 @@ def _iter_mjpeg_jpegs(stream_resp: Any, chunk_size: int = 4096) -> Iterator[byte
             yield jpg
 
 
+class _LatestFrameBuffer:
+    """Single-slot thread-safe frame buffer that always drops stale MJPEG frames."""
+
+    def __init__(self) -> None:
+        self._cond = threading.Condition()
+        self._frame: Optional[np.ndarray] = None
+        self._seq: int = 0
+        self._closed: bool = False
+
+    def put(self, frame: np.ndarray) -> None:
+        with self._cond:
+            self._frame = frame
+            self._seq += 1
+            self._cond.notify_all()
+
+    def get_newer(self, last_seq: int, timeout_s: float = 0.5) -> Tuple[Optional[np.ndarray], int]:
+        with self._cond:
+            if self._seq == last_seq and not self._closed:
+                self._cond.wait(timeout=timeout_s)
+            if self._seq == last_seq:
+                return None, last_seq
+            return self._frame, self._seq
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._cond.notify_all()
+
+
 class CameraGestureService:
-    """Watches a tablet MJPEG camera stream on the PC for intentional raised-hand gestures."""
+    """Watches a tablet MJPEG camera stream using YOLO11-Pose + ByteTrack (1 m–10 m)."""
 
     FRAME_WIDTH = 160
     FRAME_HEIGHT = 120
@@ -48,19 +84,49 @@ class CameraGestureService:
     SUMMON_COOLDOWN_S = 8.0
     RECONNECT_DELAY_S = 1.0
 
-    def __init__(self, on_summon: Optional[Callable[[float], None]] = None) -> None:
+    def __init__(
+        self,
+        on_summon: Optional[Callable[[float], None]] = None,
+        model_name: Optional[str] = None,
+        imgsz: Optional[int] = None,
+        min_box_height_px: Optional[float] = None,
+        hfov_deg: Optional[float] = None,
+        device: Optional[str] = None,
+        allow_legacy_fallback: Optional[bool] = None,
+    ) -> None:
         self._lock = threading.Lock()
         self._stop_event: Optional[threading.Event] = None
         self._thread: Optional[threading.Thread] = None
         self._on_summon: Optional[Callable[[float], None]] = on_summon
+
+        self._model_name: str = model_name or config.GESTURE_POSE_MODEL
+        self._imgsz: int = int(imgsz if imgsz is not None else config.GESTURE_IMGSZ)
+        self._requested_device: str = (device or config.GESTURE_DEVICE).strip().lower() or "auto"
+        self._allow_legacy_fallback: bool = (
+            config.GESTURE_ALLOW_LEGACY_FALLBACK
+            if allow_legacy_fallback is None
+            else bool(allow_legacy_fallback)
+        )
+        self._gesture_tracker = PoseGestureTracker(
+            min_box_height_px=min_box_height_px if min_box_height_px is not None else config.GESTURE_MIN_BOX_HEIGHT_PX,
+            hfov_deg=hfov_deg if hfov_deg is not None else config.GESTURE_HFOV_DEG,
+        )
 
         self._stream_url: Optional[str] = None
         self._watching: bool = False
         self._summoned: bool = False
         self._last_summon_bearing_deg: Optional[float] = None
         self._last_summon_at: Optional[float] = None
+        self._last_summon_action: Optional[str] = None
+        self._last_summon_distance_m: Optional[float] = None
+        self._last_summon_track_id: Optional[int] = None
         self._last_summon_monotonic: float = -self.SUMMON_COOLDOWN_S
         self._last_error: Optional[str] = None
+
+        self._engine: str = "uninitialized"
+        self._resolved_device: str = self._requested_device
+        self._fps: float = 0.0
+        self._people_detected: int = 0
 
     def set_on_summon(self, callback: Optional[Callable[[float], None]]) -> None:
         """Register or replace the callback invoked with `bearing_deg` on summon."""
@@ -88,6 +154,7 @@ class CameraGestureService:
                 raise ValueError("No tablet camera stream URL registered")
             if self._watching and self._thread and self._thread.is_alive():
                 return self._snapshot_status_locked()
+            self._gesture_tracker.reset()
             stop_event = threading.Event()
             self._stop_event = stop_event
             self._watching = True
@@ -132,14 +199,96 @@ class CameraGestureService:
             "last_summon_bearing_deg": self._last_summon_bearing_deg,
             "last_summon_at": self._last_summon_at,
             "last_error": self._last_error,
+            "engine": self._engine,
+            "model": self._model_name,
+            "device": self._resolved_device,
+            "fps": round(self._fps, 2),
+            "people_detected": self._people_detected,
+            "last_summon_action": self._last_summon_action,
+            "last_summon_distance_m": self._last_summon_distance_m,
+            "last_summon_track_id": self._last_summon_track_id,
         }
+
+    def process_tracked_poses(
+        self,
+        poses: Sequence[TrackedPersonPose],
+        frame_width: int,
+        timestamp_s: float,
+    ) -> Optional[GestureDecision]:
+        """Run torso-relative gesture logic on tracked poses and fire summon on confirm."""
+        with self._lock:
+            self._people_detected = len(poses)
+        decision = self._gesture_tracker.update(poses, frame_width=frame_width, timestamp_s=timestamp_s)
+        if decision is not None:
+            self._handle_detected_summon(
+                decision.bearing_deg,
+                action=decision.action,
+                distance_m=decision.estimated_distance_m,
+                track_id=decision.track_id,
+            )
+        return decision
+
+    def _load_pose_model(self) -> Tuple[Any, str, bool]:
+        """Lazy-load Ultralytics YOLO11-Pose and resolve CUDA FP16 vs CPU."""
+        import torch  # type: ignore
+        from ultralytics import YOLO  # type: ignore
+
+        if self._requested_device == "auto":
+            resolved = "cuda:0" if torch.cuda.is_available() else "cpu"
+        else:
+            resolved = self._requested_device
+        use_half = resolved.startswith("cuda")
+        model = YOLO(self._model_name)
+        return model, resolved, use_half
+
+    def _init_engine(self) -> Optional[Tuple[Any, str, bool]]:
+        try:
+            model, resolved, use_half = self._load_pose_model()
+            with self._lock:
+                self._engine = "yolo_pose"
+                self._resolved_device = resolved
+                self._last_error = None
+            return model, resolved, use_half
+        except Exception as exc:
+            msg = f"YOLO11-Pose unavailable ({exc})"
+            with self._lock:
+                self._last_error = msg
+                self._engine = "legacy_cv" if self._allow_legacy_fallback else "unavailable"
+            return None
+
+    @staticmethod
+    def _extract_tracked_poses(result: Any, timestamp_s: float) -> List[TrackedPersonPose]:
+        poses: List[TrackedPersonPose] = []
+        boxes = getattr(result, "boxes", None)
+        kps = getattr(result, "keypoints", None)
+        if boxes is None or kps is None or len(boxes) == 0:
+            return poses
+
+        xyxy_arr = boxes.xyxy.cpu().numpy()
+        ids_tensor = getattr(boxes, "id", None)
+        ids_arr = ids_tensor.int().cpu().numpy() if ids_tensor is not None else np.arange(len(xyxy_arr))
+        kp_data = kps.data.cpu().numpy()  # (N, 17, 3)
+
+        for i in range(min(len(xyxy_arr), len(kp_data))):
+            x1, y1, x2, y2 = [float(v) for v in xyxy_arr[i]]
+            track_id = int(ids_arr[i])
+            keypoints = [(float(pt[0]), float(pt[1]), float(pt[2])) for pt in kp_data[i]]
+            poses.append(
+                TrackedPersonPose(
+                    track_id=track_id,
+                    bbox_xyxy=(x1, y1, x2, y2),
+                    keypoints=keypoints,
+                    timestamp_s=timestamp_s,
+                )
+            )
+        return poses
 
     @staticmethod
     def analyze_frame_for_raised_hand(
         bgr_frame: np.ndarray,
         prev_gray: Optional[np.ndarray],
     ) -> Tuple[Optional[float], np.ndarray]:
-        """Detect upper-band skin-tone motion while rejecting walking/shake noise."""
+        """Legacy upper-band skin-tone motion detector (only used if opt-in fallback enabled)."""
         if bgr_frame is None or bgr_frame.size == 0:
             empty = np.zeros((CameraGestureService.FRAME_HEIGHT, CameraGestureService.FRAME_WIDTH), dtype=np.uint8)
             return None, empty
@@ -183,57 +332,122 @@ class CameraGestureService:
         bearing_deg = ((0.5 - avg_x) / 0.5) * 30.0
         return float(bearing_deg), gray
 
-    def _watch_loop(self, stream_url: str, stop_event: threading.Event) -> None:
-        prev_gray: Optional[np.ndarray] = None
-        consecutive_hits = 0
-
+    def _mjpeg_reader_loop(
+        self,
+        stream_url: str,
+        stop_event: threading.Event,
+        frame_buf: _LatestFrameBuffer,
+    ) -> None:
         while not stop_event.is_set():
             resp = None
             try:
                 resp = requests.get(stream_url, stream=True, timeout=(3, 10))
                 resp.raise_for_status()
-                if not stop_event.is_set():
-                    with self._lock:
-                        if not stop_event.is_set():
-                            self._last_error = None
-
                 for jpg_bytes in _iter_mjpeg_jpegs(resp):
                     if stop_event.is_set():
                         break
                     arr = np.frombuffer(jpg_bytes, dtype=np.uint8)
                     frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-                    if frame is None:
-                        continue
-
-                    bearing_deg, prev_gray = self.analyze_frame_for_raised_hand(frame, prev_gray)
-                    if bearing_deg is not None:
-                        consecutive_hits += 1
-                        if consecutive_hits >= self.CONSECUTIVE_HITS_REQUIRED:
-                            consecutive_hits = 0
-                            self._handle_detected_summon(bearing_deg)
-                    else:
-                        consecutive_hits = 0
+                    if frame is not None:
+                        frame_buf.put(frame)
             except Exception as exc:
                 if not stop_event.is_set():
                     with self._lock:
-                        if not stop_event.is_set():
-                            self._last_error = str(exc)
+                        self._last_error = str(exc)
             finally:
                 if resp is not None:
                     try:
                         resp.close()
                     except Exception:
                         pass
+            if not stop_event.is_set():
+                stop_event.wait(self.RECONNECT_DELAY_S)
+        frame_buf.close()
 
-            if stop_event.is_set():
-                break
-            stop_event.wait(self.RECONNECT_DELAY_S)
+    def _watch_loop(self, stream_url: str, stop_event: threading.Event) -> None:
+        loaded = self._init_engine()
+        if loaded is None and not self._allow_legacy_fallback:
+            with self._lock:
+                if self._thread is threading.current_thread():
+                    self._watching = False
+            return
 
-        with self._lock:
-            if self._thread is threading.current_thread():
-                self._watching = False
+        frame_buf = _LatestFrameBuffer()
+        reader = threading.Thread(
+            target=self._mjpeg_reader_loop,
+            args=(stream_url, stop_event, frame_buf),
+            daemon=True,
+        )
+        reader.start()
 
-    def _handle_detected_summon(self, bearing_deg: float) -> None:
+        last_seq = 0
+        prev_gray: Optional[np.ndarray] = None
+        consecutive_hits = 0
+        fps_start = time.monotonic()
+        fps_frames = 0
+
+        try:
+            while not stop_event.is_set():
+                frame, new_seq = frame_buf.get_newer(last_seq, timeout_s=0.5)
+                if frame is None or new_seq == last_seq:
+                    continue
+                last_seq = new_seq
+                now_mono = time.monotonic()
+
+                if loaded is not None:
+                    model, resolved_device, use_half = loaded
+                    try:
+                        results = model.track(
+                            frame,
+                            persist=True,
+                            tracker="bytetrack.yaml",
+                            imgsz=self._imgsz,
+                            conf=0.30,
+                            classes=[0],
+                            device=resolved_device,
+                            half=use_half,
+                            verbose=False,
+                        )
+                        poses = (
+                            self._extract_tracked_poses(results[0], now_mono)
+                            if results
+                            else []
+                        )
+                        self.process_tracked_poses(poses, frame_width=frame.shape[1], timestamp_s=now_mono)
+                    except Exception as exc:
+                        with self._lock:
+                            self._last_error = f"Pose tracking error: {exc}"
+                else:
+                    bearing_deg, prev_gray = self.analyze_frame_for_raised_hand(frame, prev_gray)
+                    if bearing_deg is not None:
+                        consecutive_hits += 1
+                        if consecutive_hits >= self.CONSECUTIVE_HITS_REQUIRED:
+                            consecutive_hits = 0
+                            self._handle_detected_summon(bearing_deg, action="legacy_raise_hand")
+                    else:
+                        consecutive_hits = 0
+
+                fps_frames += 1
+                elapsed = time.monotonic() - fps_start
+                if elapsed >= 1.0:
+                    with self._lock:
+                        self._fps = fps_frames / elapsed
+                    fps_start = time.monotonic()
+                    fps_frames = 0
+        finally:
+            frame_buf.close()
+            reader.join(timeout=1.5)
+            with self._lock:
+                if self._thread is threading.current_thread():
+                    self._watching = False
+
+    def _handle_detected_summon(
+        self,
+        bearing_deg: float,
+        action: Optional[str] = None,
+        distance_m: Optional[float] = None,
+        track_id: Optional[int] = None,
+    ) -> None:
         now_mono = time.monotonic()
         cb: Optional[Callable[[float], None]] = None
         with self._lock:
@@ -243,6 +457,9 @@ class CameraGestureService:
             self._summoned = True
             self._last_summon_bearing_deg = float(bearing_deg)
             self._last_summon_at = time.time()
+            self._last_summon_action = action
+            self._last_summon_distance_m = float(distance_m) if distance_m is not None else None
+            self._last_summon_track_id = int(track_id) if track_id is not None else None
             cb = self._on_summon
 
         if cb is not None:
