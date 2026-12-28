@@ -84,17 +84,21 @@ class PoseGestureTracker:
         poses: Sequence[TrackedPersonPose],
         frame_width: int,
         timestamp_s: float,
+        frame_height: Optional[int] = None,
     ) -> Optional[GestureDecision]:
         self._prune_stale(timestamp_s)
 
         candidates: List[GestureDecision] = []
         safe_width = max(1.0, float(frame_width))
+        safe_height = float(frame_height) if frame_height and frame_height > 0 else None
 
         for pose in poses:
             x1, y1, x2, y2 = pose.bbox_xyxy
             box_h = max(0.0, y2 - y1)
             if box_h < self.min_box_height_px or len(pose.keypoints) < 11:
                 continue
+
+            is_very_close = safe_height is not None and box_h >= 0.60 * safe_height
 
             state = self._tracks.get(pose.track_id)
             if state is None:
@@ -105,7 +109,14 @@ class PoseGestureTracker:
                 self._tracks[pose.track_id] = state
             state.last_seen_s = timestamp_s
 
-            action, conf, shoulder_mid_x = self._classify_person(pose, state, box_h, timestamp_s)
+            action, conf, shoulder_mid_x = self._classify_person(
+                pose,
+                state,
+                box_h,
+                timestamp_s,
+                is_very_close=is_very_close,
+                frame_height=safe_height,
+            )
             state.hits.append(action)
 
             active_hits = [a for a in state.hits if a is not None]
@@ -122,6 +133,8 @@ class PoseGestureTracker:
             if self.invert_bearing:
                 bearing_deg = -bearing_deg
             distance_m = self._estimate_distance_m(box_h, safe_width)
+            if is_very_close:
+                distance_m = min(distance_m, 1.2)
 
             candidates.append(
                 GestureDecision(
@@ -152,6 +165,8 @@ class PoseGestureTracker:
         state: _TrackState,
         box_h: float,
         timestamp_s: float,
+        is_very_close: bool = False,
+        frame_height: Optional[float] = None,
     ) -> Tuple[Optional[ActionType], float, Optional[float]]:
         kp = pose.keypoints
         nose = kp[KP_NOSE]
@@ -165,6 +180,18 @@ class PoseGestureTracker:
         has_ls = ls[2] >= MIN_SHOULDER_CONF
         has_rs = rs[2] >= MIN_SHOULDER_CONF
         has_nose = nose[2] >= MIN_NOSE_CONF
+
+        # Very close user (< 1.5m): allow palm/wrist detection even when shoulders/nose are cropped
+        if is_very_close and frame_height is not None:
+            upper_limit_y = 0.75 * frame_height
+            close_wrist = None
+            if lw[2] >= 0.40 and lw[1] <= upper_limit_y:
+                close_wrist = lw
+            if rw[2] >= 0.40 and rw[1] <= upper_limit_y:
+                if close_wrist is None or rw[2] > close_wrist[2]:
+                    close_wrist = rw
+            if close_wrist is not None and not ((has_ls and has_rs) or (has_nose and (has_ls or has_rs))):
+                return "raise_hand", float(close_wrist[2]), float(close_wrist[0])
 
         # Require valid upper body (both shoulders, or nose + one shoulder)
         if not ((has_ls and has_rs) or (has_nose and (has_ls or has_rs))):

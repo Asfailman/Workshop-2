@@ -13,6 +13,7 @@ from backend.services.pose_gesture_logic import (
     PoseGestureTracker,
     TrackedPersonPose,
 )
+from backend.services.vision_detection_handoff import vision_detection_handoff
 
 
 def _iter_mjpeg_jpegs(stream_resp: Any, chunk_size: int = 4096) -> Iterator[bytes]:
@@ -130,6 +131,9 @@ class CameraGestureService:
         self._people_detected: int = 0
         self._summon_state: str = "idle"
         self._target_pose: Optional[Dict[str, float]] = None
+        self._mp_hands: Any = None
+        self._mp_hands_checked: bool = False
+        self._last_handoff_at: float = 0.0
 
     def set_on_summon(self, callback: Optional[Callable[[float], None]]) -> None:
         """Register or replace the callback invoked with `bearing_deg` on summon."""
@@ -235,11 +239,20 @@ class CameraGestureService:
         poses: Sequence[TrackedPersonPose],
         frame_width: int,
         timestamp_s: float,
+        frame_height: Optional[int] = None,
     ) -> Optional[GestureDecision]:
         """Run torso-relative gesture logic on tracked poses and fire summon on confirm."""
         with self._lock:
             self._people_detected = len(poses)
-        decision = self._gesture_tracker.update(poses, frame_width=frame_width, timestamp_s=timestamp_s)
+        if timestamp_s - self._last_handoff_at >= 0.5:
+            self._last_handoff_at = timestamp_s
+            vision_detection_handoff.record("human" if poses else None, source="yolo_pose")
+        decision = self._gesture_tracker.update(
+            poses,
+            frame_width=frame_width,
+            timestamp_s=timestamp_s,
+            frame_height=frame_height,
+        )
         if decision is not None:
             self._handle_detected_summon(
                 decision.bearing_deg,
@@ -248,6 +261,64 @@ class CameraGestureService:
                 track_id=decision.track_id,
             )
         return decision
+
+    def _detect_close_palm_mediapipe(self, bgr_frame: np.ndarray) -> Optional[float]:
+        """MediaPipe Tasks GestureRecognizer detector for a close-up palm (< 1.5 m).
+
+        Uses the bundled `app/src/main/assets/gesture_recognizer.task` model so it works
+        on MediaPipe 1.x with zero extra downloads. Returns bearing_deg when a close-up
+        palm/hand fills >= 18% of the frame, else None.
+        """
+        if not self._mp_hands_checked:
+            self._mp_hands_checked = True
+            try:
+                from pathlib import Path
+                import mediapipe as mp  # type: ignore
+                from mediapipe.tasks import python as mp_python  # type: ignore
+                from mediapipe.tasks.python import vision as mp_vision  # type: ignore
+
+                repo_root = Path(__file__).resolve().parents[3]
+                task_path = repo_root / "app" / "src" / "main" / "assets" / "gesture_recognizer.task"
+                if not task_path.exists():
+                    self._mp_hands = None
+                else:
+                    opts = mp_vision.GestureRecognizerOptions(
+                        base_options=mp_python.BaseOptions(model_asset_path=str(task_path)),
+                        num_hands=1,
+                        min_hand_detection_confidence=0.60,
+                    )
+                    self._mp_hands = (mp, mp_vision.GestureRecognizer.create_from_options(opts))
+            except Exception:
+                self._mp_hands = None
+        if self._mp_hands is None or bgr_frame is None or bgr_frame.size == 0:
+            return None
+        try:
+            mp, recognizer = self._mp_hands
+            rgb = cv2.cvtColor(bgr_frame, cv2.COLOR_BGR2RGB)
+            mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            res = recognizer.recognize(mp_img)
+            if not res.hand_landmarks:
+                return None
+            lms = res.hand_landmarks[0]
+            xs = [lm.x for lm in lms]
+            ys = [lm.y for lm in lms]
+            span = max(max(xs) - min(xs), max(ys) - min(ys))
+            # Only treat as a very-close (< 1.5m) palm when hand fills >= 18% of frame
+            if span < 0.18:
+                return None
+            # Prefer Open_Palm / Victory / Thumb_Up, or accept any very large hand (>= 26% frame)
+            top_name = ""
+            if res.gestures and res.gestures[0]:
+                top_name = str(res.gestures[0][0].category_name or "")
+            if top_name not in ("Open_Palm", "Victory", "Thumb_Up", "") and span < 0.26:
+                return None
+            center_x_norm = max(0.0, min(1.0, sum(xs) / len(xs)))
+            bearing_deg = ((0.5 - center_x_norm) / 0.5) * (config.GESTURE_HFOV_DEG / 2.0)
+            if config.GESTURE_INVERT_BEARING:
+                bearing_deg = -bearing_deg
+            return float(bearing_deg)
+        except Exception:
+            return None
 
     def _load_pose_model(self) -> Tuple[Any, str, bool]:
         """Lazy-load Ultralytics YOLO11-Pose and resolve CUDA FP16 vs CPU."""
@@ -434,7 +505,20 @@ class CameraGestureService:
                             if results
                             else []
                         )
-                        self.process_tracked_poses(poses, frame_width=frame.shape[1], timestamp_s=now_mono)
+                        decision = self.process_tracked_poses(
+                            poses,
+                            frame_width=frame.shape[1],
+                            timestamp_s=now_mono,
+                            frame_height=frame.shape[0],
+                        )
+                        if decision is None and self.get_status().get("summon_state") == "idle":
+                            palm_bearing = self._detect_close_palm_mediapipe(frame)
+                            if palm_bearing is not None:
+                                self._handle_detected_summon(
+                                    palm_bearing,
+                                    action="close_palm",
+                                    distance_m=1.0,
+                                )
                     except Exception as exc:
                         with self._lock:
                             self._last_error = f"Pose tracking error: {exc}"

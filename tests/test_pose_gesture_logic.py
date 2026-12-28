@@ -318,6 +318,33 @@ class TestPoseGestureLogic(unittest.TestCase):
                 actions.append(dec.action)
         self.assertIn("wave_summon", actions)
 
+    def test_very_close_user_palm_only_without_shoulders_triggers_near_distance(self) -> None:
+        tracker = PoseGestureTracker()
+        decision = None
+        for i in range(6):
+            t = i * 0.1
+            kp = [(0.0, 0.0, 0.0) for _ in range(17)]
+            # Only wrist/palm clearly visible in upper half of 1280x720 frame
+            kp[10] = (640.0, 260.0, 0.85)
+            close_person = TrackedPersonPose(
+                track_id=99,
+                bbox_xyxy=(200.0, 50.0, 1000.0, 650.0),  # box_h=600px >= 0.60 * 720
+                keypoints=kp,
+                timestamp_s=t,
+            )
+            decision = tracker.update(
+                [close_person],
+                frame_width=1280,
+                timestamp_s=t,
+                frame_height=720,
+            )
+            if decision is not None:
+                break
+        self.assertIsNotNone(decision)
+        assert decision is not None
+        self.assertEqual(decision.action, "raise_hand")
+        self.assertLessEqual(decision.estimated_distance_m, 1.5)
+
 
 if __name__ == "__main__":
     unittest.main()
