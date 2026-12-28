@@ -127,6 +127,8 @@ class CameraGestureService:
         self._resolved_device: str = self._requested_device
         self._fps: float = 0.0
         self._people_detected: int = 0
+        self._summon_state: str = "idle"
+        self._target_pose: Optional[Dict[str, float]] = None
 
     def set_on_summon(self, callback: Optional[Callable[[float], None]]) -> None:
         """Register or replace the callback invoked with `bearing_deg` on summon."""
@@ -182,9 +184,25 @@ class CameraGestureService:
             thread_to_join.join(timeout=1.5)
         return self.get_status()
 
+    def set_summon_state(
+        self,
+        state: str,
+        target_pose: Optional[Dict[str, float]] = None,
+    ) -> Dict[str, Any]:
+        """Update summon lifecycle state: 'idle' | 'approaching' | 'arrived'."""
+        with self._lock:
+            self._summon_state = state
+            if target_pose is not None:
+                self._target_pose = dict(target_pose)
+            elif state == "idle":
+                self._target_pose = None
+            return self._snapshot_status_locked()
+
     def acknowledge_summon(self) -> Dict[str, Any]:
         with self._lock:
             self._summoned = False
+            self._summon_state = "idle"
+            self._target_pose = None
             return self._snapshot_status_locked()
 
     def get_status(self) -> Dict[str, Any]:
@@ -207,6 +225,8 @@ class CameraGestureService:
             "last_summon_action": self._last_summon_action,
             "last_summon_distance_m": self._last_summon_distance_m,
             "last_summon_track_id": self._last_summon_track_id,
+            "summon_state": self._summon_state,
+            "target_pose": dict(self._target_pose) if self._target_pose is not None else None,
         }
 
     def process_tracked_poses(
@@ -460,11 +480,16 @@ class CameraGestureService:
             self._last_summon_action = action
             self._last_summon_distance_m = float(distance_m) if distance_m is not None else None
             self._last_summon_track_id = int(track_id) if track_id is not None else None
+            self._summon_state = "approaching"
+            self._target_pose = None
             cb = self._on_summon
 
         if cb is not None:
             try:
-                cb(float(bearing_deg))
+                try:
+                    cb(float(bearing_deg), distance_m=distance_m)
+                except TypeError:
+                    cb(float(bearing_deg))
             except Exception as exc:
                 with self._lock:
                     self._last_error = str(exc)

@@ -127,6 +127,7 @@ class MainActivity : AppCompatActivity() {
         )
     }
     private var speakingTourPollJob: Job? = null
+    private var cameraSummonPollJob: Job? = null
     private var lastSpokenEventId: String? = null
     private var handGestureDetector: HandGestureDetector? = null
     private var isRobotWatchActive = false
@@ -1327,6 +1328,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         detector.start(this, previewView = if (::previewGestureCam.isInitialized) previewGestureCam else null)
+        startBackendCameraSummonPolling()
         if (showToast) {
             Toast.makeText(this, "Gesture Watch ON: raise hand to summon robot", Toast.LENGTH_SHORT).show()
         }
@@ -1338,6 +1340,8 @@ class MainActivity : AppCompatActivity() {
         keepCameraStreamAlive: Boolean = false
     ) {
         isRobotWatchActive = false
+        cameraSummonPollJob?.cancel()
+        cameraSummonPollJob = null
         stopSplashWelcomeLoop()
         stopSpeech()
         obstacleAnalyzer.reset()
@@ -1414,6 +1418,57 @@ class MainActivity : AppCompatActivity() {
                 tvSplashSubtitle.text = "Heading back to the recorded path..."
                 pbSplash.visibility = View.VISIBLE
                 btnSplashOpenChat.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun startBackendCameraSummonPolling() {
+        cameraSummonPollJob?.cancel()
+        cameraSummonPollJob = lifecycleScope.launch {
+            while (isRobotWatchActive) {
+                val res = robotController.fetchCameraWatchStatus()
+                val json = res.getOrNull()
+                if (json != null && isRobotWatchActive && !isHandlingSummon && !isInSummonedConversation) {
+                    val summonState = json.optString("summon_state", "idle")
+                    when (summonState) {
+                        "approaching" -> {
+                            updateRobotSplash(RobotScreenState.APPROACHING)
+                            if (::tvGestureWatchStatus.isInitialized) {
+                                tvGestureWatchStatus.text = "Coming to you... 🚶"
+                                tvGestureWatchStatus.setTextColor(Color.parseColor("#38BDF8"))
+                            }
+                        }
+                        "arrived" -> {
+                            handleBackendCameraSummonArrived()
+                            break
+                        }
+                    }
+                }
+                delay(1_000L)
+            }
+        }
+    }
+
+    private fun handleBackendCameraSummonArrived() {
+        if (isHandlingSummon || isInSummonedConversation) return
+        isHandlingSummon = true
+        stopRobotWatchMode(
+            resetSummonFlag = false,
+            hideSplash = false,
+            keepCameraStreamAlive = true
+        )
+        lifecycleScope.launch {
+            try {
+                robotController.acknowledgeCameraSummon()
+                updateRobotSplash(RobotScreenState.CHATBOT)
+                isInSummonedConversation = true
+                hasAskedQuestionInSummon = false
+                chatViewModel.appendAiGreeting("👋 Hello! How can I help you?")
+                speakText("How can I help you?", "summon_greeting_${System.currentTimeMillis()}")
+                etMessageInput.requestFocus()
+                resetConversationIdleTimer(forceSimPing = true)
+            } finally {
+                isHandlingSummon = false
             }
         }
     }

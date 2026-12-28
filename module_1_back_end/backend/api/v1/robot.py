@@ -1,4 +1,6 @@
 import math
+import threading
+import time
 from typing import Any, Dict, List, Literal, Optional
 
 import requests
@@ -1069,13 +1071,48 @@ async def report_robot_obstacle(req: ObstacleReportRequest):
     return {"status": "recorded", "patrol": status}
 
 
-def _handle_camera_summon(bearing_deg: float) -> None:
-    """Pause any active Reeman loop and drive to 0.65m in front of the nearest LiDAR person."""
+SUMMON_STOP_DISTANCE_M = 0.65
+SUMMON_ARRIVAL_RADIUS_M = 0.45
+SUMMON_ARRIVAL_TIMEOUT_S = 25.0
+SUMMON_ARRIVAL_POLL_S = 0.5
+
+
+def _monitor_camera_summon_arrival(
+    target_x: float,
+    target_y: float,
+    timeout_s: float = SUMMON_ARRIVAL_TIMEOUT_S,
+    poll_s: float = SUMMON_ARRIVAL_POLL_S,
+    arrival_radius_m: float = SUMMON_ARRIVAL_RADIUS_M,
+) -> None:
+    """Wait until Reeman reaches target pose (or safety timeout) before starting tablet idle timer."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if camera_gesture_service.get_status().get("summon_state") != "approaching":
+            return
+        pose = robot_motion_service.get_reeman_pose()
+        if isinstance(pose, dict) and "x" in pose and "y" in pose:
+            dist = math.hypot(float(pose["x"]) - target_x, float(pose["y"]) - target_y)
+            if dist <= arrival_radius_m:
+                camera_gesture_service.set_summon_state("arrived")
+                return
+        time.sleep(poll_s)
+    if camera_gesture_service.get_status().get("summon_state") == "approaching":
+        camera_gesture_service.set_summon_state("arrived")
+
+
+def _handle_camera_summon(bearing_deg: float, distance_m: Optional[float] = None) -> None:
+    """Pause any active Reeman loop and drive to 0.65m in front of the detected person.
+
+    Uses LiDAR clustering along `bearing_deg` first, falling back to YOLO11-Pose
+    `distance_m` when LiDAR misses (common at 5m-10m range).
+    """
     loop_module.reeman_loop_service.pause_for_summon()
     if ROBOT_PROTOCOL != "reeman":
+        camera_gesture_service.set_summon_state("arrived")
         return
     pose = robot_motion_service.get_reeman_pose()
     if not (isinstance(pose, dict) and "x" in pose and "y" in pose):
+        camera_gesture_service.set_summon_state("arrived")
         return
     px = float(pose["x"])
     py = float(pose["y"])
@@ -1083,20 +1120,41 @@ def _handle_camera_summon(bearing_deg: float) -> None:
     robot_patrol_service.save_summon_anchor(
         anchor_pose={"x_m": px, "y_m": py, "heading_deg": math.degrees(ptheta)}
     )
+
+    target = None
     laser = robot_motion_service.get_reeman_laser()
     coords = laser.get("coordinates") if isinstance(laser, dict) else None
-    if not isinstance(coords, list):
+    if isinstance(coords, list):
+        target = robot_motion_service.find_nearest_person_from_laser(
+            coords, pose, bearing_deg=bearing_deg
+        )
+
+    if target is not None:
+        raw_dist_m = float(target["distance_m"])
+        target_theta = float(target["world_angle_rad"])
+    elif distance_m is not None:
+        raw_dist_m = max(SUMMON_STOP_DISTANCE_M, min(10.0, float(distance_m)))
+        target_theta = ptheta + math.radians(bearing_deg)
+    else:
+        camera_gesture_service.set_summon_state("arrived")
         return
-    target = robot_motion_service.find_nearest_person_from_laser(
-        coords, pose, bearing_deg=bearing_deg
-    )
-    if target is None:
-        return
-    travel_m = max(0.0, target["distance_m"] - 0.65)
-    target_theta = target["world_angle_rad"]
+
+    travel_m = max(0.0, raw_dist_m - SUMMON_STOP_DISTANCE_M)
     target_x = px + travel_m * math.cos(target_theta)
     target_y = py + travel_m * math.sin(target_theta)
+    target_pose = {"x": target_x, "y": target_y, "theta": target_theta}
+    camera_gesture_service.set_summon_state("approaching", target_pose=target_pose)
     robot_motion_service.send_reeman_nav(target_x, target_y, target_theta)
+
+    if travel_m <= SUMMON_ARRIVAL_RADIUS_M:
+        camera_gesture_service.set_summon_state("arrived", target_pose=target_pose)
+        return
+
+    threading.Thread(
+        target=_monitor_camera_summon_arrival,
+        args=(target_x, target_y),
+        daemon=True,
+    ).start()
 
 
 camera_gesture_service.set_on_summon(_handle_camera_summon)
