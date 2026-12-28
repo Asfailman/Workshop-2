@@ -46,7 +46,7 @@ class TestCameraSummonApproachIdle(unittest.TestCase):
 
         self.assertEqual(len(sent_nav), 1)
         tx, ty, ttheta = sent_nav[0]
-        self.assertAlmostEqual(tx, 5.0 - 0.65, delta=0.05)
+        self.assertAlmostEqual(tx, 5.0 - 1.35, delta=0.05)
         self.assertAlmostEqual(ty, 0.0, delta=0.05)
         self.assertAlmostEqual(ttheta, 0.0, delta=0.05)
         self.assertEqual(robot_api.camera_gesture_service.get_status()["summon_state"], "approaching")
@@ -77,18 +77,24 @@ class TestCameraSummonApproachIdle(unittest.TestCase):
         self.assertEqual(svc.get_status()["summon_state"], "arrived")
         svc.acknowledge_summon()
 
-    def test_close_person_marks_arrived_without_starting_monitor_thread(self) -> None:
+    def test_close_person_stops_in_place_without_nav(self) -> None:
         with patch.object(robot_api, "ROBOT_PROTOCOL", "reeman"), \
-            patch.object(robot_api.loop_module.reeman_loop_service, "pause_for_summon"), \
+            patch.object(robot_api.loop_module.reeman_loop_service, "pause_for_summon") as mock_pause, \
             patch.object(robot_api.robot_patrol_service, "save_summon_anchor"), \
             patch.object(robot_api.robot_motion_service, "get_reeman_pose", return_value={"x": 0.0, "y": 0.0, "theta": 0.0}), \
             patch.object(robot_api.robot_motion_service, "get_reeman_laser", return_value={"coordinates": []}), \
             patch.object(robot_api.robot_motion_service, "find_nearest_person_from_laser", return_value=None), \
-            patch.object(robot_api.robot_motion_service, "send_reeman_nav"), \
+            patch.object(robot_api.robot_motion_service, "cancel_reeman_nav") as mock_cancel, \
+            patch.object(robot_api.robot_motion_service, "send_reeman_speed") as mock_speed, \
+            patch.object(robot_api.robot_motion_service, "send_reeman_nav") as mock_nav, \
             patch.object(robot_api.threading, "Thread") as mock_thread:
             robot_api.camera_gesture_service.acknowledge_summon()
-            robot_api._handle_camera_summon(bearing_deg=0.0, distance_m=0.8)  # travel=0.15 <= 0.45
+            robot_api._handle_camera_summon(bearing_deg=0.0, distance_m=1.2)  # <= 1.5m
 
+        mock_pause.assert_called_once()
+        mock_cancel.assert_called_once()
+        mock_speed.assert_called_once_with(0.0, 0.0)
+        mock_nav.assert_not_called()
         self.assertEqual(robot_api.camera_gesture_service.get_status()["summon_state"], "arrived")
         mock_thread.return_value.start.assert_not_called()
         robot_api.camera_gesture_service.acknowledge_summon()

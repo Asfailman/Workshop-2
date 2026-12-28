@@ -303,7 +303,7 @@ class ReemanLoopService:
         return self.get_status()
 
     def pause_for_summon(self) -> Dict[str, Any]:
-        """Pause an active loop so `/return` can resume it after conversation ends."""
+        """Pause an active loop so `/return` resumes directly to the unreached waypoint."""
         with self._lock:
             if self._running and self._points:
                 self._paused_points = list(self._points)

@@ -110,6 +110,7 @@ class CameraGestureService:
         self._gesture_tracker = PoseGestureTracker(
             min_box_height_px=min_box_height_px if min_box_height_px is not None else config.GESTURE_MIN_BOX_HEIGHT_PX,
             hfov_deg=hfov_deg if hfov_deg is not None else config.GESTURE_HFOV_DEG,
+            invert_bearing=config.GESTURE_INVERT_BEARING,
         )
 
         self._stream_url: Optional[str] = None

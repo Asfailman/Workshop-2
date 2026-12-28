@@ -65,6 +65,7 @@ class PoseGestureTracker:
         confirm_window: int = 6,
         wave_window_s: float = 1.2,
         stale_track_s: float = 2.0,
+        invert_bearing: bool = False,
     ) -> None:
         self.min_box_height_px = float(min_box_height_px)
         self.hfov_deg = float(hfov_deg)
@@ -72,6 +73,7 @@ class PoseGestureTracker:
         self.confirm_window = max(self.confirm_hits, int(confirm_window))
         self.wave_window_s = float(wave_window_s)
         self.stale_track_s = float(stale_track_s)
+        self.invert_bearing = bool(invert_bearing)
         self._tracks: Dict[int, _TrackState] = {}
 
     def reset(self) -> None:
@@ -117,6 +119,8 @@ class PoseGestureTracker:
             center_x = shoulder_mid_x if shoulder_mid_x is not None else (x1 + x2) * 0.5
             center_x_norm = max(0.0, min(1.0, center_x / safe_width))
             bearing_deg = ((0.5 - center_x_norm) / 0.5) * (self.hfov_deg / 2.0)
+            if self.invert_bearing:
+                bearing_deg = -bearing_deg
             distance_m = self._estimate_distance_m(box_h, safe_width)
 
             candidates.append(

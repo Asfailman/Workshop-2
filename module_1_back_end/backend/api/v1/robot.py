@@ -1009,6 +1009,10 @@ async def return_robot_to_patrol(req: RobotReturnRequest):
 
     if ROBOT_PROTOCOL == "reeman":
         resumed_loop = None
+        ax = float(anchor_pose.get("x_m", 0.0))
+        ay = float(anchor_pose.get("y_m", 0.0))
+        atheta = math.radians(float(anchor_pose.get("heading_deg", 0.0)))
+        camera_gesture_service.acknowledge_summon()
         if req.resume_patrol and loop_module.reeman_loop_service.has_paused_loop():
             resumed_loop = loop_module.reeman_loop_service.resume_from_summon()
             return {
@@ -1016,9 +1020,6 @@ async def return_robot_to_patrol(req: RobotReturnRequest):
                 "dispatch": {"status": "dispatched", "protocol": "reeman", "resumed_loop": True},
                 "resumed_patrol": resumed_loop,
             }
-        ax = float(anchor_pose.get("x_m", 0.0))
-        ay = float(anchor_pose.get("y_m", 0.0))
-        atheta = math.radians(float(anchor_pose.get("heading_deg", 0.0)))
         nav_res = robot_motion_service.send_reeman_nav(ax, ay, atheta)
         ok = nav_res.get("status") == "ok"
         return {
@@ -1071,7 +1072,8 @@ async def report_robot_obstacle(req: ObstacleReportRequest):
     return {"status": "recorded", "patrol": status}
 
 
-SUMMON_STOP_DISTANCE_M = 0.65
+SUMMON_STOP_DISTANCE_M = 1.35
+SUMMON_NEAR_NO_MOVE_M = 1.50
 SUMMON_ARRIVAL_RADIUS_M = 0.45
 SUMMON_ARRIVAL_TIMEOUT_S = 25.0
 SUMMON_ARRIVAL_POLL_S = 0.5
@@ -1106,17 +1108,28 @@ def _handle_camera_summon(bearing_deg: float, distance_m: Optional[float] = None
     Uses LiDAR clustering along `bearing_deg` first, falling back to YOLO11-Pose
     `distance_m` when LiDAR misses (common at 5m-10m range).
     """
+    current_state = camera_gesture_service.get_status().get("summon_state")
+    if current_state in ("approaching", "arrived"):
+        return
+
+    anchor_for_loop: Optional[Dict[str, float]] = None
+    pose = robot_motion_service.get_reeman_pose() if ROBOT_PROTOCOL == "reeman" else None
+    if isinstance(pose, dict) and "x" in pose and "y" in pose:
+        anchor_for_loop = {
+            "x": float(pose["x"]),
+            "y": float(pose["y"]),
+            "theta": float(pose.get("theta", 0.0)),
+        }
     loop_module.reeman_loop_service.pause_for_summon()
     if ROBOT_PROTOCOL != "reeman":
         camera_gesture_service.set_summon_state("arrived")
         return
-    pose = robot_motion_service.get_reeman_pose()
-    if not (isinstance(pose, dict) and "x" in pose and "y" in pose):
+    if anchor_for_loop is None:
         camera_gesture_service.set_summon_state("arrived")
         return
-    px = float(pose["x"])
-    py = float(pose["y"])
-    ptheta = float(pose.get("theta", 0.0))
+    px = anchor_for_loop["x"]
+    py = anchor_for_loop["y"]
+    ptheta = anchor_for_loop["theta"]
     robot_patrol_service.save_summon_anchor(
         anchor_pose={"x_m": px, "y_m": py, "heading_deg": math.degrees(ptheta)}
     )
@@ -1126,23 +1139,57 @@ def _handle_camera_summon(bearing_deg: float, distance_m: Optional[float] = None
     coords = laser.get("coordinates") if isinstance(laser, dict) else None
     if isinstance(coords, list):
         target = robot_motion_service.find_nearest_person_from_laser(
-            coords, pose, bearing_deg=bearing_deg
+            coords,
+            pose,
+            bearing_deg=bearing_deg,
+            expected_distance_m=distance_m,
         )
 
     if target is not None:
-        raw_dist_m = float(target["distance_m"])
-        target_theta = float(target["world_angle_rad"])
+        person_x = float(target["x"])
+        person_y = float(target["y"])
+        effective_dist_m = float(target["distance_m"])
     elif distance_m is not None:
-        raw_dist_m = max(SUMMON_STOP_DISTANCE_M, min(10.0, float(distance_m)))
+        effective_dist_m = max(0.0, min(10.0, float(distance_m)))
         target_theta = ptheta + math.radians(bearing_deg)
+        person_x = px + effective_dist_m * math.cos(target_theta)
+        person_y = py + effective_dist_m * math.sin(target_theta)
     else:
         camera_gesture_service.set_summon_state("arrived")
         return
 
-    travel_m = max(0.0, raw_dist_m - SUMMON_STOP_DISTANCE_M)
-    target_x = px + travel_m * math.cos(target_theta)
-    target_y = py + travel_m * math.sin(target_theta)
+    # Near-user shortcut: stop & greet in place without driving when user is already <= 1.5m away.
+    if effective_dist_m <= SUMMON_NEAR_NO_MOVE_M:
+        print(
+            f"[SUMMON] NEAR STOP bearing={bearing_deg:.1f}deg dist={effective_dist_m:.2f}m "
+            f"lidar_used={target is not None} (no nav)",
+            flush=True,
+        )
+        robot_motion_service.cancel_reeman_nav()
+        robot_motion_service.send_reeman_speed(0.0, 0.0)
+        camera_gesture_service.set_summon_state(
+            "arrived",
+            target_pose={"x": px, "y": py, "theta": ptheta},
+        )
+        return
+
+    clear_pose = robot_motion_service.find_clear_approach_pose(
+        pose,
+        person_x=person_x,
+        person_y=person_y,
+        laser_coords=coords if isinstance(coords, list) else None,
+    )
+    target_x = float(clear_pose["x"])
+    target_y = float(clear_pose["y"])
+    target_theta = float(clear_pose["theta"])
+    travel_m = float(clear_pose["travel_m"])
     target_pose = {"x": target_x, "y": target_y, "theta": target_theta}
+    print(
+        f"[SUMMON] bearing={bearing_deg:.1f}deg yolo_dist={distance_m}m "
+        f"raw_dist={effective_dist_m:.2f}m lidar_used={target is not None} "
+        f"person=({person_x:.2f},{person_y:.2f}) goal=({target_x:.2f},{target_y:.2f})",
+        flush=True,
+    )
     camera_gesture_service.set_summon_state("approaching", target_pose=target_pose)
     robot_motion_service.send_reeman_nav(target_x, target_y, target_theta)
 

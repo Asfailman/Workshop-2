@@ -23,6 +23,11 @@ GESTURE_POSE_MODEL = os.getenv("GESTURE_POSE_MODEL", "yolo11s-pose.pt").strip() 
 GESTURE_IMGSZ = int(os.getenv("GESTURE_IMGSZ", "960"))
 GESTURE_MIN_BOX_HEIGHT_PX = float(os.getenv("GESTURE_MIN_BOX_HEIGHT_PX", "40.0"))
 GESTURE_HFOV_DEG = float(os.getenv("GESTURE_HFOV_DEG", "62.0"))
+GESTURE_INVERT_BEARING = os.getenv("GESTURE_INVERT_BEARING", "true").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+)
 GESTURE_DEVICE = os.getenv("GESTURE_DEVICE", "auto").strip().lower() or "auto"
 GESTURE_ALLOW_LEGACY_FALLBACK = os.getenv("GESTURE_ALLOW_LEGACY_FALLBACK", "false").strip().lower() in (
     "1",

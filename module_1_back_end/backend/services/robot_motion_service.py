@@ -678,16 +678,51 @@ class RobotMotionService:
         """Fetch live 2D LiDAR scan coordinates from `GET /reeman/laser`."""
         return self._reeman_get_json("/reeman/laser", timeout=2.0, base_url=base_url, http_get=http_get)
 
+    @staticmethod
+    def _estimate_cluster_width_m(
+        seed_x: float,
+        seed_y: float,
+        all_points: List[tuple[float, float]],
+        neighbor_radius_m: float = 0.35,
+    ) -> float:
+        """Compute bounding span of the LiDAR cluster containing `(seed_x, seed_y)`."""
+        cluster: List[tuple[float, float]] = [(seed_x, seed_y)]
+        visited = {(seed_x, seed_y)}
+        queue: List[tuple[float, float]] = [(seed_x, seed_y)]
+        r_sq = neighbor_radius_m * neighbor_radius_m
+        while queue and len(cluster) < 80:
+            cx, cy = queue.pop()
+            for ox, oy in all_points:
+                if (ox, oy) in visited:
+                    continue
+                if (ox - cx) * (ox - cx) + (oy - cy) * (oy - cy) <= r_sq:
+                    visited.add((ox, oy))
+                    cluster.append((ox, oy))
+                    queue.append((ox, oy))
+        if len(cluster) <= 1:
+            return 0.0
+        xs = [p[0] for p in cluster]
+        ys = [p[1] for p in cluster]
+        return math.hypot(max(xs) - min(xs), max(ys) - min(ys))
+
     def find_nearest_person_from_laser(
         self,
         laser_coords: List[Any],
         pose: Dict[str, Any],
         bearing_deg: float = 0.0,
-        half_fov_deg: float = 25.0,
+        half_fov_deg: float = 10.0,
         min_dist_m: float = 0.6,
-        max_dist_m: float = 8.0,
+        max_dist_m: float = 10.5,
+        expected_distance_m: Optional[float] = None,
+        max_cluster_width_m: float = 0.85,
     ) -> Optional[Dict[str, float]]:
-        """Return the closest LiDAR scan point within the forward bearing FOV and distance bounds."""
+        """Return the LiDAR point best matching `(bearing_deg, expected_distance_m)`.
+
+        When `expected_distance_m` is provided (e.g. from YOLO11-Pose), points outside
+        `expected_distance_m ± max(1.8, 0.30 * expected_distance_m)` are ignored so
+        closer walls, tables, or chairs cannot steal the target. Wide clusters
+        (`> max_cluster_width_m`) are rejected as walls/tables.
+        """
         if not laser_coords or not isinstance(pose, dict) or "x" not in pose or "y" not in pose:
             return None
 
@@ -695,8 +730,13 @@ class RobotMotionService:
         py = float(pose["y"])
         ptheta = float(pose.get("theta", 0.0))
         target_heading = ptheta + math.radians(bearing_deg)
+        dist_tol = (
+            max(1.8, 0.30 * float(expected_distance_m))
+            if expected_distance_m is not None
+            else None
+        )
 
-        best: Optional[Dict[str, float]] = None
+        all_points: List[tuple[float, float]] = []
         for pt in laser_coords:
             if not isinstance(pt, (list, tuple)) or len(pt) < 2:
                 continue
@@ -705,14 +745,19 @@ class RobotMotionService:
                 wy = float(pt[1])
             except (TypeError, ValueError):
                 continue
-            if not (math.isfinite(wx) and math.isfinite(wy)):
-                continue
+            if math.isfinite(wx) and math.isfinite(wy):
+                all_points.append((wx, wy))
 
+        candidates: List[tuple[float, Dict[str, float]]] = []
+        for wx, wy in all_points:
             dx = wx - px
             dy = wy - py
             dist = math.hypot(dx, dy)
             if dist < min_dist_m or dist > max_dist_m:
                 continue
+            if expected_distance_m is not None and dist_tol is not None:
+                if abs(dist - float(expected_distance_m)) > dist_tol:
+                    continue
 
             world_angle = math.atan2(dy, dx)
             angle_diff = world_angle - target_heading
@@ -720,15 +765,104 @@ class RobotMotionService:
             if abs(rel_angle_deg) > half_fov_deg:
                 continue
 
-            if best is None or dist < best["distance_m"]:
-                best = {
-                    "x": wx,
-                    "y": wy,
-                    "distance_m": dist,
-                    "world_angle_rad": world_angle,
-                }
+            score = (
+                abs(dist - float(expected_distance_m)) + 0.15 * abs(rel_angle_deg)
+                if expected_distance_m is not None
+                else dist
+            )
+            candidates.append(
+                (
+                    score,
+                    {
+                        "x": wx,
+                        "y": wy,
+                        "distance_m": dist,
+                        "world_angle_rad": world_angle,
+                    },
+                )
+            )
 
-        return best
+        candidates.sort(key=lambda item: item[0])
+        for _, cand in candidates:
+            if self._estimate_cluster_width_m(cand["x"], cand["y"], all_points) <= max_cluster_width_m:
+                return cand
+
+        return None
+
+    @staticmethod
+    def find_clear_approach_pose(
+        robot_pose: Dict[str, Any],
+        person_x: float,
+        person_y: float,
+        laser_coords: Optional[List[Any]] = None,
+        standoffs_m: tuple[float, ...] = (1.35, 1.60, 1.85, 2.15, 2.45),
+        lateral_offsets_m: tuple[float, ...] = (0.0, 0.30, -0.30),
+        clearance_m: float = 0.75,
+    ) -> Dict[str, float]:
+        """Pick the closest LiDAR-clear goal pose in front of `(person_x, person_y)`.
+
+        Steps back along the robot->person ray (with small side shifts if needed) so
+        Reeman's move_base planner never receives a goal inside a wall/table inflation zone.
+        """
+        px = float(robot_pose.get("x", 0.0))
+        py = float(robot_pose.get("y", 0.0))
+        dx = float(person_x) - px
+        dy = float(person_y) - py
+        total_dist = math.hypot(dx, dy)
+        ray_theta = math.atan2(dy, dx) if total_dist > 1e-6 else float(robot_pose.get("theta", 0.0))
+
+        # Build finite obstacle points once for fast clearance checks
+        obstacles: List[tuple[float, float]] = []
+        if isinstance(laser_coords, list):
+            for pt in laser_coords:
+                if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+                    continue
+                try:
+                    ox, oy = float(pt[0]), float(pt[1])
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(ox) and math.isfinite(oy):
+                    obstacles.append((ox, oy))
+
+        ux = math.cos(ray_theta)
+        uy = math.sin(ray_theta)
+        nx = -uy
+        ny = ux
+
+        def _is_clear(cx: float, cy: float) -> bool:
+            if not obstacles:
+                return True
+            for ox, oy in obstacles:
+                if math.hypot(ox - cx, oy - cy) < clearance_m:
+                    return False
+            return True
+
+        for standoff in standoffs_m:
+            travel = max(0.0, total_dist - standoff)
+            base_x = px + travel * ux
+            base_y = py + travel * uy
+            for lat in lateral_offsets_m:
+                cand_x = base_x + lat * nx
+                cand_y = base_y + lat * ny
+                if _is_clear(cand_x, cand_y):
+                    face_theta = math.atan2(float(person_y) - cand_y, float(person_x) - cand_x)
+                    return {
+                        "x": cand_x,
+                        "y": cand_y,
+                        "theta": face_theta,
+                        "travel_m": math.hypot(cand_x - px, cand_y - py),
+                    }
+
+        # Fallback: stay at max standoff along ray facing the person
+        fallback_travel = max(0.0, total_dist - standoffs_m[-1])
+        fx = px + fallback_travel * ux
+        fy = py + fallback_travel * uy
+        return {
+            "x": fx,
+            "y": fy,
+            "theta": ray_theta,
+            "travel_m": fallback_travel,
+        }
 
     def get_reeman_walls(
         self,
