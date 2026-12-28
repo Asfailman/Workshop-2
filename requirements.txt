@@ -31,12 +31,15 @@ numpy>=1.26.0
 cffi>=1.17.0
 
 # --- Optional Fallback STT, Vision & Webcam Streaming ---
-# Uncomment only if you specifically need PyTorch-based Whisper (~2+ GB), Vosk, YOLOv8,
+# For RTX 3050 CUDA 12.x long-range hand/wave summon (YOLO11-Pose + ByteTrack):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+#   pip install ultralytics>=8.3.0 opencv-python>=4.9.0
+# Uncomment only if you specifically need PyTorch-based Whisper (~2+ GB), Vosk, YOLO11-Pose,
 # or OpenCV-based live camera / obstacle frame processing (cv2):
 # openai-whisper>=20231117
 # vosk>=0.3.45
 # opencv-python>=4.9.0
-# ultralytics>=8.0.0
+# ultralytics>=8.3.0
 
 # --- Testing & Quality Assurance ---
 pytest>=8.0.0

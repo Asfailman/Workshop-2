@@ -18,6 +18,18 @@ ROBOT_CAMERA_URL = os.getenv("ROBOT_CAMERA_URL", "").strip()
 OBSTACLE_STOP_DISTANCE_CM = float(os.getenv("OBSTACLE_STOP_DISTANCE_CM", "15.0"))
 LOW_BATTERY_THRESHOLD_PCT = int(os.getenv("LOW_BATTERY_THRESHOLD_PCT", "10"))
 
+# Backend YOLO11-Pose + ByteTrack gesture summon configuration (1 m–10 m range)
+GESTURE_POSE_MODEL = os.getenv("GESTURE_POSE_MODEL", "yolo11s-pose.pt").strip() or "yolo11s-pose.pt"
+GESTURE_IMGSZ = int(os.getenv("GESTURE_IMGSZ", "640"))
+GESTURE_MIN_BOX_HEIGHT_PX = float(os.getenv("GESTURE_MIN_BOX_HEIGHT_PX", "40.0"))
+GESTURE_HFOV_DEG = float(os.getenv("GESTURE_HFOV_DEG", "62.0"))
+GESTURE_DEVICE = os.getenv("GESTURE_DEVICE", "auto").strip().lower() or "auto"
+GESTURE_ALLOW_LEGACY_FALLBACK = os.getenv("GESTURE_ALLOW_LEGACY_FALLBACK", "false").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+)
+
 
 def get_robot_base_url() -> str:
     """Return the active robot or mock BridgeServer base URL."""
