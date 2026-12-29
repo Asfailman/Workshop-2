@@ -737,7 +737,7 @@
         android:id="@+id/layoutRobotSplash"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:background="#0F172A"
+        android:background="#0B1220"
         android:clickable="true"
         android:elevation="12dp"
         android:focusable="true"
@@ -750,33 +750,32 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/cardGestureWatch">
 
-        <ImageView
-            android:id="@+id/ivSplashBot"
-            android:layout_width="128dp"
-            android:layout_height="128dp"
-            android:contentDescription="FAIX Robot"
-            android:src="@drawable/iconbot" />
+        <com.example.aiguidance_bot.ui.RobotEyesView
+            android:id="@+id/robotEyesView"
+            android:layout_width="240dp"
+            android:layout_height="120dp"
+            android:contentDescription="FAIX Robot Eyes" />
 
         <TextView
             android:id="@+id/tvSplashTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="24dp"
             android:gravity="center"
             android:text="Welcome to FAIX"
             android:textColor="#38BDF8"
-            android:textSize="26sp"
+            android:textSize="34sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvSplashSubtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="12dp"
             android:gravity="center"
-            android:text="Raise your hand for calling me 🖐️"
-            android:textColor="#E2E8F0"
-            android:textSize="16sp" />
+            android:text="Raise your hand 👋"
+            android:textColor="#CBD5E1"
+            android:textSize="18sp" />
 
         <ProgressBar
             android:id="@+id/pbSplash"
@@ -787,15 +786,30 @@
             android:visibility="gone" />
 
         <Button
+            android:id="@+id/btnSplashStop"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="36dp"
+            android:backgroundTint="#EF4444"
+            android:letterSpacing="0.08"
+            android:minHeight="72dp"
+            android:text="STOP"
+            android:textAllCaps="true"
+            android:textColor="#FFFFFF"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <Button
             android:id="@+id/btnSplashOpenChat"
             style="?android:attr/buttonBarButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="32dp"
             android:backgroundTint="#1E293B"
             android:paddingHorizontal="20dp"
             android:paddingVertical="10dp"
-            android:text="Open Chatbot"
+            android:text="Chat"
             android:textColor="#94A3B8"
             android:textSize="13sp" />
     </LinearLayout>

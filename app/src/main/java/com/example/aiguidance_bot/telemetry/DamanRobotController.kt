@@ -1177,6 +1177,9 @@ class DamanRobotController(
     suspend fun stopBackendPatrol(): Result<JSONObject> =
         postBackendJson("patrol/stop", JSONObject())
 
+    suspend fun stopBackendRobot(): Result<JSONObject> =
+        postBackendJson("stop", JSONObject())
+
     suspend fun sendBackendGesture(
         gesture: String = "hands_up",
         holdSeconds: Double = 1.5

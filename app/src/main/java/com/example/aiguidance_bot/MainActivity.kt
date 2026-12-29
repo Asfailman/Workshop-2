@@ -49,6 +49,7 @@ import com.example.aiguidance_bot.telemetry.ReemanMapProjection
 import com.example.aiguidance_bot.ui.ChatAdapter
 import com.example.aiguidance_bot.ui.ChatViewModel
 import com.example.aiguidance_bot.ui.RobotCameraActivity
+import com.example.aiguidance_bot.ui.RobotEyesView
 import com.example.aiguidance_bot.utils.CampusAutoCorrector
 import com.example.aiguidance_bot.utils.CampusSpeechCorrector
 import com.example.aiguidance_bot.utils.LanguageHelper
@@ -128,6 +129,7 @@ class MainActivity : AppCompatActivity() {
     }
     private var speakingTourPollJob: Job? = null
     private var cameraSummonPollJob: Job? = null
+    private var summonApproachJob: Job? = null
     private var lastSpokenEventId: String? = null
     private var handGestureDetector: HandGestureDetector? = null
     private var isRobotWatchActive = false
@@ -145,9 +147,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cardIdleTimer: MaterialCardView
     private lateinit var tvIdleTimer: TextView
     private lateinit var layoutRobotSplash: View
+    private lateinit var robotEyesView: RobotEyesView
     private lateinit var tvSplashTitle: TextView
     private lateinit var tvSplashSubtitle: TextView
     private lateinit var pbSplash: ProgressBar
+    private lateinit var btnSplashStop: Button
     private lateinit var btnSplashOpenChat: Button
 
     private enum class RobotScreenState { CHATBOT, PATROLLING, APPROACHING, RETURNING }
@@ -856,9 +860,14 @@ class MainActivity : AppCompatActivity() {
         cardIdleTimer = findViewById(R.id.cardIdleTimer)
         tvIdleTimer = findViewById(R.id.tvIdleTimer)
         layoutRobotSplash = findViewById(R.id.layoutRobotSplash)
+        robotEyesView = findViewById(R.id.robotEyesView)
         tvSplashTitle = findViewById(R.id.tvSplashTitle)
         tvSplashSubtitle = findViewById(R.id.tvSplashSubtitle)
         pbSplash = findViewById(R.id.pbSplash)
+        btnSplashStop = findViewById(R.id.btnSplashStop)
+        btnSplashStop.setOnClickListener {
+            handleUserStopDuringApproach()
+        }
         btnSplashOpenChat = findViewById(R.id.btnSplashOpenChat)
         btnSplashOpenChat.setOnClickListener {
             stopRobotWatchMode()
@@ -1394,31 +1403,79 @@ class MainActivity : AppCompatActivity() {
             RobotScreenState.CHATBOT -> {
                 stopSplashWelcomeLoop()
                 layoutRobotSplash.visibility = View.GONE
+                btnSplashStop.visibility = View.GONE
             }
             RobotScreenState.PATROLLING -> {
                 layoutRobotSplash.visibility = View.VISIBLE
-                tvSplashTitle.text = "Welcome to FAIX"
-                tvSplashSubtitle.text = "Raise your hand for calling me 🖐️"
+                robotEyesView.expression = RobotEyesView.Expression.BLINK
+                tvSplashTitle.visibility = View.GONE
+                tvSplashSubtitle.text = "Raise your hand 👋"
+                tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 pbSplash.visibility = View.GONE
+                btnSplashStop.visibility = View.GONE
+                btnSplashOpenChat.text = "Chat"
                 btnSplashOpenChat.visibility = View.VISIBLE
                 startSplashWelcomeLoop()
             }
             RobotScreenState.APPROACHING -> {
                 stopSplashWelcomeLoop()
                 layoutRobotSplash.visibility = View.VISIBLE
-                tvSplashTitle.text = "Coming to you now"
-                tvSplashSubtitle.text = "Open Palm detected — stopping right in front of you..."
-                pbSplash.visibility = View.VISIBLE
+                robotEyesView.expression = RobotEyesView.Expression.HAPPY
+                tvSplashTitle.visibility = View.VISIBLE
+                tvSplashTitle.text = "Coming to you!"
+                tvSplashTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
+                tvSplashSubtitle.text = "Tap STOP if I'm close enough"
+                tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                pbSplash.visibility = View.GONE
                 btnSplashOpenChat.visibility = View.GONE
+                btnSplashStop.visibility = View.VISIBLE
             }
             RobotScreenState.RETURNING -> {
                 stopSplashWelcomeLoop()
                 layoutRobotSplash.visibility = View.VISIBLE
-                tvSplashTitle.text = "Returning to patrol path"
+                robotEyesView.expression = RobotEyesView.Expression.BLINK
+                tvSplashTitle.visibility = View.VISIBLE
+                tvSplashTitle.text = "Returning to patrol"
+                tvSplashTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
                 tvSplashSubtitle.text = "Heading back to the recorded path..."
+                tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 pbSplash.visibility = View.VISIBLE
                 btnSplashOpenChat.visibility = View.GONE
+                btnSplashStop.visibility = View.GONE
             }
+        }
+    }
+
+    private fun enterSummonedChat() {
+        if (isInSummonedConversation) return
+        updateRobotSplash(RobotScreenState.CHATBOT)
+        isInSummonedConversation = true
+        hasAskedQuestionInSummon = false
+        chatViewModel.appendAiGreeting("👋 Hello! How can I help you?")
+        speakText("How can I help you?", "summon_greeting_${System.currentTimeMillis()}")
+        etMessageInput.requestFocus()
+        resetConversationIdleTimer(forceSimPing = true)
+    }
+
+    private fun handleUserStopDuringApproach() {
+        if (isInSummonedConversation) return
+        summonApproachJob?.cancel()
+        summonApproachJob = null
+        stopRobotWatchMode(
+            resetSummonFlag = false,
+            hideSplash = false,
+            keepCameraStreamAlive = true
+        )
+        isHandlingSummon = false
+        enterSummonedChat()
+
+        // Dual-stop in parallel: direct robot bridge + backend /stop + ack camera summon
+        lifecycleScope.launch(Dispatchers.IO) {
+            robotController.stop()
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            robotController.stopBackendRobot()
+            robotController.acknowledgeCameraSummon()
         }
     }
 
@@ -1460,13 +1517,8 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 robotController.acknowledgeCameraSummon()
-                updateRobotSplash(RobotScreenState.CHATBOT)
-                isInSummonedConversation = true
-                hasAskedQuestionInSummon = false
-                chatViewModel.appendAiGreeting("👋 Hello! How can I help you?")
-                speakText("How can I help you?", "summon_greeting_${System.currentTimeMillis()}")
-                etMessageInput.requestFocus()
-                resetConversationIdleTimer(forceSimPing = true)
+                if (!isActive || isInSummonedConversation) return@launch
+                enterSummonedChat()
             } finally {
                 isHandlingSummon = false
             }
@@ -1475,7 +1527,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleHandSummon(event: HandSummonEvent) {
         runOnUiThread {
-            if (isHandlingSummon) return@runOnUiThread
+            if (isHandlingSummon || isInSummonedConversation) return@runOnUiThread
             isHandlingSummon = true
             stopRobotWatchMode(
                 resetSummonFlag = false,
@@ -1485,7 +1537,8 @@ class MainActivity : AppCompatActivity() {
             updateRobotSplash(RobotScreenState.APPROACHING)
             Toast.makeText(this, "🖐️ Open Palm detected! Coming to you now...", Toast.LENGTH_SHORT).show()
 
-            lifecycleScope.launch {
+            summonApproachJob?.cancel()
+            summonApproachJob = lifecycleScope.launch {
                 try {
                     robotController.stop()
                     val summonRes = robotController.summonRobotToUser(
@@ -1496,7 +1549,7 @@ class MainActivity : AppCompatActivity() {
                         stepDelayS = 0.12,
                         gesture = "hands_up"
                     )
-                    updateRobotSplash(RobotScreenState.CHATBOT)
+                    if (!isActive || isInSummonedConversation) return@launch
                     if (summonRes.isFailure) {
                         val errMsg = summonRes.exceptionOrNull()?.message ?: "Connection failed"
                         chatViewModel.appendAiGreeting("⚠️ Robot/Simulator unreachable ($errMsg). Check workshopBackendUrl / robotBridgeUrl in gradle.properties.")
@@ -1506,12 +1559,7 @@ class MainActivity : AppCompatActivity() {
                             Toast.LENGTH_LONG
                         ).show()
                     }
-                    isInSummonedConversation = true
-                    hasAskedQuestionInSummon = false
-                    chatViewModel.appendAiGreeting("👋 Hello! How can I help you?")
-                    speakText("How can I help you?", "summon_greeting_${System.currentTimeMillis()}")
-                    etMessageInput.requestFocus()
-                    resetConversationIdleTimer(forceSimPing = true)
+                    enterSummonedChat()
                 } finally {
                     isHandlingSummon = false
                 }
