@@ -4,6 +4,8 @@ import os
 import tempfile
 import threading
 import time
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,6 +23,12 @@ DEFAULT_SPEAKING_TOUR_FILE = (
 DEFAULT_LOOP_PATROL_FILE = (
     Path(__file__).resolve().parent.parent / "knowledge_base" / "data" / "loop_patrol.json"
 )
+DEFAULT_SPEAKING_SAVES_FILE = (
+    Path(__file__).resolve().parent.parent / "knowledge_base" / "data" / "speaking_tour_saves.json"
+)
+DEFAULT_LOOP_SAVES_FILE = (
+    Path(__file__).resolve().parent.parent / "knowledge_base" / "data" / "loop_patrol_saves.json"
+)
 
 
 class ReemanLoopService:
@@ -32,6 +40,8 @@ class ReemanLoopService:
         self,
         tour_file: Optional[Path] = None,
         loop_file: Optional[Path] = None,
+        tour_saves_file: Optional[Path] = None,
+        loop_saves_file: Optional[Path] = None,
     ) -> None:
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
@@ -56,6 +66,8 @@ class ReemanLoopService:
         self._charge_point = "charging_pile"
         self._tour_file = Path(tour_file) if tour_file else DEFAULT_SPEAKING_TOUR_FILE
         self._loop_file = Path(loop_file) if loop_file else DEFAULT_LOOP_PATROL_FILE
+        self._tour_saves_file = Path(tour_saves_file) if tour_saves_file else DEFAULT_SPEAKING_SAVES_FILE
+        self._loop_saves_file = Path(loop_saves_file) if loop_saves_file else DEFAULT_LOOP_SAVES_FILE
         self._speaking_event: Optional[Dict[str, Any]] = None
         self._speaking_seq = 0
 
@@ -256,6 +268,212 @@ class ReemanLoopService:
                 except OSError:
                     pass
         return []
+
+    @staticmethod
+    def _write_json_atomic(path: Path, payload: Dict[str, Any]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path: Optional[str] = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=str(path.parent),
+                prefix=f".{path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as tmp_file:
+                tmp_path = tmp_file.name
+                json.dump(payload, tmp_file, indent=2, allow_nan=False)
+                tmp_file.flush()
+                os.fsync(tmp_file.fileno())
+            os.replace(tmp_path, path)
+        except Exception:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+            raise
+
+    @staticmethod
+    def _read_saves_list(path: Path) -> List[Dict[str, Any]]:
+        if not path.exists():
+            return []
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return []
+        if not isinstance(raw, dict):
+            return []
+        saves = raw.get("saves")
+        if not isinstance(saves, list):
+            return []
+        return [entry for entry in saves if isinstance(entry, dict) and entry.get("id") and entry.get("name")]
+
+    @staticmethod
+    def _clean_save_name(name: str) -> str:
+        clean = str(name or "").strip()
+        if not clean:
+            raise ValueError("Save point name must not be empty.")
+        return clean
+
+    @staticmethod
+    def _now_iso() -> str:
+        return datetime.now(timezone.utc).isoformat()
+
+    def list_loop_saves(self) -> List[Dict[str, Any]]:
+        with self._lock:
+            return self._read_saves_list(self._loop_saves_file)
+
+    def save_loop_save(
+        self,
+        name: str,
+        points: List[Dict[str, Any]],
+        save_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        clean_name = self._clean_save_name(name)
+        normalized_points = [self._normalize_point(pt, i) for i, pt in enumerate(points)]
+        now = self._now_iso()
+        with self._lock:
+            saves = self._read_saves_list(self._loop_saves_file)
+            target_id = str(save_id).strip() if save_id else ""
+            if target_id:
+                for entry in saves:
+                    if entry.get("id") == target_id:
+                        entry["name"] = clean_name
+                        entry["points"] = normalized_points
+                        entry["updated_at"] = now
+                        self._write_json_atomic(self._loop_saves_file, {"saves": saves})
+                        return dict(entry)
+                new_id = target_id
+            else:
+                new_id = uuid.uuid4().hex
+            record = {
+                "id": new_id,
+                "name": clean_name,
+                "points": normalized_points,
+                "updated_at": now,
+            }
+            saves.append(record)
+            self._write_json_atomic(self._loop_saves_file, {"saves": saves})
+            return dict(record)
+
+    def update_loop_save(
+        self,
+        save_id: str,
+        name: Optional[str] = None,
+        points: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        clean_name = self._clean_save_name(name) if name is not None else None
+        normalized_points = (
+            [self._normalize_point(pt, i) for i, pt in enumerate(points)]
+            if points is not None
+            else None
+        )
+        with self._lock:
+            saves = self._read_saves_list(self._loop_saves_file)
+            for entry in saves:
+                if entry.get("id") == save_id:
+                    if clean_name is not None:
+                        entry["name"] = clean_name
+                    if normalized_points is not None:
+                        entry["points"] = normalized_points
+                    entry["updated_at"] = self._now_iso()
+                    self._write_json_atomic(self._loop_saves_file, {"saves": saves})
+                    return dict(entry)
+        raise KeyError(f"Loop save point '{save_id}' not found.")
+
+    def delete_loop_save(self, save_id: str) -> bool:
+        with self._lock:
+            saves = self._read_saves_list(self._loop_saves_file)
+            remaining = [entry for entry in saves if entry.get("id") != save_id]
+            if len(remaining) == len(saves):
+                return False
+            self._write_json_atomic(self._loop_saves_file, {"saves": remaining})
+            return True
+
+    def list_speaking_saves(self) -> List[Dict[str, Any]]:
+        with self._lock:
+            return self._read_saves_list(self._tour_saves_file)
+
+    def save_speaking_save(
+        self,
+        name: str,
+        path_points: List[Dict[str, Any]],
+        info_points: Optional[List[Dict[str, Any]]] = None,
+        save_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        clean_name = self._clean_save_name(name)
+        normalized_path = [self._normalize_point(pt, i) for i, pt in enumerate(path_points)]
+        normalized_info = [self._normalize_info_point(pt, i) for i, pt in enumerate(info_points or [])]
+        now = self._now_iso()
+        with self._lock:
+            saves = self._read_saves_list(self._tour_saves_file)
+            target_id = str(save_id).strip() if save_id else ""
+            if target_id:
+                for entry in saves:
+                    if entry.get("id") == target_id:
+                        entry["name"] = clean_name
+                        entry["path_points"] = normalized_path
+                        entry["info_points"] = normalized_info
+                        entry["updated_at"] = now
+                        self._write_json_atomic(self._tour_saves_file, {"saves": saves})
+                        return dict(entry)
+                new_id = target_id
+            else:
+                new_id = uuid.uuid4().hex
+            record = {
+                "id": new_id,
+                "name": clean_name,
+                "path_points": normalized_path,
+                "info_points": normalized_info,
+                "updated_at": now,
+            }
+            saves.append(record)
+            self._write_json_atomic(self._tour_saves_file, {"saves": saves})
+            return dict(record)
+
+    def update_speaking_save(
+        self,
+        save_id: str,
+        name: Optional[str] = None,
+        path_points: Optional[List[Dict[str, Any]]] = None,
+        info_points: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        clean_name = self._clean_save_name(name) if name is not None else None
+        normalized_path = (
+            [self._normalize_point(pt, i) for i, pt in enumerate(path_points)]
+            if path_points is not None
+            else None
+        )
+        normalized_info = (
+            [self._normalize_info_point(pt, i) for i, pt in enumerate(info_points)]
+            if info_points is not None
+            else None
+        )
+        with self._lock:
+            saves = self._read_saves_list(self._tour_saves_file)
+            for entry in saves:
+                if entry.get("id") == save_id:
+                    if clean_name is not None:
+                        entry["name"] = clean_name
+                    if normalized_path is not None:
+                        entry["path_points"] = normalized_path
+                    if normalized_info is not None:
+                        entry["info_points"] = normalized_info
+                    entry["updated_at"] = self._now_iso()
+                    self._write_json_atomic(self._tour_saves_file, {"saves": saves})
+                    return dict(entry)
+        raise KeyError(f"Speaking save point '{save_id}' not found.")
+
+    def delete_speaking_save(self, save_id: str) -> bool:
+        with self._lock:
+            saves = self._read_saves_list(self._tour_saves_file)
+            remaining = [entry for entry in saves if entry.get("id") != save_id]
+            if len(remaining) == len(saves):
+                return False
+            self._write_json_atomic(self._tour_saves_file, {"saves": remaining})
+            return True
 
     def start_loop(
         self,

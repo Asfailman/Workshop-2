@@ -3,6 +3,7 @@
 This guide walks through setting up, running, and verifying **every component** of the **AI Guidance Bot** project from scratch — written for **supervisors, reviewers, and new developers**.
 
 For a high-level overview of the codebase and API endpoints, see [`README.md`](README.md).
+For dedicated role-based guides, see [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md), [`docs/INSTALL_GUIDE.md`](docs/INSTALL_GUIDE.md), [`docs/USER_APP_GUIDE.md`](docs/USER_APP_GUIDE.md), [`docs/ADMIN_APP_GUIDE.md`](docs/ADMIN_APP_GUIDE.md), and [`docs/TESTING_AND_TROUBLESHOOTING.md`](docs/TESTING_AND_TROUBLESHOOTING.md).
 
 ---
 

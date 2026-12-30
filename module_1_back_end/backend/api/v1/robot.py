@@ -8,7 +8,13 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from backend.core.config import ROBOT_DEFAULT_SPEED, ROBOT_IP, ROBOT_MODE, ROBOT_PORT, ROBOT_PROTOCOL, get_robot_base_url
-from backend.services.robot_motion_service import robot_motion_service
+from backend.services.robot_motion_service import (
+    DEFAULT_MANUAL_SPEED_MPS,
+    DEFAULT_PATH_SPEED_MPS,
+    clamp_speed_mps,
+    compute_reeman_teleop_velocity,
+    robot_motion_service,
+)
 from backend.services.robot_patrol_service import robot_patrol_service
 from backend.services import reeman_loop_service as loop_module
 from backend.services.vision_obstacle_service import vision_obstacle_service
@@ -128,11 +134,77 @@ class ReemanNavRequest(BaseModel):
     theta: float = 0.0
 
 
+_charge_state_lock = threading.Lock()
+_returning_to_charge: bool = False
+_charge_started_at: float = 0.0
+_charge_saw_unplugged: bool = False
+_CHARGE_MIN_DISPLAY_S: float = 4.0
+
+
+def set_returning_to_charge(active: bool) -> None:
+    global _returning_to_charge, _charge_started_at, _charge_saw_unplugged
+    with _charge_state_lock:
+        _returning_to_charge = bool(active)
+        if active:
+            _charge_started_at = time.monotonic()
+            _charge_saw_unplugged = False
+        else:
+            _charge_started_at = 0.0
+            _charge_saw_unplugged = False
+
+
+def get_charge_screen_status() -> Dict[str, Any]:
+    """Return `{returning_to_charge, charge_flag}` for the chest tablet screen.
+
+    Keeps `returning_to_charge = True` while the robot is driving back to dock,
+    even if Reeman temporarily reports a non-zero `chargeFlag` (e.g. docking or
+    already on dock). Clears automatically when:
+      - We observed `chargeFlag == 0` (unplugged) and now see `chargeFlag == 1`
+        with `move_base` no longer active, OR
+      - At least `_CHARGE_MIN_DISPLAY_S` seconds have passed since `/charge`,
+        `chargeFlag == 1`, and `move_base` is no longer active.
+    If base status is unavailable (`None`), keeps the current flag.
+    """
+    global _returning_to_charge, _charge_started_at, _charge_saw_unplugged
+    charge_flag = 0
+    base_status = robot_motion_service.get_reeman_base_status()
+    mb_status = None
+    with _charge_state_lock:
+        active = _returning_to_charge
+    if active:
+        mb = robot_motion_service.get_reeman_movebase_status()
+        mb_status = mb.get("status") if isinstance(mb, dict) else None
+    is_nav_active = mb_status in (0, 1)
+
+    if isinstance(base_status, dict):
+        try:
+            charge_flag = int(base_status.get("chargeFlag", 0))
+        except (TypeError, ValueError):
+            charge_flag = 0
+        with _charge_state_lock:
+            if _returning_to_charge:
+                if charge_flag == 0:
+                    _charge_saw_unplugged = True
+                elif charge_flag == 1 and not is_nav_active:
+                    elapsed = time.monotonic() - _charge_started_at
+                    if _charge_saw_unplugged or elapsed >= _CHARGE_MIN_DISPLAY_S:
+                        _returning_to_charge = False
+                        _charge_started_at = 0.0
+                        _charge_saw_unplugged = False
+
+    with _charge_state_lock:
+        return {
+            "returning_to_charge": _returning_to_charge,
+            "charge_flag": charge_flag,
+        }
+
+
 @router.post("/charge")
 async def return_robot_to_charge(req: ReemanChargeRequest = ReemanChargeRequest()):
     """Pause any active patrol/loop (so /return can resume) and send Reeman to its charging port."""
     loop_module.reeman_loop_service.pause_for_summon()
     patrol_status = robot_patrol_service.stop_patrol()
+    set_returning_to_charge(True)
     charge_result = robot_motion_service.send_reeman_charge(point=req.point, dock_type=req.type)
     return {"patrol": patrol_status, "charge": charge_result}
 
@@ -140,6 +212,7 @@ async def return_robot_to_charge(req: ReemanChargeRequest = ReemanChargeRequest(
 @router.post("/nav")
 async def navigate_reeman_goal(req: ReemanNavRequest):
     """Send a Reeman map navigation goal `(x, y, theta)`."""
+    set_returning_to_charge(False)
     nav_result = robot_motion_service.send_reeman_nav(req.x, req.y, req.theta)
     return {"nav": nav_result}
 
@@ -147,6 +220,7 @@ async def navigate_reeman_goal(req: ReemanNavRequest):
 @router.post("/nav/cancel")
 async def cancel_reeman_navigation():
     """Cancel the active Reeman navigation goal."""
+    set_returning_to_charge(False)
     return {"nav_cancel": robot_motion_service.cancel_reeman_nav()}
 
 
@@ -423,9 +497,126 @@ async def delete_reeman_speaking_tour():
     }
 
 
+class ReemanLoopSaveCreatePayload(BaseModel):
+    name: str = Field(..., min_length=1)
+    points: List[ReemanLoopPoint] = Field(default_factory=list)
+    save_id: Optional[str] = Field(default=None)
+
+
+class ReemanLoopSaveUpdatePayload(BaseModel):
+    name: Optional[str] = Field(default=None)
+    points: Optional[List[ReemanLoopPoint]] = Field(default=None)
+
+
+class ReemanSpeakingSaveCreatePayload(BaseModel):
+    name: str = Field(..., min_length=1)
+    path_points: List[ReemanLoopPoint] = Field(default_factory=list)
+    info_points: List[ReemanSpeakingInfoPoint] = Field(default_factory=list)
+    save_id: Optional[str] = Field(default=None)
+
+
+class ReemanSpeakingSaveUpdatePayload(BaseModel):
+    name: Optional[str] = Field(default=None)
+    path_points: Optional[List[ReemanLoopPoint]] = Field(default=None)
+    info_points: Optional[List[ReemanSpeakingInfoPoint]] = Field(default=None)
+
+
+@router.get("/reeman/loop-path/saves")
+async def list_reeman_loop_saves():
+    """List all named loop patrol save points."""
+    return {"saves": loop_module.reeman_loop_service.list_loop_saves()}
+
+
+@router.post("/reeman/loop-path/saves")
+async def save_reeman_loop_save(req: ReemanLoopSaveCreatePayload):
+    """Create or update a named loop patrol save point."""
+    try:
+        record = loop_module.reeman_loop_service.save_loop_save(
+            name=req.name,
+            points=[pt.model_dump() for pt in req.points],
+            save_id=req.save_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"save": record}
+
+
+@router.patch("/reeman/loop-path/saves/{save_id}")
+async def update_reeman_loop_save(save_id: str, req: ReemanLoopSaveUpdatePayload):
+    """Rename or update a named loop patrol save point."""
+    try:
+        record = loop_module.reeman_loop_service.update_loop_save(
+            save_id=save_id,
+            name=req.name,
+            points=[pt.model_dump() for pt in req.points] if req.points is not None else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Save point not found.") from exc
+    return {"save": record}
+
+
+@router.delete("/reeman/loop-path/saves/{save_id}")
+async def delete_reeman_loop_save(save_id: str):
+    """Delete a single named loop patrol save point."""
+    deleted = loop_module.reeman_loop_service.delete_loop_save(save_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Save point not found.")
+    return {"deleted": True, "id": save_id}
+
+
+@router.get("/reeman/speaking-tour/saves")
+async def list_reeman_speaking_saves():
+    """List all named speaking tour save points."""
+    return {"saves": loop_module.reeman_loop_service.list_speaking_saves()}
+
+
+@router.post("/reeman/speaking-tour/saves")
+async def save_reeman_speaking_save(req: ReemanSpeakingSaveCreatePayload):
+    """Create or update a named speaking tour save point."""
+    try:
+        record = loop_module.reeman_loop_service.save_speaking_save(
+            name=req.name,
+            path_points=[pt.model_dump() for pt in req.path_points],
+            info_points=[ip.model_dump() for ip in req.info_points],
+            save_id=req.save_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"save": record}
+
+
+@router.patch("/reeman/speaking-tour/saves/{save_id}")
+async def update_reeman_speaking_save(save_id: str, req: ReemanSpeakingSaveUpdatePayload):
+    """Rename or update a named speaking tour save point."""
+    try:
+        record = loop_module.reeman_loop_service.update_speaking_save(
+            save_id=save_id,
+            name=req.name,
+            path_points=[pt.model_dump() for pt in req.path_points] if req.path_points is not None else None,
+            info_points=[ip.model_dump() for ip in req.info_points] if req.info_points is not None else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Save point not found.") from exc
+    return {"save": record}
+
+
+@router.delete("/reeman/speaking-tour/saves/{save_id}")
+async def delete_reeman_speaking_save(save_id: str):
+    """Delete a single named speaking tour save point."""
+    deleted = loop_module.reeman_loop_service.delete_speaking_save(save_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Save point not found.")
+    return {"deleted": True, "id": save_id}
+
+
 @router.post("/reeman/loop/start")
 async def start_reeman_waypoint_loop(req: ReemanLoopStartRequest):
     """Start a persistent repeating multi-point Reeman navigation loop in the backend."""
+    set_returning_to_charge(False)
     kwargs: Dict[str, Any] = {
         "low_battery_pct": req.low_battery_pct,
         "resume_battery_pct": req.resume_battery_pct,
@@ -451,13 +642,16 @@ async def stop_reeman_waypoint_loop():
 
 @router.get("/reeman/loop/status")
 async def get_reeman_waypoint_loop_status():
-    """Return current state, lap, and active waypoint index of the Reeman loop."""
-    return loop_module.reeman_loop_service.get_status()
+    """Return current state, lap, active waypoint index, and charging-screen state."""
+    status = dict(loop_module.reeman_loop_service.get_status())
+    status.update(get_charge_screen_status())
+    return status
 
 
 @router.post("/stop")
 async def stop_robot():
     """Send an immediate stop command (and halt any active patrol or Reeman loop)."""
+    set_returning_to_charge(False)
     loop_module.reeman_loop_service.stop_loop(cancel_nav=False)
     patrol_status = robot_patrol_service.stop_patrol()
     if ROBOT_PROTOCOL == "reeman":
@@ -474,6 +668,12 @@ class TeleopCommandRequest(BaseModel):
     command: str = Field(..., description="forward, backward, left, right, stop")
     amount: int = Field(default=0, ge=0)
     speed: int = Field(default=ROBOT_DEFAULT_SPEED, ge=1, le=600)
+    linear_speed_mps: Optional[float] = Field(default=None, ge=0.1, le=0.8)
+
+
+class RobotSpeedRequest(BaseModel):
+    manual_speed_mps: Optional[float] = Field(default=None, ge=0.1, le=0.8)
+    path_speed_mps: Optional[float] = Field(default=None, ge=0.1, le=0.8)
 
 
 class PatrolRecordStartRequest(BaseModel):
@@ -538,16 +738,51 @@ class RobotReturnRequest(BaseModel):
     step_delay_s: float = Field(default=0.05, ge=0.0, le=2.0)
 
 
+@router.get("/speed")
+async def get_robot_speed():
+    """Return configured manual and path-following speeds (m/s)."""
+    robot_nav_max_vel = (
+        robot_motion_service.get_reeman_nav_max_vel()
+        if ROBOT_PROTOCOL == "reeman"
+        else None
+    )
+    return {
+        "manual_speed_mps": robot_motion_service.manual_speed_mps,
+        "path_speed_mps": robot_motion_service.path_speed_mps,
+        "robot_speed": {"max_vel_x": robot_nav_max_vel} if robot_nav_max_vel is not None else None,
+    }
+
+
+@router.post("/speed")
+async def set_robot_speed(req: RobotSpeedRequest):
+    """Update manual and/or path-following speeds (m/s) and apply path speed on Reeman."""
+    if req.manual_speed_mps is not None:
+        robot_motion_service.manual_speed_mps = clamp_speed_mps(
+            req.manual_speed_mps, default=DEFAULT_MANUAL_SPEED_MPS
+        )
+    robot_apply: Optional[Dict[str, Any]] = None
+    if req.path_speed_mps is not None:
+        safe_path = clamp_speed_mps(req.path_speed_mps, default=DEFAULT_PATH_SPEED_MPS)
+        robot_motion_service.path_speed_mps = safe_path
+        if ROBOT_PROTOCOL == "reeman":
+            robot_apply = robot_motion_service.set_reeman_path_speed(safe_path)
+    return {
+        "manual_speed_mps": robot_motion_service.manual_speed_mps,
+        "path_speed_mps": robot_motion_service.path_speed_mps,
+        "robot_apply": robot_apply,
+    }
+
+
 @router.post("/teleop")
 async def send_teleop_command(req: TeleopCommandRequest):
     """Send a manual DAMAN or Reeman drive command and record it if teleop recording is active."""
     if ROBOT_PROTOCOL == "reeman":
-        vx, vth = {
-            "forward": (0.3, 0.0),
-            "backward": (-0.3, 0.0),
-            "left": (0.0, 0.5),
-            "right": (0.0, -0.5),
-        }.get(req.command, (0.0, 0.0))
+        effective_linear = (
+            req.linear_speed_mps
+            if req.linear_speed_mps is not None
+            else robot_motion_service.manual_speed_mps
+        )
+        vx, vth = compute_reeman_teleop_velocity(req.command, effective_linear)
         reeman_res = robot_motion_service.send_reeman_speed(vx, vth)
         ok = reeman_res.get("status") == "ok"
         dispatch = {
@@ -924,8 +1159,16 @@ async def summon_robot_to_user(req: RobotSummonRequest):
                 target_theta = ptheta + math.radians(req.bearing_deg)
             target_x = px + travel_m * math.cos(target_theta)
             target_y = py + travel_m * math.sin(target_theta)
+            target_pose = {"x": target_x, "y": target_y, "theta": target_theta}
             nav_res = robot_motion_service.send_reeman_nav(target_x, target_y, target_theta)
             ok = nav_res.get("status") == "ok"
+            if ok:
+                camera_gesture_service.set_summon_state("approaching", target_pose=target_pose)
+                threading.Thread(
+                    target=_monitor_camera_summon_arrival,
+                    args=(target_x, target_y),
+                    daemon=True,
+                ).start()
             return {
                 "anchor": anchor_info,
                 "patrol": patrol_status,
@@ -934,7 +1177,7 @@ async def summon_robot_to_user(req: RobotSummonRequest):
                     **nav_res,
                     "status": "dispatched" if ok else "error",
                     "protocol": "reeman",
-                    "target_pose": {"x": target_x, "y": target_y, "theta": target_theta},
+                    "target_pose": target_pose,
                 },
                 "gesture": {"status": "skipped", "protocol": "reeman"},
             }
@@ -965,6 +1208,7 @@ async def summon_robot_to_user(req: RobotSummonRequest):
 @router.post("/return")
 async def return_robot_to_patrol(req: RobotReturnRequest):
     """Return robot to the saved summon anchor pose and resume the recorded patrol."""
+    set_returning_to_charge(False)
     status = robot_patrol_service.get_patrol_status()
     anchor_pose = status.get("summon_anchor_pose") or {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0}
     current_pose = status.get("last_pose") or anchor_pose
@@ -1086,15 +1330,37 @@ def _monitor_camera_summon_arrival(
     poll_s: float = SUMMON_ARRIVAL_POLL_S,
     arrival_radius_m: float = SUMMON_ARRIVAL_RADIUS_M,
 ) -> None:
-    """Wait until Reeman reaches target pose (or safety timeout) before starting tablet idle timer."""
+    """Wait until Reeman reaches target pose AND stops moving before reporting arrived."""
     deadline = time.monotonic() + timeout_s
+    last_pose_xy = None
+    stationary_polls = 0
+    saw_active = False
     while time.monotonic() < deadline:
         if camera_gesture_service.get_status().get("summon_state") != "approaching":
             return
         pose = robot_motion_service.get_reeman_pose()
+        mb = robot_motion_service.get_reeman_movebase_status()
+        mb_status = mb.get("status") if isinstance(mb, dict) else None
+        is_nav_active = mb_status in (0, 1)
+        if is_nav_active:
+            saw_active = True
+
         if isinstance(pose, dict) and "x" in pose and "y" in pose:
-            dist = math.hypot(float(pose["x"]) - target_x, float(pose["y"]) - target_y)
-            if dist <= arrival_radius_m:
+            px = float(pose["x"])
+            py = float(pose["y"])
+            dist = math.hypot(px - target_x, py - target_y)
+            if last_pose_xy is not None:
+                delta = math.hypot(px - last_pose_xy[0], py - last_pose_xy[1])
+                stationary_polls = stationary_polls + 1 if delta < 0.03 else 0
+            last_pose_xy = (px, py)
+
+            # Only transition to "arrived" once inside goal radius AND actually stopped:
+            # either move_base transitioned out of active (0/1) after starting,
+            # or move_base is unavailable and pose stayed stationary for 2 consecutive polls.
+            is_stopped = (saw_active and mb_status is not None and not is_nav_active) or (
+                mb_status is None and stationary_polls >= 2
+            )
+            if dist <= arrival_radius_m and is_stopped:
                 camera_gesture_service.set_summon_state("arrived")
                 return
         time.sleep(poll_s)

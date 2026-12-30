@@ -1,11 +1,14 @@
 package com.example.aiguidance_bot
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
@@ -37,6 +40,7 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -46,10 +50,14 @@ import com.example.aiguidance_bot.telemetry.ConversationIdleManager
 import com.example.aiguidance_bot.telemetry.DamanRobotController
 import com.example.aiguidance_bot.telemetry.ReemanBodyController
 import com.example.aiguidance_bot.telemetry.ReemanMapProjection
+import com.example.aiguidance_bot.telemetry.SpeakingEvent
 import com.example.aiguidance_bot.ui.ChatAdapter
 import com.example.aiguidance_bot.ui.ChatViewModel
 import com.example.aiguidance_bot.ui.RobotCameraActivity
 import com.example.aiguidance_bot.ui.RobotEyesView
+import com.example.aiguidance_bot.ui.RobotScreenState
+import com.example.aiguidance_bot.ui.parseLoopScreenSnapshot
+import com.example.aiguidance_bot.ui.resolveOverlayStateFromLoop
 import com.example.aiguidance_bot.utils.CampusAutoCorrector
 import com.example.aiguidance_bot.utils.CampusSpeechCorrector
 import com.example.aiguidance_bot.utils.LanguageHelper
@@ -148,13 +156,24 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvIdleTimer: TextView
     private lateinit var layoutRobotSplash: View
     private lateinit var robotEyesView: RobotEyesView
+    private lateinit var tvSplashZzz: TextView
+    private lateinit var layoutSplashWaveform: LinearLayout
     private lateinit var tvSplashTitle: TextView
     private lateinit var tvSplashSubtitle: TextView
+    private lateinit var tvSplashBeepStatus: TextView
+    private lateinit var cardSplashSpeech: MaterialCardView
+    private lateinit var tvSplashSpeechLabel: TextView
+    private lateinit var tvSplashSpeechText: TextView
     private lateinit var pbSplash: ProgressBar
     private lateinit var btnSplashStop: Button
     private lateinit var btnSplashOpenChat: Button
 
-    private enum class RobotScreenState { CHATBOT, PATROLLING, APPROACHING, RETURNING }
+    private var currentScreenState: RobotScreenState = RobotScreenState.CHATBOT
+    private var chargeBeepJob: Job? = null
+    private var chargeToneGenerator: ToneGenerator? = null
+    private var hasSpokenChargePrompt: Boolean = false
+    private var activeSpeakingEvent: SpeakingEvent? = null
+    private var waveformAnimator: ValueAnimator? = null
 
     private val cameraWatchPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -861,8 +880,14 @@ class MainActivity : AppCompatActivity() {
         tvIdleTimer = findViewById(R.id.tvIdleTimer)
         layoutRobotSplash = findViewById(R.id.layoutRobotSplash)
         robotEyesView = findViewById(R.id.robotEyesView)
+        tvSplashZzz = findViewById(R.id.tvSplashZzz)
+        layoutSplashWaveform = findViewById(R.id.layoutSplashWaveform)
         tvSplashTitle = findViewById(R.id.tvSplashTitle)
         tvSplashSubtitle = findViewById(R.id.tvSplashSubtitle)
+        tvSplashBeepStatus = findViewById(R.id.tvSplashBeepStatus)
+        cardSplashSpeech = findViewById(R.id.cardSplashSpeech)
+        tvSplashSpeechLabel = findViewById(R.id.tvSplashSpeechLabel)
+        tvSplashSpeechText = findViewById(R.id.tvSplashSpeechText)
         pbSplash = findViewById(R.id.pbSplash)
         btnSplashStop = findViewById(R.id.btnSplashStop)
         btnSplashStop.setOnClickListener {
@@ -1189,6 +1214,8 @@ class MainActivity : AppCompatActivity() {
         speakingTourPollJob?.cancel()
         speakingTourPollJob = null
         stopSplashWelcomeLoop()
+        stopChargeBeep()
+        stopWaveformAnimation()
         stopSpeech()
         super.onPause()
     }
@@ -1207,14 +1234,38 @@ class MainActivity : AppCompatActivity() {
             while (isActive) {
                 val loopJson = robotController.fetchReemanLoopStatus().getOrNull()
                 if (loopJson != null) {
-                    val event = ReemanMapProjection.parseSpeakingEvent(loopJson)
+                    val snapshot = parseLoopScreenSnapshot(loopJson)
                     val isUserChatActive = isInSummonedConversation || isHandlingSummon
+                    val nextState = resolveOverlayStateFromLoop(
+                        snapshot = snapshot,
+                        currentState = currentScreenState,
+                        isInSummonedConversation = isUserChatActive
+                    )
+                    if (nextState != null) {
+                        if (nextState == RobotScreenState.CHATBOT && isRobotWatchActive && !isUserChatActive) {
+                            updateRobotSplash(RobotScreenState.PATROLLING)
+                        } else {
+                            updateRobotSplash(nextState)
+                        }
+                    }
+
+                    val event = ReemanMapProjection.parseSpeakingEvent(loopJson)
                     if (ReemanMapProjection.shouldSpeakEvent(event, lastSpokenEventId, isUserChatActive)) {
                         lastSpokenEventId = event!!.eventId
+                        activeSpeakingEvent = event
+                        if (currentScreenState == RobotScreenState.SPEAKING) {
+                            updateSpeakingOverlayContent(event)
+                        }
                         speakText(event.speechText, "speaking_tour_${event.eventId}")
                         lifecycleScope.launch(Dispatchers.IO) {
                             ReemanBodyController.performSpeakingGesture(event.side, 5_000L)
                         }
+                    } else if (event == null && activeSpeakingEvent != null &&
+                        currentScreenState == RobotScreenState.SPEAKING
+                    ) {
+                        // Info point speech finished — switch straight back to moving path screen.
+                        activeSpeakingEvent = null
+                        updateSpeakingOverlayContent(null)
                     }
                 }
                 delay(800L)
@@ -1236,6 +1287,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         stopSplashWelcomeLoop()
+        stopChargeBeep()
+        stopWaveformAnimation()
         speakingTourPollJob?.cancel()
         speakingTourPollJob = null
         TabletCameraStreamer.stop()
@@ -1397,8 +1450,119 @@ class MainActivity : AppCompatActivity() {
         splashSpeechJob = null
     }
 
+    private fun setSplashImmersiveMode(enabled: Boolean) {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (enabled) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    private fun startChargeBeepLoop() {
+        if (!hasSpokenChargePrompt) {
+            hasSpokenChargePrompt = true
+            speakText("Come to sleep", "charge_sleep_${System.currentTimeMillis()}")
+        }
+        if (chargeBeepJob?.isActive == true) return
+        chargeToneGenerator = try {
+            ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+        } catch (_: Exception) {
+            null
+        }
+        chargeBeepJob = lifecycleScope.launch {
+            while (isActive && currentScreenState == RobotScreenState.CHARGING) {
+                try {
+                    chargeToneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 180)
+                } catch (_: Exception) {
+                }
+                delay(1_200L)
+            }
+        }
+    }
+
+    private fun stopChargeBeep() {
+        chargeBeepJob?.cancel()
+        chargeBeepJob = null
+        try {
+            chargeToneGenerator?.release()
+        } catch (_: Exception) {
+        }
+        chargeToneGenerator = null
+        hasSpokenChargePrompt = false
+    }
+
+    private fun startWaveformAnimation() {
+        if (!::layoutSplashWaveform.isInitialized || waveformAnimator?.isRunning == true) return
+        waveformAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900L
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { anim ->
+                val phase = anim.animatedValue as Float
+                for (i in 0 until layoutSplashWaveform.childCount) {
+                    val bar = layoutSplashWaveform.getChildAt(i)
+                    val offset = i * 0.18f
+                    val wave = ((kotlin.math.sin((phase + offset) * Math.PI * 2.0) + 1.0) * 0.5).toFloat()
+                    bar.scaleY = 0.35f + 0.65f * wave
+                }
+            }
+            start()
+        }
+    }
+
+    private fun stopWaveformAnimation() {
+        waveformAnimator?.cancel()
+        waveformAnimator = null
+    }
+
+    private fun updateSpeakingOverlayContent(event: SpeakingEvent?) {
+        if (!::cardSplashSpeech.isInitialized) return
+        if (event != null) {
+            robotEyesView.expression = RobotEyesView.Expression.SPEAKING
+            layoutSplashWaveform.visibility = View.VISIBLE
+            startWaveformAnimation()
+            tvSplashTitle.visibility = View.GONE
+            tvSplashSubtitle.visibility = View.GONE
+            cardSplashSpeech.visibility = View.VISIBLE
+            tvSplashSpeechLabel.text = "Speaking • ${event.label}"
+            tvSplashSpeechText.text = event.speechText
+        } else {
+            stopWaveformAnimation()
+            layoutSplashWaveform.visibility = View.GONE
+            cardSplashSpeech.visibility = View.GONE
+            robotEyesView.expression = RobotEyesView.Expression.BLINK
+            tvSplashTitle.visibility = View.VISIBLE
+            tvSplashTitle.text = "Speaking Tour"
+            tvSplashTitle.setTextColor(Color.parseColor("#38BDF8"))
+            tvSplashTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 38f)
+            tvSplashSubtitle.visibility = View.VISIBLE
+            tvSplashSubtitle.text = "Heading to the next info point..."
+            tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        }
+    }
+
     private fun updateRobotSplash(state: RobotScreenState) {
         if (!::layoutRobotSplash.isInitialized) return
+        currentScreenState = state
+        if (state != RobotScreenState.CHARGING) {
+            stopChargeBeep()
+        }
+        if (state != RobotScreenState.SPEAKING) {
+            activeSpeakingEvent = null
+            stopWaveformAnimation()
+            layoutSplashWaveform.visibility = View.GONE
+            cardSplashSpeech.visibility = View.GONE
+        }
+        tvSplashZzz.visibility = View.GONE
+        tvSplashBeepStatus.visibility = View.GONE
+        if (::cardGestureWatch.isInitialized) {
+            cardGestureWatch.visibility =
+                if (state == RobotScreenState.PATROLLING && isRobotWatchActive) View.VISIBLE else View.GONE
+        }
+        setSplashImmersiveMode(state != RobotScreenState.CHATBOT)
+
         when (state) {
             RobotScreenState.CHATBOT -> {
                 stopSplashWelcomeLoop()
@@ -1409,8 +1573,9 @@ class MainActivity : AppCompatActivity() {
                 layoutRobotSplash.visibility = View.VISIBLE
                 robotEyesView.expression = RobotEyesView.Expression.BLINK
                 tvSplashTitle.visibility = View.GONE
+                tvSplashSubtitle.visibility = View.VISIBLE
                 tvSplashSubtitle.text = "Raise your hand 👋"
-                tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
                 pbSplash.visibility = View.GONE
                 btnSplashStop.visibility = View.GONE
                 btnSplashOpenChat.text = "Chat"
@@ -1423,9 +1588,11 @@ class MainActivity : AppCompatActivity() {
                 robotEyesView.expression = RobotEyesView.Expression.HAPPY
                 tvSplashTitle.visibility = View.VISIBLE
                 tvSplashTitle.text = "Coming to you!"
-                tvSplashTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
+                tvSplashTitle.setTextColor(Color.parseColor("#38BDF8"))
+                tvSplashTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 42f)
+                tvSplashSubtitle.visibility = View.VISIBLE
                 tvSplashSubtitle.text = "Tap STOP if I'm close enough"
-                tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
                 pbSplash.visibility = View.GONE
                 btnSplashOpenChat.visibility = View.GONE
                 btnSplashStop.visibility = View.VISIBLE
@@ -1436,12 +1603,40 @@ class MainActivity : AppCompatActivity() {
                 robotEyesView.expression = RobotEyesView.Expression.BLINK
                 tvSplashTitle.visibility = View.VISIBLE
                 tvSplashTitle.text = "Returning to patrol"
-                tvSplashTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+                tvSplashTitle.setTextColor(Color.parseColor("#38BDF8"))
+                tvSplashTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32f)
+                tvSplashSubtitle.visibility = View.VISIBLE
                 tvSplashSubtitle.text = "Heading back to the recorded path..."
-                tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
                 pbSplash.visibility = View.VISIBLE
                 btnSplashOpenChat.visibility = View.GONE
                 btnSplashStop.visibility = View.GONE
+            }
+            RobotScreenState.CHARGING -> {
+                stopSplashWelcomeLoop()
+                layoutRobotSplash.visibility = View.VISIBLE
+                robotEyesView.expression = RobotEyesView.Expression.SLEEPY
+                tvSplashZzz.visibility = View.VISIBLE
+                tvSplashTitle.visibility = View.VISIBLE
+                tvSplashTitle.text = "Come to sleep"
+                tvSplashTitle.setTextColor(Color.parseColor("#FBBF24"))
+                tvSplashTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f)
+                tvSplashSubtitle.visibility = View.VISIBLE
+                tvSplashSubtitle.text = "Returning to charger..."
+                tvSplashSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                tvSplashBeepStatus.visibility = View.VISIBLE
+                pbSplash.visibility = View.GONE
+                btnSplashOpenChat.visibility = View.GONE
+                btnSplashStop.visibility = View.GONE
+                startChargeBeepLoop()
+            }
+            RobotScreenState.SPEAKING -> {
+                stopSplashWelcomeLoop()
+                layoutRobotSplash.visibility = View.VISIBLE
+                pbSplash.visibility = View.GONE
+                btnSplashOpenChat.visibility = View.GONE
+                btnSplashStop.visibility = View.GONE
+                updateSpeakingOverlayContent(activeSpeakingEvent)
             }
         }
     }
@@ -1558,7 +1753,29 @@ class MainActivity : AppCompatActivity() {
                             "Robot/Sim unreachable ($errMsg)",
                             Toast.LENGTH_LONG
                         ).show()
+                        enterSummonedChat()
+                        return@launch
                     }
+
+                    // On Reeman, POST /summon returns immediately after dispatching /cmd/nav.
+                    // Keep "Coming to you!" visible until the backend reports summon_state == "arrived".
+                    val summonBody = summonRes.getOrNull()
+                    val dispatchObj = summonBody?.optJSONObject("dispatch")
+                    val isReemanAsync = dispatchObj?.optString("protocol") == "reeman" &&
+                        dispatchObj.optString("status") == "dispatched"
+                    if (isReemanAsync) {
+                        val deadlineMs = System.currentTimeMillis() + 30_000L
+                        while (isActive && !isInSummonedConversation && System.currentTimeMillis() < deadlineMs) {
+                            delay(500L)
+                            val watchJson = robotController.fetchCameraWatchStatus().getOrNull()
+                            val summonState = watchJson?.optString("summon_state", "approaching") ?: "approaching"
+                            if (summonState == "arrived" || summonState == "idle") {
+                                robotController.acknowledgeCameraSummon()
+                                break
+                            }
+                        }
+                    }
+                    if (!isActive || isInSummonedConversation) return@launch
                     enterSummonedChat()
                 } finally {
                     isHandlingSummon = false

@@ -26,8 +26,77 @@ import kotlin.math.roundToInt
 data class DamanCommand(
     val command: String,
     val amount: Int,
-    val speed: Int = DamanRobotController.DEFAULT_SPEED
+    val speed: Int = DamanRobotController.DEFAULT_SPEED,
+    val linearSpeedMps: Float? = null
 )
+
+object ReemanSpeedMath {
+    const val SPEED_MPS_MIN = 0.1f
+    const val SPEED_MPS_MAX = 0.8f
+    const val DEFAULT_MANUAL_SPEED_MPS = 0.3f
+    const val DEFAULT_PATH_SPEED_MPS = 0.4f
+    const val ANGULAR_MIN_RAD = 0.2
+    const val ANGULAR_MAX_RAD = 1.0
+    const val ANGULAR_TO_LINEAR_RATIO = 0.5 / 0.3
+    const val RESERVED_SPEED_POLYGON_NAME = "admin_global_speed"
+
+    fun clampSpeedMps(value: Float, default: Float = DEFAULT_MANUAL_SPEED_MPS): Float {
+        if (value.isNaN() || value.isInfinite()) return default
+        return value.coerceIn(SPEED_MPS_MIN, SPEED_MPS_MAX)
+    }
+
+    fun autoScaleAngularRad(linearMps: Float): Double {
+        val safeLinear = clampSpeedMps(linearMps, DEFAULT_MANUAL_SPEED_MPS).toDouble()
+        val raw = safeLinear * ANGULAR_TO_LINEAR_RATIO
+        return (Math.round(raw.coerceIn(ANGULAR_MIN_RAD, ANGULAR_MAX_RAD) * 1000.0) / 1000.0)
+    }
+
+    fun computeTeleopVelocity(command: String, linearMps: Float): Pair<Double, Double> {
+        val vxMag = Math.round(clampSpeedMps(linearMps, DEFAULT_MANUAL_SPEED_MPS).toDouble() * 1000.0) / 1000.0
+        val vthMag = autoScaleAngularRad(linearMps)
+        return when (command) {
+            "forward" -> vxMag to 0.0
+            "backward" -> -vxMag to 0.0
+            "left" -> 0.0 to vthMag
+            "right" -> 0.0 to -vthMag
+            else -> 0.0 to 0.0
+        }
+    }
+
+    fun buildNavMaxVelPayload(speedMps: Float): JSONObject {
+        val safeSpeed = clampSpeedMps(speedMps, DEFAULT_PATH_SPEED_MPS).toDouble()
+        val roundedSpeed = Math.round(safeSpeed * 1000.0) / 1000.0
+        return JSONObject().put("max_vel", roundedSpeed)
+    }
+
+    fun buildUpdatedSpeedPolygons(existing: JSONArray?, speedMps: Double): JSONArray {
+        val safeSpeed = clampSpeedMps(speedMps.toFloat(), DEFAULT_PATH_SPEED_MPS).toDouble()
+        val roundedSpeed = Math.round(safeSpeed * 1000.0) / 1000.0
+        val out = JSONArray()
+        if (existing != null) {
+            for (i in 0 until existing.length()) {
+                val item = existing.optJSONObject(i) ?: continue
+                if (item.optString("name") != RESERVED_SPEED_POLYGON_NAME) {
+                    out.put(item)
+                }
+            }
+        }
+        val pts = JSONArray().apply {
+            put(JSONArray().put(-100.0).put(-100.0))
+            put(JSONArray().put(100.0).put(-100.0))
+            put(JSONArray().put(100.0).put(100.0))
+            put(JSONArray().put(-100.0).put(100.0))
+            put(JSONArray().put(-100.0).put(-100.0))
+        }
+        out.put(
+            JSONObject()
+                .put("name", RESERVED_SPEED_POLYGON_NAME)
+                .put("speed", roundedSpeed)
+                .put("polygon", pts)
+        )
+        return out
+    }
+}
 
 data class WaypointSegment(
     val nodeId: String,
@@ -69,6 +138,21 @@ data class SpeakingInfoPoint(
 data class SpeakingTourData(
     val pathPoints: List<ReemanSavedPosition> = emptyList(),
     val infoPoints: List<SpeakingInfoPoint> = emptyList()
+)
+
+data class LoopSavePoint(
+    val id: String,
+    val name: String,
+    val points: List<ReemanSavedPosition>,
+    val updatedAt: String = ""
+)
+
+data class SpeakingTourSavePoint(
+    val id: String,
+    val name: String,
+    val pathPoints: List<ReemanSavedPosition>,
+    val infoPoints: List<SpeakingInfoPoint>,
+    val updatedAt: String = ""
 )
 
 enum class PreferredRoute {
@@ -317,6 +401,47 @@ class DamanRobotController(
             }
             return out
         }
+
+        fun parseLoopSavePoints(arr: JSONArray?): List<LoopSavePoint> {
+            if (arr == null) return emptyList()
+            val out = ArrayList<LoopSavePoint>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id", "").trim()
+                val name = obj.optString("name", "").trim()
+                if (id.isEmpty() || name.isEmpty()) continue
+                out.add(
+                    LoopSavePoint(
+                        id = id,
+                        name = name,
+                        points = parseReemanLoopPoints(obj.optJSONArray("points")),
+                        updatedAt = obj.optString("updated_at", "").trim()
+                    )
+                )
+            }
+            return out
+        }
+
+        fun parseSpeakingTourSavePoints(arr: JSONArray?): List<SpeakingTourSavePoint> {
+            if (arr == null) return emptyList()
+            val out = ArrayList<SpeakingTourSavePoint>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id", "").trim()
+                val name = obj.optString("name", "").trim()
+                if (id.isEmpty() || name.isEmpty()) continue
+                out.add(
+                    SpeakingTourSavePoint(
+                        id = id,
+                        name = name,
+                        pathPoints = parseReemanLoopPoints(obj.optJSONArray("path_points")),
+                        infoPoints = parseSpeakingInfoPoints(obj.optJSONArray("info_points")),
+                        updatedAt = obj.optString("updated_at", "").trim()
+                    )
+                )
+            }
+            return out
+        }
     }
 
     private val commandClient = OkHttpClient.Builder()
@@ -380,13 +505,8 @@ class DamanRobotController(
 
             val baseUrl = baseUrlProvider().trim().trimEnd('/')
             if (isReemanBridgeUrl(baseUrl)) {
-                val (vx, vth) = when (command.command) {
-                    "forward" -> 0.3 to 0.0
-                    "backward" -> -0.3 to 0.0
-                    "left" -> 0.0 to 0.5
-                    "right" -> 0.0 to -0.5
-                    else -> 0.0 to 0.0
-                }
+                val effectiveLinearMps = command.linearSpeedMps ?: ReemanSpeedMath.DEFAULT_MANUAL_SPEED_MPS
+                val (vx, vth) = ReemanSpeedMath.computeTeleopVelocity(command.command, effectiveLinearMps)
                 val reemanPayload = JSONObject()
                     .put("vx", vx)
                     .put("vth", vth)
@@ -418,7 +538,8 @@ class DamanRobotController(
                 val backendRes = sendBackendTeleop(
                     command = command.command,
                     amount = safeAmount,
-                    speed = safeSpeed
+                    speed = safeSpeed,
+                    linearSpeedMps = effectiveLinearMps
                 )
                 if (backendRes.isSuccess) {
                     return@withContext Result.success(backendRes.getOrThrow().toString())
@@ -430,7 +551,8 @@ class DamanRobotController(
                 val backendRes = sendBackendTeleop(
                     command = command.command,
                     amount = safeAmount,
-                    speed = safeSpeed
+                    speed = safeSpeed,
+                    linearSpeedMps = command.linearSpeedMps
                 )
                 return@withContext backendRes.map { it.toString() }
             }
@@ -485,20 +607,18 @@ class DamanRobotController(
         val payload = JSONObject()
             .put("type", dockType)
             .put("point", point)
-        // Try backend first only if direct robot URL is already known unreachable;
-        // otherwise send directly to the Reeman robot so Charge works even without PC backend.
-        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+        // Always try the backend first so it sets `returning_to_charge = true`
+        // for the robot chest tablet's sleep/beep screen before dispatching /cmd/charge.
+        val backendRes = postJsonToUrl(backendRobotUrl("charge"), payload, commandClient)
+        if (backendRes.isSuccess) return backendRes
+        // Fallback directly to the Reeman robot only if the backend is unreachable.
+        if (isReemanBridgeUrl(baseUrl)) {
             val directRes = postJsonToUrl("$baseUrl/cmd/charge", payload, commandClient)
             val err = directRes.exceptionOrNull()
             if (directRes.isSuccess || err !is java.net.SocketTimeoutException) {
                 routeCache.recordDirectResult(directRes.isSuccess)
             }
             if (directRes.isSuccess) return directRes
-        }
-        val backendRes = postJsonToUrl(backendRobotUrl("charge"), payload, commandClient)
-        if (backendRes.isSuccess) return backendRes
-        if (isReemanBridgeUrl(baseUrl)) {
-            return postJsonToUrl("$baseUrl/cmd/charge", payload, commandClient)
         }
         return backendRes
     }
@@ -742,6 +862,74 @@ class DamanRobotController(
 
     suspend fun clearLoopPath(): Result<JSONObject> =
         deleteBackendJson("reeman/loop-path")
+
+    suspend fun fetchLoopSavePoints(): Result<List<LoopSavePoint>> =
+        getBackendJson("reeman/loop-path/saves").map { json ->
+            parseLoopSavePoints(json.optJSONArray("saves"))
+        }
+
+    suspend fun saveLoopSavePoint(
+        name: String,
+        points: List<ReemanSavedPosition>,
+        saveId: String? = null
+    ): Result<LoopSavePoint> {
+        val body = JSONObject()
+            .put("name", name.trim())
+            .put("points", serializeReemanPoints(points, includeEmptySpeech = false))
+        if (!saveId.isNullOrBlank()) {
+            body.put("save_id", saveId.trim())
+        }
+        return postBackendJson("reeman/loop-path/saves", body).mapCatching { json ->
+            val saveObj = json.optJSONObject("save")
+                ?: throw IOException("Missing 'save' in response: $json")
+            parseLoopSavePoints(JSONArray().put(saveObj)).firstOrNull()
+                ?: throw IOException("Invalid loop save point in response: $saveObj")
+        }
+    }
+
+    suspend fun renameLoopSavePoint(saveId: String, newName: String): Result<JSONObject> =
+        patchBackendJson(
+            "reeman/loop-path/saves/${saveId.trim()}",
+            JSONObject().put("name", newName.trim())
+        )
+
+    suspend fun deleteLoopSavePoint(saveId: String): Result<JSONObject> =
+        deleteBackendJson("reeman/loop-path/saves/${saveId.trim()}")
+
+    suspend fun fetchSpeakingSavePoints(): Result<List<SpeakingTourSavePoint>> =
+        getBackendJson("reeman/speaking-tour/saves").map { json ->
+            parseSpeakingTourSavePoints(json.optJSONArray("saves"))
+        }
+
+    suspend fun saveSpeakingSavePoint(
+        name: String,
+        pathPoints: List<ReemanSavedPosition>,
+        infoPoints: List<SpeakingInfoPoint>,
+        saveId: String? = null
+    ): Result<SpeakingTourSavePoint> {
+        val body = JSONObject()
+            .put("name", name.trim())
+            .put("path_points", serializeReemanPoints(pathPoints, includeEmptySpeech = false))
+            .put("info_points", serializeSpeakingInfoPoints(infoPoints))
+        if (!saveId.isNullOrBlank()) {
+            body.put("save_id", saveId.trim())
+        }
+        return postBackendJson("reeman/speaking-tour/saves", body).mapCatching { json ->
+            val saveObj = json.optJSONObject("save")
+                ?: throw IOException("Missing 'save' in response: $json")
+            parseSpeakingTourSavePoints(JSONArray().put(saveObj)).firstOrNull()
+                ?: throw IOException("Invalid speaking save point in response: $saveObj")
+        }
+    }
+
+    suspend fun renameSpeakingSavePoint(saveId: String, newName: String): Result<JSONObject> =
+        patchBackendJson(
+            "reeman/speaking-tour/saves/${saveId.trim()}",
+            JSONObject().put("name", newName.trim())
+        )
+
+    suspend fun deleteSpeakingSavePoint(saveId: String): Result<JSONObject> =
+        deleteBackendJson("reeman/speaking-tour/saves/${saveId.trim()}")
 
     suspend fun setReemanMode(mode: Int): Result<JSONObject> {
         if (mode != 1 && mode != 2) {
@@ -1028,6 +1216,27 @@ class DamanRobotController(
     private suspend fun postBackendJson(path: String, jsonBody: JSONObject): Result<JSONObject> =
         postJsonToUrl(backendRobotUrl(path), jsonBody, commandClient)
 
+    private suspend fun patchBackendJson(path: String, jsonBody: JSONObject): Result<JSONObject> =
+        withContext(Dispatchers.IO) {
+            try {
+                val request = Request.Builder()
+                    .url(backendRobotUrl(path))
+                    .addHeader("ngrok-skip-browser-warning", "true")
+                    .patch(jsonBody.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+
+                commandClient.newCall(request).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        return@withContext Result.failure(IOException("HTTP ${response.code}: $raw"))
+                    }
+                    Result.success(if (raw.isNotBlank()) JSONObject(raw) else JSONObject())
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
     private suspend fun getBackendJson(path: String): Result<JSONObject> =
         getJsonFromUrl(backendRobotUrl(path), pollingClient)
 
@@ -1061,14 +1270,60 @@ class DamanRobotController(
     suspend fun startBackendRecording(name: String): Result<JSONObject> =
         postBackendJson("patrol/record/start", JSONObject().put("name", name))
 
-    suspend fun sendBackendTeleop(command: String, amount: Int, speed: Int = defaultSpeed): Result<JSONObject> =
+    suspend fun sendBackendTeleop(
+        command: String,
+        amount: Int,
+        speed: Int = defaultSpeed,
+        linearSpeedMps: Float? = null
+    ): Result<JSONObject> =
         postBackendJson(
             "teleop",
             JSONObject()
                 .put("command", command)
                 .put("amount", amount)
-                .put("speed", speed)
+                .put("speed", speed).apply {
+                    if (linearSpeedMps != null) {
+                        put("linear_speed_mps", ReemanSpeedMath.clampSpeedMps(linearSpeedMps).toDouble())
+                    }
+                }
         )
+
+    suspend fun setReemanPathSpeed(
+        speedMps: Float,
+        manualSpeedMps: Float? = null
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val safePath = ReemanSpeedMath.clampSpeedMps(speedMps, ReemanSpeedMath.DEFAULT_PATH_SPEED_MPS)
+        val baseUrl = baseUrlProvider().trim().trimEnd('/')
+        if (isReemanBridgeUrl(baseUrl) && !routeCache.preferBackend()) {
+            val directRes = runCatching {
+                val payload = ReemanSpeedMath.buildNavMaxVelPayload(safePath).toString()
+                val postReq = Request.Builder()
+                    .url("$baseUrl/cmd/nav_max_vel_x_config")
+                    .post(payload.toRequestBody(JSON_MEDIA_TYPE))
+                    .build()
+                commandClient.newCall(postReq).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        throw IOException("Reeman HTTP ${resp.code}: $body")
+                    }
+                    body
+                }
+            }
+            routeCache.recordDirectResult(directRes.isSuccess)
+            if (directRes.isSuccess) {
+                return@withContext directRes
+            }
+        }
+        val payload = JSONObject().put("path_speed_mps", safePath.toDouble()).apply {
+            if (manualSpeedMps != null) {
+                put(
+                    "manual_speed_mps",
+                    ReemanSpeedMath.clampSpeedMps(manualSpeedMps, ReemanSpeedMath.DEFAULT_MANUAL_SPEED_MPS).toDouble()
+                )
+            }
+        }
+        postBackendJson("speed", payload).map { it.toString() }
+    }
 
     suspend fun stopBackendRecording(autoCloseLoop: Boolean = true): Result<JSONObject> =
         postBackendJson(

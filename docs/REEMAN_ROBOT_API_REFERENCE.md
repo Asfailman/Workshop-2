@@ -115,6 +115,7 @@ Format: `[x_meters, y_meters, theta_deg]`
 - **`POST /cmd/android_target`** — Save/update named positions (`Point_A`, `charging_pile`, etc.)
 - **`POST /cmd/restrict_layer`** — Save virtual walls
 - **`POST /cmd/special_polygon`** — Save speed zones (`{"polygons": [...]}`)
+- **`POST /cmd/nav_max_vel_x_config`** — Set global navigation max linear velocity (`{"max_vel": <float>}`, read back from `GET /reeman/config` → `navigation.max_vel_x`; verified live on `RMB101-ROS-I5-B2.2.8G`)
 
 ---
 

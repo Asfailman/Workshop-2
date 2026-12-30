@@ -210,6 +210,10 @@ service_account.json
 .cursor/
 .gemini/
 
+# Runtime-generated speaking tour data (avoid committing local test data)
+module_1_back_end/backend/knowledge_base/data/speaking_tour.json
+module_1_back_end/backend/knowledge_base/data/speaking_tour_saves.json
+
 # ==========================================
 # AI Agent Tooling, Node & Runtime Artifacts
 # ==========================================

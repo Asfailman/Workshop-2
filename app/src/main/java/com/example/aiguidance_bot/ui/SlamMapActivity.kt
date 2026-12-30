@@ -15,6 +15,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -28,10 +29,13 @@ import com.example.aiguidance_bot.data.PreferencesHelper
 import com.example.aiguidance_bot.telemetry.AdminRobotApiClient
 import com.example.aiguidance_bot.telemetry.DamanCommand
 import com.example.aiguidance_bot.telemetry.DamanRobotController
+import com.example.aiguidance_bot.telemetry.LoopSavePoint
 import com.example.aiguidance_bot.telemetry.ReemanMapProjection
 import com.example.aiguidance_bot.telemetry.ReemanSavedMap
 import com.example.aiguidance_bot.telemetry.ReemanSavedPosition
+import com.example.aiguidance_bot.telemetry.ReemanSpeedMath
 import com.example.aiguidance_bot.telemetry.SpeakingInfoPoint
+import com.example.aiguidance_bot.telemetry.SpeakingTourSavePoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -95,6 +99,7 @@ class SlamMapActivity : AppCompatActivity() {
     private lateinit var btnSaveMap: Button
     private lateinit var btnMaps: Button
     private lateinit var btnList: Button
+    private lateinit var btnSpeed: Button
     private lateinit var btnEStop: Button
     private lateinit var slamMapView: SlamMapView
     private lateinit var tvStatus: TextView
@@ -126,10 +131,12 @@ class SlamMapActivity : AppCompatActivity() {
     private lateinit var layoutSpeakingControls: LinearLayout
     private lateinit var btnLoopToggle: Button
     private lateinit var btnLoopSave: Button
+    private lateinit var btnLoopSaves: Button
     private lateinit var btnLoopPoints: Button
     private lateinit var btnLoopClear: Button
     private lateinit var btnSpeakingToggle: Button
     private lateinit var btnSpeakingSave: Button
+    private lateinit var btnSpeakingSaves: Button
     private lateinit var btnSpeakingPoints: Button
     private lateinit var btnSpeakingClear: Button
 
@@ -143,6 +150,10 @@ class SlamMapActivity : AppCompatActivity() {
     private var backendRunningMode: String = ""
     private var loopEpoch: Long = 0L
     private var speakingEpoch: Long = 0L
+    private var activeLoopSaveId: String? = null
+    private var activeLoopSaveName: String? = null
+    private var activeSpeakingSaveId: String? = null
+    private var activeSpeakingSaveName: String? = null
     private var currentMapBitmap: Bitmap? = null
     private var latestPositions: List<ReemanSavedPosition> = emptyList()
     private var latestWallPts: List<Pair<Float, Float>> = emptyList()
@@ -150,6 +161,8 @@ class SlamMapActivity : AppCompatActivity() {
     private var telemetryTickCount: Int = 0
     private var isMapPollInFlight: Boolean = false
     private var isTelemetryPollInFlight: Boolean = false
+    private var manualSpeedMps: Float = ReemanSpeedMath.DEFAULT_MANUAL_SPEED_MPS
+    private var pathSpeedMps: Float = ReemanSpeedMath.DEFAULT_PATH_SPEED_MPS
     private val loopWaypoints = mutableListOf<ReemanSavedPosition>()
     private val speakingPathPoints = mutableListOf<ReemanSavedPosition>()
     private val speakingInfoPoints = mutableListOf<SpeakingInfoPoint>()
@@ -168,6 +181,8 @@ class SlamMapActivity : AppCompatActivity() {
             baseUrlProvider = { currentBridgeUrl() },
             backendBaseUrlProvider = { currentBackendUrl() }
         )
+        manualSpeedMps = PreferencesHelper.getManualSpeedMps(this)
+        pathSpeedMps = PreferencesHelper.getPathSpeedMps(this)
 
         bindViews()
         applySystemWindowInsets()
@@ -289,6 +304,7 @@ class SlamMapActivity : AppCompatActivity() {
         btnSaveMap = findViewById(R.id.btnSlamSaveMap)
         btnMaps = findViewById(R.id.btnSlamMaps)
         btnList = findViewById(R.id.btnSlamList)
+        btnSpeed = findViewById(R.id.btnSlamSpeed)
         btnEStop = findViewById(R.id.btnSlamEStop)
         slamMapView = findViewById(R.id.slamMapView)
         tvStatus = findViewById(R.id.tvSlamStatus)
@@ -320,10 +336,12 @@ class SlamMapActivity : AppCompatActivity() {
         layoutSpeakingControls = findViewById(R.id.layoutSpeakingControls)
         btnLoopToggle = findViewById(R.id.btnLoopToggle)
         btnLoopSave = findViewById(R.id.btnLoopSave)
+        btnLoopSaves = findViewById(R.id.btnLoopSaves)
         btnLoopPoints = findViewById(R.id.btnLoopPoints)
         btnLoopClear = findViewById(R.id.btnLoopClear)
         btnSpeakingToggle = findViewById(R.id.btnSpeakingToggle)
         btnSpeakingSave = findViewById(R.id.btnSpeakingSave)
+        btnSpeakingSaves = findViewById(R.id.btnSpeakingSaves)
         btnSpeakingPoints = findViewById(R.id.btnSpeakingPoints)
         btnSpeakingClear = findViewById(R.id.btnSpeakingClear)
     }
@@ -394,7 +412,113 @@ class SlamMapActivity : AppCompatActivity() {
 
         btnList.setOnClickListener { showCalibrationListDialog() }
 
+        btnSpeed.setOnClickListener { showSpeedControlDialog() }
+
         btnEStop.setOnClickListener { triggerEmergencyStop() }
+    }
+
+    private fun progressToSpeedMps(progress: Int): Float {
+        return ReemanSpeedMath.clampSpeedMps(
+            ReemanSpeedMath.SPEED_MPS_MIN + (progress.coerceIn(0, 14) * 0.05f)
+        )
+    }
+
+    private fun speedMpsToProgress(speedMps: Float): Int {
+        val safe = ReemanSpeedMath.clampSpeedMps(speedMps)
+        return Math.round((safe - ReemanSpeedMath.SPEED_MPS_MIN) / 0.05f).coerceIn(0, 14)
+    }
+
+    private fun showSpeedControlDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_robot_speed, null)
+        val seekManual = view.findViewById<SeekBar>(R.id.seekManualSpeed)
+        val seekPath = view.findViewById<SeekBar>(R.id.seekPathSpeed)
+        val tvManualVal = view.findViewById<TextView>(R.id.tvManualSpeedValue)
+        val tvTurnNote = view.findViewById<TextView>(R.id.tvManualTurnNote)
+        val tvPathVal = view.findViewById<TextView>(R.id.tvPathSpeedValue)
+        val btnReset = view.findViewById<Button>(R.id.btnSpeedReset)
+        val btnCancel = view.findViewById<Button>(R.id.btnSpeedCancel)
+        val btnApply = view.findViewById<Button>(R.id.btnSpeedApply)
+
+        fun updateManualLabels(speed: Float) {
+            tvManualVal.text = String.format(Locale.US, "%.2f m/s", speed)
+            val turnRad = ReemanSpeedMath.autoScaleAngularRad(speed)
+            tvTurnNote.text = String.format(Locale.US, "Turn speed auto-scales: %.2f rad/s", turnRad)
+        }
+
+        fun updatePathLabel(speed: Float) {
+            tvPathVal.text = String.format(Locale.US, "%.2f m/s", speed)
+        }
+
+        seekManual.progress = speedMpsToProgress(manualSpeedMps)
+        seekPath.progress = speedMpsToProgress(pathSpeedMps)
+        updateManualLabels(progressToSpeedMps(seekManual.progress))
+        updatePathLabel(progressToSpeedMps(seekPath.progress))
+
+        seekManual.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                updateManualLabels(progressToSpeedMps(progress))
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        seekPath.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                updatePathLabel(progressToSpeedMps(progress))
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(view)
+            .create()
+
+        btnReset.setOnClickListener {
+            seekManual.progress = speedMpsToProgress(ReemanSpeedMath.DEFAULT_MANUAL_SPEED_MPS)
+            seekPath.progress = speedMpsToProgress(ReemanSpeedMath.DEFAULT_PATH_SPEED_MPS)
+        }
+
+        btnCancel.setOnClickListener { dialog.dismiss() }
+
+        btnApply.setOnClickListener {
+            val newManual = progressToSpeedMps(seekManual.progress)
+            val newPath = progressToSpeedMps(seekPath.progress)
+            manualSpeedMps = newManual
+            pathSpeedMps = newPath
+            PreferencesHelper.setManualSpeedMps(this, newManual)
+            PreferencesHelper.setPathSpeedMps(this, newPath)
+            dialog.dismiss()
+
+            tvStatus.text = String.format(
+                Locale.US,
+                "Applying speed: Manual %.2f • Path %.2f m/s...",
+                newManual,
+                newPath
+            )
+            lifecycleScope.launch {
+                val res = robotController.setReemanPathSpeed(newPath, manualSpeedMps = newManual)
+                if (res.isSuccess) {
+                    tvStatus.text = String.format(
+                        Locale.US,
+                        "Speed saved: Manual %.2f • Path %.2f m/s",
+                        newManual,
+                        newPath
+                    )
+                } else {
+                    val err = res.exceptionOrNull()?.message ?: "unreachable"
+                    tvStatus.text = String.format(
+                        Locale.US,
+                        "Saved locally (Manual %.2f • Path %.2f); robot update failed: %s",
+                        newManual,
+                        newPath,
+                        err
+                    )
+                }
+            }
+        }
+
+        dialog.show()
     }
 
     private fun runActionButton(button: Button, busyText: String, action: suspend () -> Unit) {
@@ -753,54 +877,27 @@ class SlamMapActivity : AppCompatActivity() {
             }
         }
 
-        btnLoopSave.setOnClickListener {
-            val snapshot = loopWaypoints.toList()
-            if (snapshot.isEmpty()) {
-                Toast.makeText(this, "Add at least 1 loop point before saving.", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            tvStatus.text = "Saving loop path (${snapshot.size} pts)..."
-            lifecycleScope.launch {
-                val res = robotController.saveLoopPath(snapshot)
-                if (res.isSuccess) {
-                    tvStatus.text = "Saved loop path (${snapshot.size} pts)"
-                    Toast.makeText(
-                        this@SlamMapActivity,
-                        "Loop path saved (${snapshot.size} pts)",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    val err = res.exceptionOrNull()?.message ?: "unreachable"
-                    tvStatus.text = "Save loop failed: $err"
-                    Toast.makeText(this@SlamMapActivity, "Save loop failed: $err", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
+        btnLoopSave.setOnClickListener { handleLoopSaveClick() }
+
+        btnLoopSaves.setOnClickListener { showLoopSavesDialog() }
 
         btnLoopPoints.setOnClickListener { showLoopPointsDialog() }
 
         btnLoopClear.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Clear Loop Waypoints?")
-                .setMessage("This will stop any active loop, clear all loop waypoints on the screen, and delete the saved loop path on the server.")
+                .setMessage("This will stop any active loop and clear the points on screen. Your saved loop points will NOT be deleted.")
                 .setPositiveButton("Clear") { _, _ ->
                     loopEpoch++
                     clearPendingMove()
                     val wasRunning = isLoopRunning()
                     stopWaypointLoop(cancelRobotNav = wasRunning)
                     loopWaypoints.clear()
+                    activeLoopSaveId = null
+                    activeLoopSaveName = null
                     slamMapView.setLoopWaypoints(emptyList(), -1)
                     updateLoopButtonUi()
-                    tvStatus.text = "Clearing loop path..."
-                    lifecycleScope.launch {
-                        val res = robotController.clearLoopPath()
-                        if (res.isSuccess) {
-                            tvStatus.text = "Loop waypoints cleared"
-                        } else {
-                            val err = res.exceptionOrNull()?.message ?: "unreachable"
-                            tvStatus.text = "Screen cleared; backend clear failed: $err"
-                        }
-                    }
+                    tvStatus.text = "Loop screen cleared (saved points kept)"
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
@@ -816,74 +913,35 @@ class SlamMapActivity : AppCompatActivity() {
             }
         }
 
-        btnSpeakingSave.setOnClickListener {
-            val pathSnapshot = speakingPathPoints.toList()
-            val infoSnapshot = speakingInfoPoints.toList()
-            if (pathSnapshot.isEmpty() && infoSnapshot.isEmpty()) {
-                Toast.makeText(this, "Add at least 1 path or info point before saving.", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            tvStatus.text = "Saving speaking tour (${pathSnapshot.size} path, ${infoSnapshot.size} info)..."
-            lifecycleScope.launch {
-                val res = robotController.saveSpeakingTour(pathSnapshot, infoSnapshot)
-                if (res.isSuccess) {
-                    tvStatus.text = "Saved speaking tour (${pathSnapshot.size} path, ${infoSnapshot.size} info)"
-                    Toast.makeText(
-                        this@SlamMapActivity,
-                        "Speaking tour saved (${pathSnapshot.size} path, ${infoSnapshot.size} info)",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    val err = res.exceptionOrNull()?.message ?: "unreachable"
-                    tvStatus.text = "Save tour failed: $err"
-                    Toast.makeText(
-                        this@SlamMapActivity,
-                        "Save tour failed: $err",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-        }
+        btnSpeakingSave.setOnClickListener { handleSpeakingSaveClick() }
+
+        btnSpeakingSaves.setOnClickListener { showSpeakingSavesDialog() }
 
         btnSpeakingClear.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Clear Speaking Tour?")
-                .setMessage("This will stop any active speaking tour, clear all path & info points on the screen, and delete the saved speaking tour on the server.")
+                .setMessage("This will stop any active speaking tour and clear the path & info points on screen. Your saved speaking tours will NOT be deleted.")
                 .setPositiveButton("Clear") { _, _ ->
                     speakingEpoch++
+                    clearPendingMove()
                     val wasRunning = isSpeakingRunning()
                     stopSpeakingTour(cancelRobotNav = false)
                     speakingPathPoints.clear()
                     speakingInfoPoints.clear()
+                    activeSpeakingSaveId = null
+                    activeSpeakingSaveName = null
                     slamMapView.setSpeakingTourOverlays(emptyList(), emptyList(), -1)
                     updateSpeakingButtonUi()
-                    tvStatus.text = "Clearing speaking tour..."
-                    lifecycleScope.launch {
-                        if (wasRunning) {
+                    if (wasRunning) {
+                        lifecycleScope.launch {
                             withContext(NonCancellable) {
                                 robotController.stopReemanLoop()
                                 robotController.cancelReemanNavigation()
                                 robotController.stop()
                             }
                         }
-                        val res = robotController.clearSpeakingTour()
-                        if (res.isSuccess) {
-                            tvStatus.text = "Speaking tour cleared"
-                            Toast.makeText(
-                                this@SlamMapActivity,
-                                "Saved speaking tour cleared",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        } else {
-                            val err = res.exceptionOrNull()?.message ?: "unreachable"
-                            tvStatus.text = "Screen cleared; backend clear failed: $err"
-                            Toast.makeText(
-                                this@SlamMapActivity,
-                                "Backend clear failed: $err",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
                     }
+                    tvStatus.text = "Speaking screen cleared (saved tours kept)"
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
@@ -943,7 +1001,8 @@ class SlamMapActivity : AppCompatActivity() {
                     DamanCommand(
                         command = command,
                         amount = amount,
-                        speed = DamanRobotController.DEFAULT_SPEED
+                        speed = DamanRobotController.DEFAULT_SPEED,
+                        linearSpeedMps = manualSpeedMps
                     )
                 )
                 if (res.isFailure) {
@@ -2059,6 +2118,327 @@ class SlamMapActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun promptForSaveName(title: String, initialText: String = "", onSave: (String) -> Unit) {
+        val input = EditText(this).apply {
+            hint = "e.g. Morning Patrol"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            if (initialText.isNotEmpty()) {
+                setText(initialText)
+                selectAll()
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val name = input.text?.toString()?.trim().orEmpty()
+                if (name.isEmpty()) {
+                    Toast.makeText(this, "Save point name cannot be empty", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                onSave(name)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun handleLoopSaveClick() {
+        val snapshot = loopWaypoints.toList()
+        if (snapshot.isEmpty()) {
+            Toast.makeText(this, "Add at least 1 loop point before saving.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val currentId = activeLoopSaveId
+        val currentName = activeLoopSaveName
+        if (!currentId.isNullOrBlank() && !currentName.isNullOrBlank()) {
+            AlertDialog.Builder(this)
+                .setTitle("Save Loop Points")
+                .setItems(arrayOf("Update \"$currentName\"", "Save as New...")) { _, which ->
+                    if (which == 0) {
+                        performLoopSave(currentName, snapshot, currentId)
+                    } else {
+                        promptForSaveName("Save Loop As", currentName) { newName ->
+                            performLoopSave(newName, snapshot, null)
+                        }
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        } else {
+            promptForSaveName("Save Loop Points") { name ->
+                performLoopSave(name, snapshot, null)
+            }
+        }
+    }
+
+    private fun performLoopSave(name: String, snapshot: List<ReemanSavedPosition>, saveId: String?) {
+        tvStatus.text = "Saving loop \"$name\" (${snapshot.size} pts)..."
+        lifecycleScope.launch {
+            val res = robotController.saveLoopSavePoint(name, snapshot, saveId)
+            val saved = res.getOrNull()
+            if (saved != null) {
+                activeLoopSaveId = saved.id
+                activeLoopSaveName = saved.name
+                robotController.saveLoopPath(snapshot)
+                tvStatus.text = "Saved loop \"${saved.name}\" (${saved.points.size} pts)"
+                Toast.makeText(this@SlamMapActivity, "Saved \"${saved.name}\"", Toast.LENGTH_SHORT).show()
+            } else {
+                val err = res.exceptionOrNull()?.message ?: "unreachable"
+                tvStatus.text = "Save loop failed: $err"
+                Toast.makeText(this@SlamMapActivity, "Save loop failed: $err", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showLoopSavesDialog() {
+        tvStatus.text = "Loading loop saves..."
+        lifecycleScope.launch {
+            val res = robotController.fetchLoopSavePoints()
+            val saves = res.getOrNull()
+            if (saves == null) {
+                val err = res.exceptionOrNull()?.message ?: "backend unreachable"
+                tvStatus.text = "Load saves failed: $err"
+                Toast.makeText(this@SlamMapActivity, "Failed to load saves: $err", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            if (saves.isEmpty()) {
+                tvStatus.text = "No saved loop points yet"
+                Toast.makeText(this@SlamMapActivity, "No saved loop points yet", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val labels = saves.map { s ->
+                val activeTag = if (s.id == activeLoopSaveId) "  [LOADED]" else ""
+                "${s.name}$activeTag — ${s.points.size} pts"
+            }.toTypedArray()
+            AlertDialog.Builder(this@SlamMapActivity)
+                .setTitle("Loop Save Points (${saves.size})")
+                .setItems(labels) { _, idx -> showLoopSaveActionsDialog(saves[idx]) }
+                .setNegativeButton("Close", null)
+                .show()
+        }
+    }
+
+    private fun showLoopSaveActionsDialog(save: LoopSavePoint) {
+        AlertDialog.Builder(this)
+            .setTitle(save.name)
+            .setItems(arrayOf("Load", "Rename", "Delete")) { _, which ->
+                when (which) {
+                    0 -> {
+                        loopEpoch++
+                        clearPendingMove()
+                        val wasRunning = isLoopRunning()
+                        stopWaypointLoop(cancelRobotNav = wasRunning)
+                        loopWaypoints.clear()
+                        loopWaypoints.addAll(save.points)
+                        activeLoopSaveId = save.id
+                        activeLoopSaveName = save.name
+                        slamMapView.setLoopWaypoints(loopWaypoints, -1)
+                        updateLoopButtonUi()
+                        tvStatus.text = "Loaded loop \"${save.name}\" (${save.points.size} pts)"
+                        lifecycleScope.launch {
+                            robotController.saveLoopPath(save.points)
+                        }
+                    }
+                    1 -> {
+                        promptForSaveName("Rename Loop Save", save.name) { newName ->
+                            lifecycleScope.launch {
+                                val res = robotController.renameLoopSavePoint(save.id, newName)
+                                if (res.isSuccess) {
+                                    if (activeLoopSaveId == save.id) activeLoopSaveName = newName
+                                    tvStatus.text = "Renamed loop save to \"$newName\""
+                                    Toast.makeText(this@SlamMapActivity, "Renamed to \"$newName\"", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val err = res.exceptionOrNull()?.message ?: "failed"
+                                    tvStatus.text = "Rename failed: $err"
+                                }
+                            }
+                        }
+                    }
+                    2 -> {
+                        AlertDialog.Builder(this)
+                            .setTitle("Delete \"${save.name}\"?")
+                            .setMessage("This removes this saved loop point from the server.")
+                            .setPositiveButton("Delete") { _, _ ->
+                                lifecycleScope.launch {
+                                    val res = robotController.deleteLoopSavePoint(save.id)
+                                    if (res.isSuccess) {
+                                        if (activeLoopSaveId == save.id) {
+                                            activeLoopSaveId = null
+                                            activeLoopSaveName = null
+                                        }
+                                        tvStatus.text = "Deleted loop save \"${save.name}\""
+                                        Toast.makeText(this@SlamMapActivity, "Save deleted", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        val err = res.exceptionOrNull()?.message ?: "failed"
+                                        tvStatus.text = "Delete failed: $err"
+                                    }
+                                }
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun handleSpeakingSaveClick() {
+        val pathSnapshot = speakingPathPoints.toList()
+        val infoSnapshot = speakingInfoPoints.toList()
+        if (pathSnapshot.isEmpty() && infoSnapshot.isEmpty()) {
+            Toast.makeText(this, "Add at least 1 path or info point before saving.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val currentId = activeSpeakingSaveId
+        val currentName = activeSpeakingSaveName
+        if (!currentId.isNullOrBlank() && !currentName.isNullOrBlank()) {
+            AlertDialog.Builder(this)
+                .setTitle("Save Speaking Tour")
+                .setItems(arrayOf("Update \"$currentName\"", "Save as New...")) { _, which ->
+                    if (which == 0) {
+                        performSpeakingSave(currentName, pathSnapshot, infoSnapshot, currentId)
+                    } else {
+                        promptForSaveName("Save Speaking Tour As", currentName) { newName ->
+                            performSpeakingSave(newName, pathSnapshot, infoSnapshot, null)
+                        }
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        } else {
+            promptForSaveName("Save Speaking Tour") { name ->
+                performSpeakingSave(name, pathSnapshot, infoSnapshot, null)
+            }
+        }
+    }
+
+    private fun performSpeakingSave(
+        name: String,
+        pathSnapshot: List<ReemanSavedPosition>,
+        infoSnapshot: List<SpeakingInfoPoint>,
+        saveId: String?
+    ) {
+        tvStatus.text = "Saving speaking tour \"$name\"..."
+        lifecycleScope.launch {
+            val res = robotController.saveSpeakingSavePoint(name, pathSnapshot, infoSnapshot, saveId)
+            val saved = res.getOrNull()
+            if (saved != null) {
+                activeSpeakingSaveId = saved.id
+                activeSpeakingSaveName = saved.name
+                robotController.saveSpeakingTour(pathSnapshot, infoSnapshot)
+                tvStatus.text = "Saved tour \"${saved.name}\" (${saved.pathPoints.size} path, ${saved.infoPoints.size} info)"
+                Toast.makeText(this@SlamMapActivity, "Saved \"${saved.name}\"", Toast.LENGTH_SHORT).show()
+            } else {
+                val err = res.exceptionOrNull()?.message ?: "unreachable"
+                tvStatus.text = "Save tour failed: $err"
+                Toast.makeText(this@SlamMapActivity, "Save tour failed: $err", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showSpeakingSavesDialog() {
+        tvStatus.text = "Loading speaking tour saves..."
+        lifecycleScope.launch {
+            val res = robotController.fetchSpeakingSavePoints()
+            val saves = res.getOrNull()
+            if (saves == null) {
+                val err = res.exceptionOrNull()?.message ?: "backend unreachable"
+                tvStatus.text = "Load saves failed: $err"
+                Toast.makeText(this@SlamMapActivity, "Failed to load saves: $err", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            if (saves.isEmpty()) {
+                tvStatus.text = "No saved speaking tours yet"
+                Toast.makeText(this@SlamMapActivity, "No saved speaking tours yet", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val labels = saves.map { s ->
+                val activeTag = if (s.id == activeSpeakingSaveId) "  [LOADED]" else ""
+                "${s.name}$activeTag — ${s.pathPoints.size} path, ${s.infoPoints.size} info"
+            }.toTypedArray()
+            AlertDialog.Builder(this@SlamMapActivity)
+                .setTitle("Speaking Tour Saves (${saves.size})")
+                .setItems(labels) { _, idx -> showSpeakingSaveActionsDialog(saves[idx]) }
+                .setNegativeButton("Close", null)
+                .show()
+        }
+    }
+
+    private fun showSpeakingSaveActionsDialog(save: SpeakingTourSavePoint) {
+        AlertDialog.Builder(this)
+            .setTitle(save.name)
+            .setItems(arrayOf("Load", "Rename", "Delete")) { _, which ->
+                when (which) {
+                    0 -> {
+                        speakingEpoch++
+                        clearPendingMove()
+                        val wasRunning = isSpeakingRunning()
+                        stopSpeakingTour(cancelRobotNav = false)
+                        speakingPathPoints.clear()
+                        speakingInfoPoints.clear()
+                        speakingPathPoints.addAll(save.pathPoints)
+                        speakingInfoPoints.addAll(save.infoPoints)
+                        activeSpeakingSaveId = save.id
+                        activeSpeakingSaveName = save.name
+                        slamMapView.setSpeakingTourOverlays(speakingPathPoints, speakingInfoPoints, -1)
+                        updateSpeakingButtonUi()
+                        tvStatus.text = "Loaded tour \"${save.name}\" (${save.pathPoints.size} path, ${save.infoPoints.size} info)"
+                        lifecycleScope.launch {
+                            if (wasRunning) {
+                                withContext(NonCancellable) {
+                                    robotController.stopReemanLoop()
+                                    robotController.cancelReemanNavigation()
+                                    robotController.stop()
+                                }
+                            }
+                            robotController.saveSpeakingTour(save.pathPoints, save.infoPoints)
+                        }
+                    }
+                    1 -> {
+                        promptForSaveName("Rename Speaking Save", save.name) { newName ->
+                            lifecycleScope.launch {
+                                val res = robotController.renameSpeakingSavePoint(save.id, newName)
+                                if (res.isSuccess) {
+                                    if (activeSpeakingSaveId == save.id) activeSpeakingSaveName = newName
+                                    tvStatus.text = "Renamed speaking save to \"$newName\""
+                                    Toast.makeText(this@SlamMapActivity, "Renamed to \"$newName\"", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val err = res.exceptionOrNull()?.message ?: "failed"
+                                    tvStatus.text = "Rename failed: $err"
+                                }
+                            }
+                        }
+                    }
+                    2 -> {
+                        AlertDialog.Builder(this)
+                            .setTitle("Delete \"${save.name}\"?")
+                            .setMessage("This removes this saved speaking tour from the server.")
+                            .setPositiveButton("Delete") { _, _ ->
+                                lifecycleScope.launch {
+                                    val res = robotController.deleteSpeakingSavePoint(save.id)
+                                    if (res.isSuccess) {
+                                        if (activeSpeakingSaveId == save.id) {
+                                            activeSpeakingSaveId = null
+                                            activeSpeakingSaveName = null
+                                        }
+                                        tvStatus.text = "Deleted speaking save \"${save.name}\""
+                                        Toast.makeText(this@SlamMapActivity, "Save deleted", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        val err = res.exceptionOrNull()?.message ?: "failed"
+                                        tvStatus.text = "Delete failed: $err"
+                                    }
+                                }
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun triggerEmergencyStop() {
