@@ -112,12 +112,12 @@
         android:visibility="gone"
         app:cardBackgroundColor="#0F172A"
         app:cardCornerRadius="12dp"
-        app:cardElevation="3dp"
+        app:cardElevation="28dp"
         app:strokeColor="#38BDF8"
         app:strokeWidth="1dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/headerLayout">
+        app:layout_constraintTop_toTopOf="parent">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -732,58 +732,198 @@
 
     </LinearLayout>
 
-    <!-- Robot Movement / Patrol / Approaching Splash Overlay -->
+    <!-- Full-Screen Robot Movement / Patrol / Approaching / Charging / Speaking Overlay -->
     <LinearLayout
         android:id="@+id/layoutRobotSplash"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:background="#0F172A"
+        android:background="#0B1220"
         android:clickable="true"
-        android:elevation="12dp"
+        android:elevation="24dp"
         android:focusable="true"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="28dp"
+        android:padding="32dp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/cardGestureWatch">
+        app:layout_constraintTop_toTopOf="parent">
 
-        <ImageView
-            android:id="@+id/ivSplashBot"
-            android:layout_width="128dp"
-            android:layout_height="128dp"
-            android:contentDescription="FAIX Robot"
-            android:src="@drawable/iconbot" />
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center">
+
+            <com.example.aiguidance_bot.ui.RobotEyesView
+                android:id="@+id/robotEyesView"
+                android:layout_width="match_parent"
+                android:layout_height="200dp"
+                android:layout_gravity="center"
+                android:contentDescription="FAIX Robot Eyes" />
+
+            <TextView
+                android:id="@+id/tvSplashZzz"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_marginEnd="56dp"
+                android:text="Zzz"
+                android:textColor="#FBBF24"
+                android:textSize="32sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/layoutSplashWaveform"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="18dp"
+                android:layout_marginHorizontal="4dp"
+                android:background="#38BDF8" />
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="34dp"
+                android:layout_marginHorizontal="4dp"
+                android:background="#38BDF8" />
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="42dp"
+                android:layout_marginHorizontal="4dp"
+                android:background="#38BDF8" />
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="28dp"
+                android:layout_marginHorizontal="4dp"
+                android:background="#38BDF8" />
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="38dp"
+                android:layout_marginHorizontal="4dp"
+                android:background="#38BDF8" />
+
+            <View
+                android:layout_width="8dp"
+                android:layout_height="22dp"
+                android:layout_marginHorizontal="4dp"
+                android:background="#38BDF8" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tvSplashTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="24dp"
             android:gravity="center"
             android:text="Welcome to FAIX"
             android:textColor="#38BDF8"
-            android:textSize="26sp"
+            android:textSize="40sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tvSplashSubtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="12dp"
             android:gravity="center"
-            android:text="Raise your hand for calling me 🖐️"
-            android:textColor="#E2E8F0"
-            android:textSize="16sp" />
+            android:text="Raise your hand 👋"
+            android:textColor="#CBD5E1"
+            android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/tvSplashBeepStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="#26FBBF24"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="10dp"
+            android:text="🔊 Beep sound repeating until docked"
+            android:textColor="#FDE68A"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardSplashSpeech"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="24dp"
+            android:layout_marginTop="20dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="#0F172A"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="6dp"
+            app:strokeColor="#38BDF8"
+            app:strokeWidth="2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="28dp"
+                android:paddingVertical="20dp">
+
+                <TextView
+                    android:id="@+id/tvSplashSpeechLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.08"
+                    android:text="SPEAKING"
+                    android:textAllCaps="true"
+                    android:textColor="#38BDF8"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSplashSpeechText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:lineSpacingExtra="4dp"
+                    android:text=""
+                    android:textColor="#F8FAFC"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <ProgressBar
             android:id="@+id/pbSplash"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:layout_marginTop="20dp"
             android:indeterminate="true"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btnSplashStop"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="48dp"
+            android:layout_marginTop="36dp"
+            android:backgroundTint="#EF4444"
+            android:letterSpacing="0.08"
+            android:minHeight="80dp"
+            android:text="STOP"
+            android:textAllCaps="true"
+            android:textColor="#FFFFFF"
+            android:textSize="28sp"
+            android:textStyle="bold"
             android:visibility="gone" />
 
         <Button
@@ -791,13 +931,13 @@
             style="?android:attr/buttonBarButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="32dp"
             android:backgroundTint="#1E293B"
-            android:paddingHorizontal="20dp"
-            android:paddingVertical="10dp"
-            android:text="Open Chatbot"
+            android:paddingHorizontal="24dp"
+            android:paddingVertical="12dp"
+            android:text="Chat"
             android:textColor="#94A3B8"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

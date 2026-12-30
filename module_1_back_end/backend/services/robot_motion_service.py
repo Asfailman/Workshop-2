@@ -35,10 +35,46 @@ TURN_MIN_DEG = 1
 TURN_MAX_DEG = 90
 SPEED_MIN = 1
 SPEED_MAX = 600
+SPEED_MPS_MIN = 0.1
+SPEED_MPS_MAX = 0.8
+DEFAULT_MANUAL_SPEED_MPS = 0.3
+DEFAULT_PATH_SPEED_MPS = 0.4
+ANGULAR_MIN_RAD = 0.2
+ANGULAR_MAX_RAD = 1.0
+ANGULAR_TO_LINEAR_RATIO = 0.5 / 0.3
+RESERVED_SPEED_POLYGON_NAME = "admin_global_speed"
 
 
 def clamp_speed(speed: int) -> int:
     return max(SPEED_MIN, min(int(speed), SPEED_MAX))
+
+
+def clamp_speed_mps(value: float, default: float = DEFAULT_MANUAL_SPEED_MPS) -> float:
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(numeric):
+        return default
+    return round(max(SPEED_MPS_MIN, min(numeric, SPEED_MPS_MAX)), 3)
+
+
+def compute_reeman_teleop_velocity(
+    command: str,
+    linear_speed_mps: Optional[float] = None,
+) -> Tuple[float, float]:
+    """Map manual teleop command + linear m/s into Reeman `(vx, vth)` with auto-scaled turn speed."""
+    vx_mag = clamp_speed_mps(
+        DEFAULT_MANUAL_SPEED_MPS if linear_speed_mps is None else linear_speed_mps,
+        default=DEFAULT_MANUAL_SPEED_MPS,
+    )
+    vth_mag = round(max(ANGULAR_MIN_RAD, min(ANGULAR_MAX_RAD, vx_mag * ANGULAR_TO_LINEAR_RATIO)), 3)
+    return {
+        "forward": (vx_mag, 0.0),
+        "backward": (-vx_mag, 0.0),
+        "left": (0.0, vth_mag),
+        "right": (0.0, -vth_mag),
+    }.get(command, (0.0, 0.0))
 
 
 def normalize_angle_deg(angle_deg: float) -> float:
@@ -91,6 +127,8 @@ class RobotMotionService:
     def __init__(self, routing_service: Optional[RoutingService] = None):
         self.routing_service = routing_service or RoutingService()
         self._last_auto_charge_at: float = 0.0
+        self.manual_speed_mps: float = DEFAULT_MANUAL_SPEED_MPS
+        self.path_speed_mps: float = DEFAULT_PATH_SPEED_MPS
 
     def plan_from_waypoints(
         self,
@@ -488,6 +526,78 @@ class RobotMotionService:
         }
 
     # --- Reeman Bigman SLAM HTTP API helpers ---
+
+    def get_reeman_special_polygons(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Fetch existing speed zones from `GET /reeman/special_polygon` (safe on `null`)."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        get_fn = http_get or requests.get
+        try:
+            resp = get_fn(f"{target_base}/reeman/special_polygon", timeout=3)
+            if getattr(resp, "ok", False):
+                data = resp.json()
+                if isinstance(data, dict):
+                    polys = data.get("polygons")
+                    if isinstance(polys, list):
+                        return [p for p in polys if isinstance(p, dict)]
+        except Exception:
+            pass
+        return []
+
+    def get_reeman_nav_max_vel(
+        self,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+    ) -> Optional[float]:
+        """Read current global navigation max linear speed from `GET /reeman/config`."""
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        get_fn = http_get or requests.get
+        try:
+            resp = get_fn(f"{target_base}/reeman/config", timeout=3)
+            if getattr(resp, "ok", False):
+                data = resp.json()
+                nav = data.get("navigation") if isinstance(data, dict) else None
+                if isinstance(nav, dict) and nav.get("max_vel_x") is not None:
+                    return float(nav["max_vel_x"])
+        except Exception:
+            pass
+        return None
+
+    def set_reeman_path_speed(
+        self,
+        speed_mps: float,
+        base_url: Optional[str] = None,
+        http_get: Optional[Callable[..., Any]] = None,
+        http_post: Optional[Callable[..., Any]] = None,
+    ) -> Dict[str, Any]:
+        """Set global autonomous navigation speed via `POST /cmd/nav_max_vel_x_config`."""
+        safe_speed = clamp_speed_mps(speed_mps, default=DEFAULT_PATH_SPEED_MPS)
+        self.path_speed_mps = safe_speed
+        target_base = (base_url or get_robot_base_url()).rstrip("/")
+        post_fn = http_post or requests.post
+        endpoint = f"{target_base}/cmd/nav_max_vel_x_config"
+        payload = {"max_vel": safe_speed}
+        try:
+            resp = post_fn(endpoint, json=payload, timeout=4)
+            return {
+                "status": "ok" if getattr(resp, "ok", True) else "error",
+                "http_status": getattr(resp, "status_code", 200),
+                "target_url": endpoint,
+                "speed_mps": safe_speed,
+                "payload": payload,
+                "method": "nav_max_vel_x_config",
+            }
+        except Exception as exc:
+            return {
+                "status": "error",
+                "target_url": endpoint,
+                "speed_mps": safe_speed,
+                "method": "nav_max_vel_x_config",
+                "error": str(exc),
+            }
 
     def send_reeman_speed(
         self,

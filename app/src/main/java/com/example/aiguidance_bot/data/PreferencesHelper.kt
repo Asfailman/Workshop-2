@@ -12,6 +12,13 @@ object PreferencesHelper {
     private const val KEY_ROBOT_BRIDGE_URL = "robot_bridge_url"
     private const val KEY_WORKSHOP_BACKEND_URL = "workshop_backend_url"
     private const val KEY_LANGUAGE_MODE = "language_mode"
+    private const val KEY_MANUAL_SPEED_MPS = "manual_speed_mps"
+    private const val KEY_PATH_SPEED_MPS = "path_speed_mps"
+
+    const val SPEED_MPS_MIN = 0.1f
+    const val SPEED_MPS_MAX = 0.8f
+    const val DEFAULT_MANUAL_SPEED_MPS = 0.3f
+    const val DEFAULT_PATH_SPEED_MPS = 0.4f
 
     const val THEME_BRIGHT = "BRIGHT"
     const val THEME_DARK = "DARK"
@@ -79,6 +86,30 @@ object PreferencesHelper {
 
     fun setLanguageMode(context: Context, mode: String) {
         getPrefs(context).edit().putString(KEY_LANGUAGE_MODE, mode).apply()
+    }
+
+    private fun clampSpeedMps(value: Float, default: Float): Float {
+        return if (value.isNaN() || value.isInfinite()) default else value.coerceIn(SPEED_MPS_MIN, SPEED_MPS_MAX)
+    }
+
+    fun getManualSpeedMps(context: Context): Float {
+        val raw = getPrefs(context).getFloat(KEY_MANUAL_SPEED_MPS, DEFAULT_MANUAL_SPEED_MPS)
+        return clampSpeedMps(raw, DEFAULT_MANUAL_SPEED_MPS)
+    }
+
+    fun setManualSpeedMps(context: Context, speedMps: Float) {
+        val safe = clampSpeedMps(speedMps, DEFAULT_MANUAL_SPEED_MPS)
+        getPrefs(context).edit().putFloat(KEY_MANUAL_SPEED_MPS, safe).apply()
+    }
+
+    fun getPathSpeedMps(context: Context): Float {
+        val raw = getPrefs(context).getFloat(KEY_PATH_SPEED_MPS, DEFAULT_PATH_SPEED_MPS)
+        return clampSpeedMps(raw, DEFAULT_PATH_SPEED_MPS)
+    }
+
+    fun setPathSpeedMps(context: Context, speedMps: Float) {
+        val safe = clampSpeedMps(speedMps, DEFAULT_PATH_SPEED_MPS)
+        getPrefs(context).edit().putFloat(KEY_PATH_SPEED_MPS, safe).apply()
     }
 
     fun normalizeHttpUrl(raw: String): String {

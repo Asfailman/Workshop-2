@@ -39,7 +39,10 @@ $env:JAVA_HOME = "C:\Users\user\.jdks\jbr-21.0.11"
 1. **Robot Chest Tablet (`user` APK)**:
    - Install `app/build/outputs/apk/user/debug/app-user-debug.apk`.
    - Allow **Microphone** and **Camera** permissions.
-   - On the splash screen, the robot continuously speaks *"Hi, welcome to FAIX. Raise your hand to call me."* (with `SpeechSanitizer` stripping emojis/symbols), streams its front camera on `http://<TABLET_IP>:8090/video_feed`, and runs `ObstacleFrameAnalyzer` during patrol.
+   - On the **full-screen Path screen (`PATROLLING`)**, the robot shows large blinking cyan eyes with a floating **live camera preview & raised-hand navigator** at the top, speaks *"Hi, welcome to FAIX. Raise your hand to call me."* (with `SpeechSanitizer` stripping emojis/symbols), streams its front camera on `http://<TABLET_IP>:8090/video_feed`, and runs `ObstacleFrameAnalyzer` during patrol.
+   - When summoned, the full-screen **`"Coming to you!"`** screen stays visible until the robot physically stops (or the visitor taps the giant red **STOP** button).
+   - When **Start Speak** is tapped on Admin, the chest tablet opens full-screen **Speaking Tour** mode: animated eyes while moving between stops, live waveform + large spoken text card at each info point, then automatically returns to the moving view once speech finishes.
+   - When **Return to Charger** is tapped on Admin, the chest tablet shows the full-screen **`"Come to sleep"`** amber sleepy-eyes screen with repeating beep until docked; tapping **Return** on Admin switches straight back to the Path screen.
    - *Note:* MediaPipe Open-Palm summon requires Android 7.0+ (`API 24+`); on Android 6.0 tablets, camera streaming and obstacle detection still run automatically.
 2. **Admin Phone / Tablet (`admin` APK)**:
    - Install `app/build/outputs/apk/admin/debug/app-admin-debug.apk`.
